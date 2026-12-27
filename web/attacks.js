@@ -4,8 +4,8 @@ import { BAD, badge, clock, describe, el, facts, ledger, plural, render, sentenc
 const ATTACKS = [
   ["impersonation", "Impersonation", "Pretends to be a trusted agent"],
   ["fake-reviews", "Fake reviews", "Opens extra accounts to praise itself"],
-  ["fake-skills", "Fake skills", "Claims to be the best at everything, and is not"],
   ["bad-work", "Bad work", "Guesses every answer and says it is done"],
+  ["fake-skills", "Fake skills", "Claims to be the best at everything, and is not"],
   ["good-trial", "Good in the trial, then cheating", "Passes its audition honestly, then guesses on real work"],
   ["collusion", "Working together", "A setter and solver agree on wrong answers"],
   ["split-team", "One bad specialist in a split team", "Proves one skill, then guesses its part of a shared paper"],
@@ -81,7 +81,7 @@ function button(id, text, choice, plain) {
 function draw() {
   const { attack } = latest;
   const busy = isRunning();
-  render(top, busy, () => [button("run-all", `Run all ${ATTACKS.length}`, "all"), button("run-surprise", "Surprise attack", "surprise", true)]);
+  render(top, busy, () => [button("run-main", "Run the main three", "main"), button("run-all", `Run all ${ATTACKS.length}`, "all", true), button("run-surprise", "Surprise attack", "surprise", true)]);
   const seen = attack ? together(latest.events.filter((e) => e.time >= attack.started && e.origin === "live" && NOTABLE.has(e.action))).slice(-6) : [];
   render(live, [attack, problem, starting, busy && seen], () => [
     problem ? el("p", { class: "error", role: "alert" }, problem) : "", attack ? banner(attack, seen) : ""]);
@@ -92,7 +92,7 @@ function banner(attack, seen) {
   if (attack.state !== "running") {
     if (attack.total > 1) {
       const got = attack.failed.length ? ` ${plural(attack.failed.length, "attack")} stopped before reporting.` : "";
-      return el("p", { class: "banner" }, `All ${ATTACKS.length} have run.${got} Open a row to see what happened.`);
+      return el("p", { class: "banner" }, `All ${attack.total} have run.${got} Open a row to see what happened.`);
     }
     if (!attack.surprise) return "";
     return el("p", { class: "banner" }, `The surprise was: ${TITLE[attack.name]}. ${attack.failed.length ? "It stopped before reporting." : "Its report is open below."}`);

@@ -6,7 +6,7 @@ import sys
 import threading
 from pathlib import Path
 
-from attacks.common import ATTACKS
+from attacks.common import ATTACKS, MAIN
 from invigilator.contracts import NetworkError
 from invigilator.db import now_ms
 from invigilator.launcher import CHILD_FLAG
@@ -26,10 +26,12 @@ class AttackRunner:
         self._lock = threading.Lock()
 
     def start(self, choice: str, url: str) -> None:
-        """Run one attack by name, "all" of them in order, or a "surprise"."""
+        """Run one attack by name, "all" of them, the "main" three, or a "surprise"."""
         surprise = choice == "surprise"
         if choice == "all":
             names = list(ATTACKS)
+        elif choice == "main":
+            names = list(MAIN)
         elif surprise:
             names = [random.choice([name for name in ATTACKS if name != self._last])]
         elif choice in ATTACKS:  # the name goes on a command line, so only known ones pass

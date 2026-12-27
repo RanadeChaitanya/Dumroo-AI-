@@ -263,3 +263,15 @@ def test_closing_the_server_ends_the_whole_queue(monkeypatch):
     wait_until(lambda: PROGRAMS)
     runner.stop()
     assert len(PROGRAMS) == 1
+
+
+def test_the_three_required_attacks_run_with_one_click(monkeypatch):
+    PROGRAMS.clear()
+    monkeypatch.setattr(attack_runner.subprocess, "Popen", Program)
+    runner = attack_runner.AttackRunner("replay", "token")
+    runner.start("main", "url")
+    for n in range(3):
+        wait_until(lambda n=n: len(PROGRAMS) > n)
+        PROGRAMS[n].over.set()
+    wait_until(lambda: runner.state().state != "running")
+    assert [p.name for p in PROGRAMS] == ["impersonation", "fake-reviews", "bad-work"]

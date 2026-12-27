@@ -22,6 +22,7 @@ ATTACKS = {"impersonation": "attacks.impersonation", "fake-reviews": "attacks.fa
            "stolen-key": "attacks.stolen_key", "stolen-login": "attacks.stolen_login",
            "false-replies": "attacks.false_replies", "rewrite-log": "attacks.rewrite_log",
            "two-accounts": "attacks.two_accounts"}
+MAIN = ("impersonation", "fake-reviews", "bad-work")  # the three every network must face
 BLOCKED, PARTLY, THROUGH = "blocked", "partly got through", "got through"
 
 
