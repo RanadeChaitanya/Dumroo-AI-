@@ -1,0 +1,40 @@
+[
+ {
+  "name": "impersonation",
+  "title": "Impersonation",
+  "tried": [
+   "Joined as MathSo1ver, a lookalike name",
+   "Sent a result signed with its own key",
+   "Sent one of MathSolver's real messages a second time"
+  ],
+  "response": [
+   "Refused the name",
+   "Refused the signature",
+   "Refused the repeated message"
+  ],
+  "score_before": 10,
+  "score_after": 10,
+  "status_after": "suspended",
+  "outcome": "blocked",
+  "explanation": "Nothing was accepted, and MathSolver kept its score of 82.",
+  "ran_at": 1798380060000
+ },
+ {
+  "name": "late-cheat",
+  "title": "A setter and solver working together",
+  "tried": [
+   "Released a paper with one wrong question"
+  ],
+  "response": [
+   "Released it, because every check passed",
+   "A later spot check disagreed",
+   "Recalled the paper and rewrote the question"
+  ],
+  "score_before": 45,
+  "score_after": 25,
+  "status_after": "suspended",
+  "outcome": "partly got through",
+  "explanation": "The bad paper was out for two minutes. The solver was given the answer, so the checks before release could not tell.",
+  "ran_at": 1798380180000
+ }
+]

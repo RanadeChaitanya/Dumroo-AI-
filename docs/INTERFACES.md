@@ -75,7 +75,8 @@ Errors are `{code, message}`.
 
 | Module | Functions |
 |---|---|
-| `jobs` | `Network(store, mode, demo)` with `request_paper(PaperRequest) -> paper_id`, `handle(envelope, sender_row)`, `tick(now)` for deadlines |
+| `jobs` | `Network(store, *, mode)` with `request_paper(PaperRequest) -> paper_id`, `handle(envelope, sender_row)`, `tick(now)` for deadlines |
+| `dashboard` | Builds the views: `state`, `agent`, `trace` |
 | `app` | `create_app(store, *, mode, demo, operator_token) -> FastAPI` |
 | `seed` | `add_history(store, agent_id)`: made-up history for known demo names, all `origin="seed"` |
 | `launcher` | `Session`, a context manager that starts a temporary server and agent processes, waits until ready and always stops them |
@@ -85,5 +86,5 @@ Extra operator routes: `POST /api/invites` `{owner, uses}` returns `{code}`.
 Question IDs in a solver's or syllabus checker's batch are `Q1`, `Q2` and so on, in shuffled
 order. They reveal nothing and keep prompts identical in replay. For the same reason the setter's
 prompt calls candidates `A`, `B` and `C`, and its code turns the choice back into an agent ID.
-In replay the server's randomness is seeded by purpose and round; in live and record runs it
-is secure.
+In record and replay the server's randomness is seeded by purpose and attempt, so the prompts
+match; in live runs it is secure.

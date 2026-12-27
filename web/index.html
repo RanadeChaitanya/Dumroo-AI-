@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Invigilator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <p class="brand">Invigilator</p>
+    <nav aria-label="Views">
+      <a href="#paper">Paper</a>
+      <a href="#agents">Agents</a>
+      <a href="#attacks">Attacks</a>
+      <a href="#evidence">Evidence</a>
+    </nav>
+    <button id="stop-all" class="stop" type="button">Stop everything</button>
+  </header>
+  <div id="notices" role="status"></div>
+  <main id="main" tabindex="-1">
+    <section id="view-paper" hidden></section>
+    <section id="view-agents" hidden></section>
+    <section id="view-attacks" hidden></section>
+    <section id="view-evidence" hidden></section>
+  </main>
+  <dialog id="ask" aria-labelledby="ask-title">
+    <form>
+      <h2 id="ask-title"></h2>
+      <p id="ask-help"></p>
+      <label for="ask-reason">Reason, kept in the day book</label>
+      <input id="ask-reason" required pattern=".*\S.*" title="Give a short reason" maxlength="200" autocomplete="off">
+      <p id="ask-error" class="error" role="alert"></p>
+      <div class="row">
+        <button id="ask-go" type="submit"></button>
+        <button id="ask-cancel" class="quiet" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>This dashboard needs JavaScript.</noscript>
+</body>
+</html>

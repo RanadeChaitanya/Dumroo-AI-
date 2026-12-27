@@ -1,0 +1,44 @@
+{
+ "agent": {
+  "agent_id": "ag_syl",
+  "owner": "Cauvery Schools",
+  "status": "active",
+  "online": true,
+  "working": false,
+  "permissions": [
+   "read_questions",
+   "submit_syllabus_review"
+  ],
+  "claim": {
+   "name": "SyllabusChecker",
+   "role": "syllabus",
+   "description": "Checks topic, class and marks against the syllabus.",
+   "skills": [
+    "percentages",
+    "ratios"
+   ],
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "best_for": "Classes 6 to 10",
+   "not_for": "Judging whether an answer is right",
+   "model": "gemini-3.5-flash-lite"
+  },
+  "proven": {
+   "score": 71,
+   "jobs_passed": 17,
+   "jobs_failed": 1,
+   "planted_passed": 5,
+   "planted_total": 5,
+   "quality": 90,
+   "reliability": 95,
+   "honesty": 86,
+   "from_seed": true
+  }
+ },
+ "history": []
+}

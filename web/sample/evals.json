@@ -1,0 +1,57 @@
+[
+ {
+  "id": "E1",
+  "question": "Do planted questions catch lazy solvers?",
+  "target": "Within 7 points of theory",
+  "measured": "Largest gap 2.0 points",
+  "met": true,
+  "details": [
+   {
+    "wrong_rate": "30%",
+    "planted": 1,
+    "caught": "31.5%",
+    "theory": "30.0%"
+   },
+   {
+    "wrong_rate": "60%",
+    "planted": 2,
+    "caught": "82.0%",
+    "theory": "84.0%"
+   }
+  ],
+  "note": "",
+  "seed": 7,
+  "ran_at": 1798380000000,
+  "commit": "sample"
+ },
+ {
+  "id": "E2",
+  "question": "Can identity be faked?",
+  "target": "0 forged messages accepted",
+  "measured": "0 of 500 accepted",
+  "met": true,
+  "details": [],
+  "note": "",
+  "seed": 7,
+  "ran_at": 1798380000000,
+  "commit": "sample"
+ },
+ {
+  "id": "E4",
+  "question": "Are honest agents punished?",
+  "target": "Under 5% of jobs",
+  "measured": "6.5% of jobs",
+  "met": false,
+  "details": [
+   {
+    "slip_rate": "3%",
+    "jobs": 200,
+    "penalised": 13
+   }
+  ],
+  "note": "With two planted questions in a job, an honest slip is sometimes punished. One would punish fewer honest agents but catch fewer cheats.",
+  "seed": 7,
+  "ran_at": 1798380000000,
+  "commit": "sample"
+ }
+]

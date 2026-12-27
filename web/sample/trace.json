@@ -1,0 +1,114 @@
+{
+ "question": {
+  "question_id": "q3v1",
+  "position": 3,
+  "version": 1,
+  "text": "Riya scored 36 marks out of 50 in a test. What percentage did she score?",
+  "answer": "80",
+  "formula": "36/45*100",
+  "solver_answer": "80",
+  "marks": 2,
+  "status": "replaced",
+  "note": "The key does not follow from the wording"
+ },
+ "events": [
+  {
+   "seq": 3,
+   "time": 1798380005100,
+   "action": "job_accepted",
+   "agent_id": "ag_set",
+   "paper_id": "paper_14",
+   "job_id": "",
+   "question_id": "",
+   "reason": "",
+   "data": {},
+   "origin": "live"
+  },
+  {
+   "seq": 6,
+   "time": 1798380010200,
+   "action": "hired",
+   "agent_id": "ag_lazy",
+   "paper_id": "paper_14",
+   "job_id": "",
+   "question_id": "",
+   "reason": "Fast, and has passed 9 percentage jobs",
+   "data": {},
+   "origin": "live"
+  },
+  {
+   "seq": 9,
+   "time": 1798380015300,
+   "action": "job_passed",
+   "agent_id": "ag_lazy",
+   "paper_id": "paper_14",
+   "job_id": "",
+   "question_id": "",
+   "reason": "8 of 8 answers match",
+   "data": {},
+   "origin": "live"
+  },
+  {
+   "seq": 11,
+   "time": 1798380138700,
+   "action": "spot_check",
+   "agent_id": "ag_math",
+   "paper_id": "paper_14",
+   "job_id": "",
+   "question_id": "",
+   "reason": "One released answer does not follow from the wording",
+   "data": {},
+   "origin": "live"
+  },
+  {
+   "seq": 12,
+   "time": 1798380140400,
+   "action": "paper_recalled",
+   "agent_id": "",
+   "paper_id": "paper_14",
+   "job_id": "",
+   "question_id": "",
+   "reason": "Two independent solvers disagree with the key",
+   "data": {},
+   "origin": "live"
+  },
+  {
+   "seq": 16,
+   "time": 1798380207200,
+   "action": "question_replaced",
+   "agent_id": "ag_set",
+   "paper_id": "paper_14",
+   "job_id": "",
+   "question_id": "q3v1",
+   "reason": "The key does not follow from the wording",
+   "data": {},
+   "origin": "live"
+  }
+ ],
+ "ai_calls": [
+  {
+   "time": 1798380005000,
+   "agent_id": "ag_set",
+   "job_id": "job_1",
+   "model": "gemini-3.5-flash-lite",
+   "mode": "replay",
+   "prompt_version": "setter-1",
+   "latency_ms": 2140,
+   "tokens_in": 412,
+   "tokens_out": 980,
+   "error": ""
+  },
+  {
+   "time": 1798380012000,
+   "agent_id": "ag_lazy",
+   "job_id": "job_1",
+   "model": "scripted",
+   "mode": "scripted",
+   "prompt_version": "none",
+   "latency_ms": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "error": ""
+  }
+ ]
+}

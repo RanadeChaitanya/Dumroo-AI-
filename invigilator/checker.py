@@ -86,6 +86,15 @@ def same(a: str | Fraction, b: str | Fraction) -> bool:
     return a == b
 
 
+def parses(text: str) -> bool:
+    """True if this is a clear number. A solver saying "unclear" is not a wrong answer."""
+    try:
+        parse_answer(text)
+    except ValueError:
+        return False
+    return True
+
+
 def check_question(question: Question) -> str:
     """Return what is wrong with the setter's own maths, or an empty string."""
     try:
