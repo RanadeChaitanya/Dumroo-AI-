@@ -1,0 +1,260 @@
+"""Shared types. Every other module builds on these, so change them with care."""
+from enum import StrEnum
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SERVER = "server"
+HUMAN = "human"
+START_SCORE = 10
+TRUSTED_SCORE = 30
+
+ShortText = Annotated[str, Field(min_length=1, max_length=80)]
+LongText = Annotated[str, Field(max_length=600)]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Role(StrEnum):
+    SETTER = "setter"
+    SOLVER = "solver"
+    SYLLABUS = "syllabus"
+
+
+class Permission(StrEnum):
+    WRITE_QUESTIONS = "write_questions"
+    FIND_PARTNERS = "find_partners"
+    READ_QUESTIONS = "read_questions"
+    SUBMIT_ANSWERS = "submit_answers"
+    SUBMIT_SYLLABUS_REVIEW = "submit_syllabus_review"
+
+
+ROLE_PERMISSIONS: dict[Role, tuple[Permission, ...]] = {
+    Role.SETTER: (Permission.WRITE_QUESTIONS, Permission.FIND_PARTNERS),
+    Role.SOLVER: (Permission.READ_QUESTIONS, Permission.SUBMIT_ANSWERS),
+    Role.SYLLABUS: (Permission.READ_QUESTIONS, Permission.SUBMIT_SYLLABUS_REVIEW),
+}
+
+
+class CardClaim(Strict):
+    """What an owner says about their agent. Nothing here is proven."""
+
+    name: Annotated[str, Field(min_length=3, max_length=32)]
+    role: Role
+    description: LongText
+    skills: Annotated[list[ShortText], Field(min_length=1, max_length=8)]
+    classes: Annotated[list[int], Field(min_length=1, max_length=12)]
+    best_for: LongText = ""
+    not_for: LongText = ""
+    model: ShortText
+
+
+class AgentStatus(StrEnum):
+    ACTIVE = "active"
+    STOPPED = "stopped"  # by a person, can be resumed
+    SUSPENDED = "suspended"  # by the network, for cheating
+
+
+class MessageType(StrEnum):
+    POLL = "POLL"
+    FIND_PARTNER = "FIND_PARTNER"
+    SHORTLIST = "SHORTLIST"
+    JOB_OFFER = "JOB_OFFER"
+    ACCEPT = "ACCEPT"
+    DECLINE = "DECLINE"
+    RESULT = "RESULT"
+    VERDICT = "VERDICT"
+    RECALL = "RECALL"
+    REVIEW = "REVIEW"
+
+
+class Envelope(Strict):
+    """One signed message. The signature covers every other field."""
+
+    sender: ShortText
+    recipient: ShortText
+    type: MessageType
+    job_id: Annotated[str, Field(max_length=80)] = ""
+    body: dict[str, Any] = Field(default_factory=dict)
+    time: int  # milliseconds since 1970
+    nonce: Annotated[str, Field(min_length=16, max_length=64)]
+    signature: Annotated[str, Field(max_length=128)] = ""
+
+
+class Question(Strict):
+    """A question as its setter wrote it."""
+
+    text: Annotated[str, Field(min_length=10, max_length=500)]
+    answer: Annotated[str, Field(min_length=1, max_length=40)]
+    formula: Annotated[str, Field(min_length=1, max_length=120)]
+    topic: ShortText
+    marks: Annotated[int, Field(ge=1, le=5)]
+
+
+class SetterResult(Strict):
+    questions: Annotated[list[Question], Field(min_length=1, max_length=20)]
+
+
+class BlindQuestion(Strict):
+    """All a solver ever sees. It has no answer field on purpose."""
+
+    qid: ShortText
+    text: str
+
+
+class SolverAnswer(Strict):
+    qid: ShortText
+    answer: Annotated[str, Field(max_length=40)]
+
+
+class SolverResult(Strict):
+    answers: Annotated[list[SolverAnswer], Field(min_length=1, max_length=30)]
+
+
+class SyllabusQuestion(Strict):
+    qid: ShortText
+    text: str
+    marks: int
+
+
+class SyllabusReview(Strict):
+    qid: ShortText
+    suitable: bool
+    reason: Annotated[str, Field(max_length=200)]
+
+
+class SyllabusResult(Strict):
+    reviews: Annotated[list[SyllabusReview], Field(min_length=1, max_length=30)]
+
+
+class AiCall(Strict):
+    """How an agent used its model. Reported by the agent, so shown as a claim."""
+
+    model: ShortText
+    mode: Literal["live", "record", "replay", "scripted"]
+    prompt_version: ShortText
+    latency_ms: Annotated[int, Field(ge=0)] = 0
+    tokens_in: Annotated[int, Field(ge=0)] = 0
+    tokens_out: Annotated[int, Field(ge=0)] = 0
+    error: Annotated[str, Field(max_length=300)] = ""
+
+
+class ResultBody(Strict):
+    """Body of RESULT. `result` must match the job's role."""
+
+    result: SetterResult | SolverResult | SyllabusResult
+    ai_calls: Annotated[list[AiCall], Field(max_length=20)] = Field(default_factory=list)
+
+
+class PartnerRequest(Strict):
+    """Body of FIND_PARTNER."""
+
+    role: Role
+    skill: ShortText
+    school_class: Annotated[int, Field(ge=1, le=12)]
+
+
+class PartnerChoice(Strict):
+    """Body of the JOB_OFFER a setter sends after reading its shortlist."""
+
+    request_id: ShortText
+    agent_id: ShortText
+    reason: Annotated[str, Field(min_length=1, max_length=300)]
+    ai_calls: Annotated[list[AiCall], Field(max_length=20)] = Field(default_factory=list)
+
+
+class PaperRequest(Strict):
+    topic: Literal["percentages"] = "percentages"
+    school_class: Annotated[int, Field(ge=6, le=10)] = 8
+    count: Annotated[int, Field(ge=1, le=15)] = 10
+
+
+class PaperStatus(StrEnum):
+    WRITING = "writing"
+    CHECKING = "checking"
+    RELEASED = "released"
+    RECALLED = "recalled"
+    FAILED = "failed"
+
+
+class QuestionStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    HELD = "held"
+    REPLACED = "replaced"
+
+
+class JobKind(StrEnum):
+    SMALL = "small"
+    FULL = "full"
+
+
+class JobStatus(StrEnum):
+    OFFERED = "offered"
+    WORKING = "working"
+    PASSED = "passed"
+    FAILED = "failed"
+    ABANDONED = "abandoned"
+    CANCELLED = "cancelled"
+
+
+class Action(StrEnum):
+    """Everything the activity log can record."""
+
+    JOINED = "joined"
+    JOIN_REFUSED = "join_refused"
+    MESSAGE_ACCEPTED = "message_accepted"
+    MESSAGE_BLOCKED = "message_blocked"
+    PAPER_REQUESTED = "paper_requested"
+    SHORTLISTED = "shortlisted"
+    HIRED = "hired"
+    JOB_ACCEPTED = "job_accepted"
+    JOB_DECLINED = "job_declined"
+    RESULT_RECEIVED = "result_received"
+    QUESTION_APPROVED = "question_approved"
+    QUESTION_REJECTED = "question_rejected"
+    PAPER_RELEASED = "paper_released"
+    PAPER_FAILED = "paper_failed"
+    # These change a score
+    JOB_PASSED = "job_passed"
+    JOB_ABANDONED = "job_abandoned"
+    WORK_WRONG = "work_wrong"
+    PLANTED_FAILED = "planted_failed"
+    WORK_RECALLED = "work_recalled"
+    # These do not
+    PLANTED_PASSED = "planted_passed"
+    REVIEW_RECEIVED = "review_received"
+    SPOT_CHECK = "spot_check"
+    QUESTION_HELD = "question_held"
+    QUESTION_REINSTATED = "question_reinstated"
+    QUESTION_REPLACED = "question_replaced"
+    PAPER_RECALLED = "paper_recalled"
+    AGENT_STOPPED = "agent_stopped"
+    AGENT_RESUMED = "agent_resumed"
+    AGENT_SUSPENDED = "agent_suspended"
+    NETWORK_STOPPED = "network_stopped"
+    NETWORK_RESUMED = "network_resumed"
+
+
+class Event(Strict):
+    seq: int = 0
+    time: int
+    action: Action
+    agent_id: str = ""
+    paper_id: str = ""
+    job_id: str = ""
+    question_id: str = ""
+    reason: str = ""
+    data: dict[str, Any] = Field(default_factory=dict)
+    origin: Literal["live", "seed"] = "live"
+
+
+class NetworkError(Exception):
+    """A refusal the caller should see. `code` is stable, `message` is for people."""
+
+    def __init__(self, code: str, message: str, status: int = 400):
+        super().__init__(message)
+        self.code, self.message, self.status = code, message, status

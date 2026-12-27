@@ -1,0 +1,147 @@
+"""SQLite storage. One connection guarded by a lock; the event log is append-only."""
+import json
+import sqlite3
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from invigilator.contracts import Action, Event
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS invites (
+  code TEXT PRIMARY KEY, owner TEXT NOT NULL, uses_left INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS challenges (
+  challenge_id TEXT PRIMARY KEY, challenge TEXT NOT NULL, public_key TEXT NOT NULL,
+  invite TEXT NOT NULL, claim TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS agents (
+  agent_id TEXT PRIMARY KEY, public_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+  name_key TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, role TEXT NOT NULL,
+  claim TEXT NOT NULL, status TEXT NOT NULL, joined INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS nonces (
+  sender TEXT NOT NULL, nonce TEXT NOT NULL, time INTEGER NOT NULL,
+  PRIMARY KEY (sender, nonce));
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY, recipient TEXT NOT NULL, sender TEXT NOT NULL,
+  type TEXT NOT NULL, job_id TEXT NOT NULL, body TEXT NOT NULL,
+  time INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS papers (
+  paper_id TEXT PRIMARY KEY, topic TEXT NOT NULL, school_class INTEGER NOT NULL,
+  count INTEGER NOT NULL, status TEXT NOT NULL, rounds INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL, released INTEGER);
+CREATE TABLE IF NOT EXISTS questions (
+  question_id TEXT PRIMARY KEY, paper_id TEXT NOT NULL REFERENCES papers,
+  position INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1, text TEXT NOT NULL,
+  answer TEXT NOT NULL, formula TEXT NOT NULL, topic TEXT NOT NULL, marks INTEGER NOT NULL,
+  status TEXT NOT NULL, setter_job TEXT NOT NULL, solver_job TEXT NOT NULL DEFAULT '',
+  syllabus_job TEXT NOT NULL DEFAULT '', solver_answer TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS partner_requests (
+  request_id TEXT PRIMARY KEY, paper_id TEXT NOT NULL, setter_id TEXT NOT NULL,
+  role TEXT NOT NULL, shortlist TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs (
+  job_id TEXT PRIMARY KEY, paper_id TEXT NOT NULL, role TEXT NOT NULL, kind TEXT NOT NULL,
+  requester_id TEXT NOT NULL, agent_id TEXT NOT NULL, status TEXT NOT NULL,
+  payload TEXT NOT NULL, secret TEXT NOT NULL DEFAULT '{}', result TEXT NOT NULL DEFAULT '{}',
+  created INTEGER NOT NULL, deadline INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_calls (
+  id INTEGER PRIMARY KEY, time INTEGER NOT NULL, agent_id TEXT NOT NULL, job_id TEXT NOT NULL,
+  model TEXT NOT NULL, mode TEXT NOT NULL, prompt_version TEXT NOT NULL,
+  latency_ms INTEGER NOT NULL, tokens_in INTEGER NOT NULL, tokens_out INTEGER NOT NULL,
+  error TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS events (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER NOT NULL, action TEXT NOT NULL,
+  agent_id TEXT NOT NULL, paper_id TEXT NOT NULL, job_id TEXT NOT NULL,
+  question_id TEXT NOT NULL, reason TEXT NOT NULL, data TEXT NOT NULL, origin TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS events_agent ON events(agent_id);
+CREATE INDEX IF NOT EXISTS events_paper ON events(paper_id);
+CREATE INDEX IF NOT EXISTS messages_inbox ON messages(recipient, delivered);
+CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
+  BEGIN SELECT RAISE(ABORT, 'the event log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
+  BEGIN SELECT RAISE(ABORT, 'the event log is append-only'); END;
+"""
+
+
+def now_ms() -> int:
+    return time.time_ns() // 1_000_000
+
+
+class Store:
+    def __init__(self, path: str | Path = ":memory:"):
+        self._conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.executescript(SCHEMA)
+        self._lock = threading.RLock()
+        self._depth = 0
+
+    @contextmanager
+    def tx(self) -> Iterator[None]:
+        """All-or-nothing changes. Nested blocks join the outer one."""
+        with self._lock:
+            outermost = self._depth == 0
+            if outermost:
+                self._conn.execute("BEGIN IMMEDIATE")
+            self._depth += 1
+            try:
+                yield
+            except BaseException:
+                if outermost:
+                    self._conn.execute("ROLLBACK")
+                raise
+            else:
+                if outermost:
+                    self._conn.execute("COMMIT")
+            finally:
+                self._depth -= 1
+
+    def run(self, sql: str, *args) -> int:
+        """Execute a change and return the number of rows it touched."""
+        with self._lock:
+            return self._conn.execute(sql, args).rowcount
+
+    def one(self, sql: str, *args) -> sqlite3.Row | None:
+        with self._lock:
+            return self._conn.execute(sql, args).fetchone()
+
+    def all(self, sql: str, *args) -> list[sqlite3.Row]:
+        with self._lock:
+            return self._conn.execute(sql, args).fetchall()
+
+    def log(self, action: Action, *, time: int | None = None, **fields) -> Event:
+        """Append one event. `fields` are the other Event fields."""
+        event = Event(time=now_ms() if time is None else time, action=action, **fields)
+        with self._lock:
+            cursor = self._conn.execute(
+                "INSERT INTO events (time, action, agent_id, paper_id, job_id, question_id,"
+                " reason, data, origin) VALUES (?,?,?,?,?,?,?,?,?)",
+                (event.time, event.action, event.agent_id, event.paper_id, event.job_id,
+                 event.question_id, event.reason, json.dumps(event.data), event.origin),
+            )
+        event.seq = cursor.lastrowid
+        return event
+
+    def events(self, *, after: int = 0, agent_id: str = "", paper_id: str = "",
+               limit: int = 100_000) -> list[Event]:
+        rows = self.all(
+            "SELECT * FROM events WHERE seq > ? AND (? = '' OR agent_id = ?)"
+            " AND (? = '' OR paper_id = ?) ORDER BY seq LIMIT ?",
+            after, agent_id, agent_id, paper_id, paper_id, limit,
+        )
+        return [Event(**{**dict(r), "data": json.loads(r["data"])}) for r in rows]
+
+    def setting(self, key: str, default: str = "") -> str:
+        row = self.one("SELECT value FROM settings WHERE key = ?", key)
+        return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        self.run("INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?",
+                 key, value, value)
+
+    def close(self) -> None:
+        self._conn.close()
