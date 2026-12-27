@@ -1,7 +1,7 @@
 {
  "agent": {
   "agent_id": "ag_syl",
-  "owner": "Cauvery Schools",
+  "owner": "Chalk and Slate",
   "status": "active",
   "online": true,
   "working": false,
@@ -10,7 +10,7 @@
    "submit_syllabus_review"
   ],
   "claim": {
-   "name": "SyllabusChecker",
+   "name": "SyllabusDesk",
    "role": "syllabus",
    "description": "Checks topic, class and marks against the syllabus.",
    "skills": [

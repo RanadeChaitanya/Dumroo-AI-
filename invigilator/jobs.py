@@ -44,6 +44,7 @@ RECENT_PLANTED, MAX_RECENT_FAILS = 10, 2
 ACTIVE = (JobStatus.OFFERED, JobStatus.WORKING)
 RESULT_TYPES = {Role.SETTER: SetterResult, Role.SOLVER: SolverResult, Role.SYLLABUS: SyllabusResult}
 DISPUTED = "disputed"
+ROLE_NAMES = {Role.SETTER: "setter", Role.SOLVER: "solver", Role.SYLLABUS: "syllabus checker"}
 
 
 class Network:
@@ -110,9 +111,22 @@ class Network:
         stars = envelope.body.get("stars")
         if type(stars) is not int or not 1 <= stars <= 5:
             raise NetworkError("bad_body", "A review needs 1 to 5 stars.")
-        self.store.log(Action.REVIEW_RECEIVED, agent_id=about["agent_id"],
+        self._check_review(envelope.job_id, sender["agent_id"], about["agent_id"])
+        self.store.log(Action.REVIEW_RECEIVED, agent_id=about["agent_id"], job_id=envelope.job_id,
                        reason="Reviews are shown but never change a score",
                        data={"from": sender["agent_id"], "stars": stars})
+
+    def _check_review(self, job_id: str, sender_id: str, about_id: str) -> None:
+        """Only the two sides of a finished job may review each other, once each."""
+        job = self._job(job_id)
+        if (job is None or job["status"] not in (JobStatus.PASSED, JobStatus.FAILED)
+                or sender_id == about_id
+                or {sender_id, about_id} != {job["requester_id"], job["agent_id"]}):
+            raise NetworkError("no_shared_job", "You can only review an agent after finishing a"
+                               " job together.", 403)
+        if any(e.action == Action.REVIEW_RECEIVED and e.job_id == job_id
+               and e.data["from"] == sender_id for e in self.store.events(agent_id=about_id)):
+            raise NetworkError("already_reviewed", "You already reviewed this job.", 409)
 
     def _find_partner(self, envelope: Envelope, sender: sqlite3.Row) -> None:
         setter_job = self._job_of(envelope, sender, JobStatus.WORKING)
@@ -133,7 +147,8 @@ class Network:
         # An empty list is retried every few seconds, so it is not worth a log line each time
         if candidates:
             self.store.log(
-                Action.SHORTLISTED, reason=f"{len(candidates)} may take the {request.role} job",
+                Action.SHORTLISTED,
+                reason=f"{len(candidates)} could take the {ROLE_NAMES[request.role]} job",
                 data={"role": request.role, "candidates": [
                     {"agent_id": c["agent_id"], "name": c["claim"]["name"],
                      "score": c["proven"]["score"]} for c in candidates]}, **_ids(setter_job))

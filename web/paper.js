@@ -59,19 +59,40 @@ export function show(state) {
 }
 
 function showBook() {
-  const events = desk.events.filter((e) => showAll || e.action !== "message_accepted").slice(-150);
+  // Sample history never happened here. It is on each agent's own page, labelled.
+  const events = desk.events.filter((e) => e.origin === "live" && (showAll || e.action !== "message_accepted")).slice(-150);
   render(box.side, [events, showAll], () => [
     el("h2", {}, "Day book"),
     el("label", { class: "check" },
       el("input", { id: "show-all", type: "checkbox", checked: showAll,
         onchange: (e) => { showAll = e.target.checked; showBook(); } }), "Include every message"),
-    events.length ? entries(events.toReversed(), desk.names)
+    events.length ? entries((showAll ? events : together(events)).toReversed(), desk.names)
       : el("p", { class: "empty" }, "Nothing has happened yet. Set a paper to begin."),
   ]);
 }
 
-function register(agents) {
+// Ten approvals, or forty blocked fake reviews, read better as one line.
+const REPEATS = new Set(["question_approved", "message_blocked", "joined"]);
+function together(events) {
+  const lines = [];
+  for (const event of events) {
+    const last = lines.at(-1);
+    const same = last?.action === event.action && last.paper_id === event.paper_id
+      && (event.action !== "message_blocked" || last.reason === event.reason);
+    if (REPEATS.has(event.action) && same) {
+      lines[lines.length - 1] = { ...event, count: (last.count ?? 1) + 1,
+        reason: last.reason === event.reason ? event.reason : "" };
+    } else lines.push(event);
+  }
+  return lines;
+}
+
+function register(all) {
+  // Suspended agents stay listed, because who was thrown out matters
+  const agents = all.filter((a) => a.online || a.status !== "active");
+  const away = all.length - agents.length;
   return [el("h2", {}, "Agents present"),
+    away ? el("p", { class: "hint" }, `${away} more offline, listed under Agents.`) : "",
     agents.length ? el("ul", {}, agents.map((agent) =>
       el("li", { class: agent.status === "suspended" ? "out" : undefined },
         el("a", { id: `reg-${agent.agent_id}`, href: `#agents/${encodeURIComponent(agent.agent_id)}` },
@@ -79,7 +100,7 @@ function register(agents) {
         el("span", { class: "score" }, el("span", { class: "sr" }, "Score "), String(agent.proven.score)),
         el("span", { class: "sub" }, `${role(agent.claim.role)} from ${agent.owner}`),
         el("span", { class: "state" }, standing(agent)))))
-      : el("p", { class: "empty" }, "No agents have joined. Start one to see it here.")];
+      : el("p", { class: "empty" }, "No agents are online. Start one to see it here.")];
 }
 
 function mark(status) {
@@ -176,7 +197,7 @@ function historyOf({ question: q, events, ai_calls: calls }) {
       el("dt", {}, "Formula"), el("dd", {}, q.formula),
       el("dt", {}, "Setter's answer"), el("dd", {}, q.answer),
       el("dt", {}, "Solver's answer"), el("dd", {}, q.solver_answer || "None yet")),
-    entries(events, desk.names),
+    entries(events.filter((e) => e.action !== "message_accepted"), desk.names),
     el("h3", {}, "AI calls, as reported by the agents"),
     calls.length ? el("ul", { class: "calls" }, calls.map((c) =>
       el("li", {}, el("strong", {}, desk.names[c.agent_id] ?? c.agent_id),

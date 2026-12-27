@@ -41,7 +41,8 @@ def ask(system: str, user: str, schema: type[Reply], *, model: str,
     digest = hashlib.sha256(json.dumps(key_parts).encode()).hexdigest()[:16]
     fixture = FIXTURES / f"{digest}.json"
 
-    if mode == "replay":
+    reuse = mode == "replay" or (mode == "record" and fixture.exists())
+    if reuse:  # recording one thing must not change what another recording relies on
         if not fixture.exists():
             raise _failed(call, f"No saved reply for this {schema.__name__} request. "
                                 "Replay only covers the recorded demo; use live mode for new work.")
@@ -57,7 +58,7 @@ def ask(system: str, user: str, schema: type[Reply], *, model: str,
     except ValidationError as error:
         raise _failed(call, f"The model's reply did not fit {schema.__name__} "
                             f"({error.error_count()} problems)") from None
-    if mode == "record":
+    if mode == "record" and not reuse:
         FIXTURES.mkdir(parents=True, exist_ok=True)
         record = {"model": model, "prompt_version": prompt_version, "schema": schema.__name__,
                   "system": system, "user": user, **saved}

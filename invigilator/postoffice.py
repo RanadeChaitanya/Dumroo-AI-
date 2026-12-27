@@ -40,6 +40,8 @@ def receive(store: Store, envelope: Envelope, now: int | None = None) -> sqlite3
         # The named sender did not write this, so it must not appear on their record
         store.log(Action.MESSAGE_BLOCKED, time=now, reason=error.message, data={
             "code": error.code, "type": envelope.type, "claimed_sender": envelope.sender})
+        if error.code == "bad_signature":
+            _suspend_forger(store, envelope)
         raise
 
     job = store.one("SELECT * FROM jobs WHERE job_id = ?", envelope.job_id)
@@ -76,6 +78,22 @@ def _authenticate(store: Store, envelope: Envelope) -> sqlite3.Row:
     if not crypto.envelope_ok(sender["public_key"], envelope):
         raise NetworkError("bad_signature", "The signature is not the sender's.", 401)
     return sender
+
+
+def _suspend_forger(store: Store, envelope: Envelope) -> None:
+    """If another agent's key made this signature, that agent forged the sender's name.
+
+    This cannot frame anyone. The signature covers the sender field, so a genuine message with
+    its sender swapped fits no key. Only the forger's own key can sign someone else's name.
+    """
+    # shortcut: tries every key for each bad signature, add a rate limit for large networks
+    for agent in store.all("SELECT * FROM agents WHERE agent_id != ? AND status != ?",
+                           envelope.sender, AgentStatus.SUSPENDED):
+        if crypto.envelope_ok(agent["public_key"], envelope):
+            victim = registry.get(store, envelope.sender)["name"]
+            registry.suspend(store, agent["agent_id"],
+                             f"Signed a message with its own key while claiming to be {victim}")
+            return
 
 
 def _check_fresh(store: Store, envelope: Envelope, now: int) -> None:

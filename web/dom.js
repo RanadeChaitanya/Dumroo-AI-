@@ -66,12 +66,23 @@ export const BAD = new Set(["join_refused", "message_blocked", "job_abandoned", 
   "planted_failed", "work_recalled", "paper_recalled", "paper_failed", "question_rejected",
   "agent_suspended"]);
 
+const REPEATED = {
+  question_approved: (n) => `${n} questions were approved`,
+  message_blocked: (n) => `${n} messages were blocked`,
+  joined: (n) => `${n} agents joined the network`,
+};
+
 export function describe(event, names) {
+  if (event.count) return REPEATED[event.action](event.count);
   const deed = DEEDS[event.action];
   if (!deed && names[event.question_id]) {
     return `${names[event.question_id]} was ${words(event.action.replace("question_", ""))}`;
   }
   if (!deed) return sentence(words(event.action));
+  // The agent that was named in a forged message did nothing, so say so.
+  const { claimed_sender: claimed, name } = event.data;
+  if (claimed) return `Someone posing as ${names[claimed] ?? claimed} had a message blocked`;
+  if (name && !event.agent_id) return `Someone calling itself ${name} was refused entry`;
   return `${names[event.agent_id] ?? (event.agent_id || "An unknown agent")} ${deed}`;
 }
 

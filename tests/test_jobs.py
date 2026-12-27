@@ -336,3 +336,16 @@ def test_random_mistakes_never_leave_a_paper_stuck():
         if stuck:  # only acceptable while waiting for a new solver to join
             assert [j["role"] for j in open_jobs] == ["setter"]
             assert "solver" in w.net._open_roles(paper)
+
+
+def test_reviews_need_a_finished_job_and_never_change_a_score():
+    w = World()
+    w.run()
+    writer, good = w.ids["Writer"], w.ids["Good"]
+    before = w.score("Good")
+    w.say(writer, "REVIEW", "paper-1-solver-1", {"about": good, "stars": 5})
+    assert w.count(Action.REVIEW_RECEIVED) == 1 and w.score("Good") == before
+    for sender, about, job in [(writer, good, "paper-1-solver-1"), (good, good, "paper-1-solver-1"),
+                               (w.ids["Desk"], good, "paper-1-solver-1"), (writer, good, "")]:
+        with pytest.raises(NetworkError):
+            w.say(sender, "REVIEW", job, {"about": about, "stars": 5})

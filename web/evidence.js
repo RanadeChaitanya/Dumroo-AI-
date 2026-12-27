@@ -11,9 +11,10 @@ export function setup(section) {
     box, network);
 }
 
-export async function show(state) {
+export async function show(state, id, entered) {
   render(network, state.counts, () => [el("h2", {}, "This network so far"),
     el("div", { class: "two" }, tally("Jobs", state.counts.jobs), tally("Blocked messages", state.counts.blocked))]);
+  if (!entered) return;
   let evals;
   try {
     evals = await api.evals();

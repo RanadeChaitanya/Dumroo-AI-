@@ -115,3 +115,11 @@ def test_key_from_env_file_and_bad_keys(network, monkeypatch):
 def test_unknown_mode(network):
     with pytest.raises(ValueError):
         ask("offline")
+
+
+def test_recording_again_keeps_the_saved_reply(network):
+    replies, seen = network
+    replies += [gemini(GOOD), gemini(GOOD.replace("400", "500"))]
+    first, _ = ask("record")
+    again, _ = ask("record")
+    assert again == first and len(seen) == 1

@@ -1,0 +1,165 @@
+"""The HTTP side: who may call what, and what a person can stop."""
+import pytest
+from fastapi.testclient import TestClient
+
+from agents.base import Agent, Refused
+from agents.setter import Setter
+from agents.solver import Solver
+from agents.syllabus import SyllabusChecker
+from invigilator.app import create_app
+from invigilator.contracts import Question, SetterResult
+from invigilator.db import Store
+
+TOKEN = "operator-token-for-tests"
+OPERATOR = {"X-Operator-Token": TOKEN}
+WHY = {"reason": "testing"}
+
+
+def serve(store: Store) -> TestClient:
+    return TestClient(create_app(store, mode="replay", demo=False, operator_token=TOKEN))
+
+
+@pytest.fixture
+def server() -> TestClient:
+    return serve(Store())
+
+
+def join(server: TestClient, program: type[Agent], name: str) -> Agent:
+    code = server.post("/api/invites", json={"owner": f"{name} Ltd"}, headers=OPERATOR)
+    agent = program(name, server)
+    agent.join(code.json()["code"])
+    return agent
+
+
+def state(server: TestClient) -> dict:
+    return server.get("/api/state", headers=OPERATOR).json()
+
+
+def refused(call, *args) -> str:
+    with pytest.raises(Refused) as error:
+        call(*args)
+    return error.value.code
+
+
+def operator_routes() -> list[tuple[str, str]]:
+    """Read from the app itself, so a new route cannot be forgotten here."""
+    app = create_app(Store(), mode="replay", demo=False, operator_token=TOKEN)
+    for_agents = {"/api/join", "/api/join/confirm", "/api/messages", "/api/inbox"}
+    return [(method, path) for path, methods in _api_paths(app.routes) for method in methods
+            if path not in for_agents]
+
+
+def _api_paths(routes):
+    for route in routes:
+        if included := getattr(route, "original_router", None):  # how FastAPI nests a router
+            yield from _api_paths(included.routes)
+        elif (getattr(route, "path", None) or "").startswith("/api"):
+            yield route.path, sorted(route.methods)
+
+
+ROUTES = operator_routes()
+
+
+def test_the_route_list_is_complete():
+    paths = {path for _, path in ROUTES}
+    assert {"/api/state", "/api/papers", "/api/stop", "/api/resume", "/api/invites",
+            "/api/questions/{question_id}/trace", "/api/agents/{agent_id}/stop"} <= paths
+
+
+@pytest.mark.parametrize(("method", "path"), ROUTES)
+@pytest.mark.parametrize("headers", [{}, {"X-Operator-Token": "wrong"}, {"X-Operator-Token": ""}])
+def test_operator_routes_need_the_token(server, method, path, headers):
+    reply = server.request(method, path.replace("{", "").replace("}", ""), headers=headers,
+                           json=None if method == "GET" else {})
+    assert reply.status_code == 401
+    assert reply.json() == {"code": "not_operator",
+                            "message": "The operator token is missing or wrong."}
+
+
+def test_pages_carry_security_headers(server):
+    for path in ("/", "/main.js", "/api/state"):
+        headers = server.get(path).headers
+        assert headers["Content-Security-Policy"].startswith("default-src 'self'")
+        assert headers["X-Content-Type-Options"] == "nosniff"
+        assert headers["Cache-Control"] == "no-store"
+
+
+def test_oversized_and_unsized_requests_are_refused(server):
+    big = server.post("/api/messages", content=b"x" * 100_001)
+    unsized = server.post("/api/messages", content=iter([b"{}"]))
+    assert big.status_code == unsized.status_code == 413
+    assert big.json()["code"] == "too_large"
+
+
+def test_errors_have_one_shape(server):
+    for reply in (server.post("/api/join", json={}),
+                  server.get("/api/agents/nobody", headers=OPERATOR),
+                  server.post("/api/papers", json={"count": 99}, headers=OPERATOR),
+                  server.post("/api/attacks/rm", headers=OPERATOR)):
+        assert reply.status_code in (404, 422) and set(reply.json()) == {"code", "message"}
+
+
+@pytest.mark.parametrize("path", ["/api/messages", "/api/inbox"])
+def test_agent_routes_need_a_real_signature(server, path):
+    solver = join(server, Solver, "Solver One")
+    envelope = solver.seal("POLL" if path.endswith("inbox") else "ACCEPT", {})
+    for change in ({"signature": ""}, {"body": {"changed": True}}, {"sender": "nobody"}):
+        assert server.post(path, json=envelope | change).status_code == 401
+    assert server.post(path, json={"sender": solver.agent_id}).status_code == 422
+
+
+def test_stopping_and_resuming_one_agent(server):
+    one, two = join(server, Solver, "Solver One"), join(server, Solver, "Second")
+    assert server.post(f"/api/agents/{one.agent_id}/stop", json=WHY, headers=OPERATOR).is_success
+    assert refused(one.poll) == "agent_blocked" and two.poll() == []
+    log = [(e["action"], e["agent_id"], e["reason"]) for e in state(server)["events"]]
+    assert ("agent_stopped", one.agent_id, "testing") in log
+    server.post(f"/api/agents/{one.agent_id}/resume", json=WHY, headers=OPERATOR)
+    assert one.poll() == []
+
+
+def test_stopping_needs_a_reason(server):
+    assert server.post("/api/stop", json={}, headers=OPERATOR).status_code == 422
+    assert state(server)["paused"] is False
+
+
+def test_stopping_everything_survives_a_restart(tmp_path):
+    store = Store(tmp_path / "network.db")
+    server = serve(store)
+    solver = join(server, Solver, "Solver One")
+    server.post("/api/stop", json=WHY, headers=OPERATOR)
+    store.close()
+
+    server = solver.client = serve(Store(tmp_path / "network.db"))
+    assert state(server)["paused"] is True
+    assert refused(solver.poll) == "network_stopped"
+    assert server.post("/api/papers", json={}, headers=OPERATOR).status_code == 423
+    server.post("/api/resume", json=WHY, headers=OPERATOR)
+    assert solver.poll() == []
+
+
+def test_no_answer_ever_reaches_an_agent_that_checks_the_paper(server):
+    setter = join(server, Setter, "Writer")
+    partners = [join(server, Solver, "Solver One"), join(server, SyllabusChecker, "Desk")]
+    server.post("/api/papers", json={"count": 1}, headers=OPERATOR)
+    [offer] = setter.poll()
+    job = offer["job_id"]
+    setter.send("ACCEPT", {}, job)
+    setter.send_result(job, SetterResult(questions=[Question(
+        text="A club has 14626 members and 50% vote. How many vote?", answer="7313",
+        formula="14626 * 50 / 100", topic="percentages", marks=1)]), [])
+    setter.papers[job] = {"topic": "percentages", "school_class": 8, "count": 1}
+    for _ in range(2):  # the shortlists arrive after the first pass
+        for message in setter.poll():
+            setter.handle(message)
+
+    received = []
+    server.event_hooks["response"] = [lambda reply: received.append(reply.read().decode())]
+    for partner in partners:
+        [work] = partner.poll()
+        assert "14626 members" in str(work)
+        partner.send("ACCEPT", {}, work["job_id"])
+        for method, path in ROUTES:
+            server.request(method, path, json=None if method == "GET" else {})
+    assert received and not any("7313" in text or "50 / 100" in text for text in received)
+    assert "7313" in server.get("/api/state", headers=OPERATOR).text  # the operator does see it

@@ -70,6 +70,30 @@ def test_forged_message_never_touches_the_real_agents_record(store, solver):
     assert event.agent_id == "" and event.data["claimed_sender"] == solver.id
 
 
+def test_forging_with_a_joined_key_suspends_the_forger_only(store, solver, setter):
+    thief = Agent(store, "Thief", "solver")
+    with refused("bad_signature"):
+        postoffice.receive(store, thief.message(sender=solver.id), NOW)
+    assert registry.get(store, thief.id)["status"] == "suspended"
+    assert {registry.get(store, a.id)["status"] for a in (solver, setter)} == {"active"}
+
+
+@pytest.mark.parametrize("change", ["sender", "body", "nonce"])
+def test_nobody_can_be_framed_with_their_own_genuine_message(store, solver, setter, change):
+    genuine = setter.message()
+    new = {"sender": solver.id, "body": {"x": 1}, "nonce": "z" * 16}[change]
+    with refused("bad_signature"):
+        postoffice.receive(store, genuine.model_copy(update={change: new}), NOW)
+    assert {registry.get(store, a.id)["status"] for a in (solver, setter)} == {"active"}
+
+
+def test_a_key_that_never_joined_suspends_nobody(store, solver, setter):
+    forged = crypto.seal(crypto.new_private_key(), solver.message())
+    with refused("bad_signature"):
+        postoffice.receive(store, forged, NOW)
+    assert {registry.get(store, a.id)["status"] for a in (solver, setter)} == {"active"}
+
+
 def test_repeated_message_is_refused(store, solver):
     message = solver.message()
     postoffice.receive(store, message, NOW)

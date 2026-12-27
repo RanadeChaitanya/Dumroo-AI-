@@ -42,7 +42,8 @@ def last_seq(session: Session) -> int:
 def events(session: Session, after: int) -> list[dict]:
     """All events since `after`, following pages."""
     found = []
-    while page := session.operator.get("/api/state", after=max(after, 1))["events"]:
+    # The server reads 0 as "show me the newest", so an empty log needs -1
+    while page := session.operator.get("/api/state", after=after or -1)["events"]:
         found += page
         after = page[-1]["seq"]
     return found

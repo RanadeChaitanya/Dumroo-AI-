@@ -94,8 +94,9 @@ function cardFor(agent, names) {
 function scoreHistory(names) {
   if (problem) return el("p", { class: "error" }, problem);
   if (!history) return el("p", { class: "empty" }, "Loading.");
-  if (!history.length) return el("p", { class: "empty" }, "No checked work yet, so it has the starting score.");
-  return table(["Time", "What happened", "Change", "Score"], history.toReversed().map(({ event, change, score }) => [
+  const changes = history.filter((h) => h.change);
+  if (!changes.length) return el("p", { class: "empty" }, "No checked work yet, so it has the starting score.");
+  return table(["Time", "What happened", "Change", "Score"], changes.toReversed().map(({ event, change, score }) => [
     clock(event.time),
     el("span", {}, describe(event, names), event.reason ? el("span", { class: "why" }, event.reason) : null,
       event.origin === "seed" ? el("span", { class: "tag" }, "Sample history") : null),

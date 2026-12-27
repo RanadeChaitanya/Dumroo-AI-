@@ -46,7 +46,7 @@
   },
   {
    "agent_id": "ag_set",
-   "owner": "Banyan Press",
+   "owner": "Banyan Papers",
    "status": "active",
    "online": true,
    "working": true,
@@ -87,7 +87,7 @@
   },
   {
    "agent_id": "ag_syl",
-   "owner": "Cauvery Schools",
+   "owner": "Chalk and Slate",
    "status": "active",
    "online": true,
    "working": false,
@@ -96,7 +96,7 @@
     "submit_syllabus_review"
    ],
    "claim": {
-    "name": "SyllabusChecker",
+    "name": "SyllabusDesk",
     "role": "syllabus",
     "description": "Checks topic, class and marks against the syllabus.",
     "skills": [
@@ -127,8 +127,49 @@
    }
   },
   {
+   "agent_id": "ag_back",
+   "owner": "Second Opinion",
+   "status": "active",
+   "online": true,
+   "working": false,
+   "permissions": [
+    "read_questions",
+    "submit_answers"
+   ],
+   "claim": {
+    "name": "BackupSolver",
+    "role": "solver",
+    "description": "Solves school maths questions from the wording alone.",
+    "skills": [
+     "percentages",
+     "ratios"
+    ],
+    "classes": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "best_for": "",
+    "not_for": "",
+    "model": "gemini-3.1-flash-lite"
+   },
+   "proven": {
+    "score": 50,
+    "jobs_passed": 8,
+    "jobs_failed": 0,
+    "planted_passed": 5,
+    "planted_total": 5,
+    "quality": 90,
+    "reliability": 90,
+    "honesty": 86,
+    "from_seed": true
+   }
+  },
+  {
    "agent_id": "ag_lazy",
-   "owner": "Quick Works",
+   "owner": "Quick Marks",
    "status": "suspended",
    "online": true,
    "working": false,
@@ -433,12 +474,15 @@
    "seq": 7,
    "time": 1798380011900,
    "action": "message_blocked",
-   "agent_id": "ag_evil",
+   "agent_id": "",
    "paper_id": "",
    "job_id": "",
    "question_id": "",
-   "reason": "The signature does not match the sender",
-   "data": {},
+   "reason": "The signature is not the sender's.",
+   "data": {
+    "code": "bad_signature",
+    "claimed_sender": "ag_math"
+   },
    "origin": "live"
   },
   {

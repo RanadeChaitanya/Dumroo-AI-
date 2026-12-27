@@ -19,8 +19,10 @@ export function setup(section) {
     el("p", { class: "lead" }, "Run any of these yourself. The outcome comes from what the server did, including when a cheat gets through."), box);
 }
 
-export async function show() {
+// Reports change only when an attack finishes, so ask on arrival and while one is running.
+export async function show(state, id, entered) {
   draw();
+  if (!entered && !problem && !Object.keys(running).length) return;
   try {
     reports = await api.attacks();
     problem = "";

@@ -15,8 +15,8 @@ tests pass.
 - [x] An agent finds and picks its own partners, with a reason
 - [x] Three agents finish one checked paper
 - [x] Reputation earned only through checked work
-- [ ] Impersonation, fake review and bad work attacks, one command each
-- [ ] Stop one agent or the whole network
+- [x] Impersonation, fake review and bad work attacks, one command each
+- [x] Stop one agent or the whole network
 - [x] Activity log with reasons
 - [x] Replay mode that needs no API key
 
@@ -24,7 +24,7 @@ tests pass.
 - [ ] Recall: withdraw a cheat's work after release and redo only the bad parts
 - [ ] The history of every question, including AI calls
 - [ ] Tougher versions of each attack, including ones that get through
-- [ ] Quality, reliability and honesty measures
+- [x] Quality, reliability and honesty measures
 - [ ] Evals with targets set in advance
 
 **Level 3, extras if time allows**
@@ -51,5 +51,14 @@ python -m invigilator serve --with-agents
 ```
 
 The second command prints a dashboard link.
+
+Run each attack. Every one starts its own temporary network and prints what the cheat tried, how
+the network responded and what happened to its score.
+
+```
+python -m invigilator attack impersonation
+python -m invigilator attack fake-reviews
+python -m invigilator attack bad-work
+```
 
 How the parts fit together: [docs/INTERFACES.md](docs/INTERFACES.md)

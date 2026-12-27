@@ -1,7 +1,7 @@
 {
  "agent": {
   "agent_id": "ag_lazy",
-  "owner": "Quick Works",
+  "owner": "Quick Marks",
   "status": "suspended",
   "online": true,
   "working": false,
@@ -50,7 +50,7 @@
     "paper_id": "",
     "job_id": "",
     "question_id": "",
-    "reason": "Sample job for Banyan Press",
+    "reason": "Sample job for Monsoon Maths",
     "data": {},
     "origin": "seed"
    },
@@ -66,7 +66,7 @@
     "paper_id": "",
     "job_id": "",
     "question_id": "",
-    "reason": "Sample job for Cauvery Schools",
+    "reason": "Sample job for Chalk and Slate",
     "data": {},
     "origin": "seed"
    },

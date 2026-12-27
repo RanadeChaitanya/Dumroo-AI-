@@ -9,7 +9,7 @@ const VIEWS = { paper, agents, attacks, evidence };
 const POLL_MS = 1000;
 const $ = (id) => document.getElementById(id);
 
-let state = null, events = [], lastSeq = 0, paperId = "", trouble = null, timer = 0, turn = 0;
+let state = null, events = [], lastSeq = 0, paperId = "", trouble = null, timer = 0, turn = 0, shown = false;
 
 function route() {
   const [name, id = ""] = location.hash.slice(1).split("/");
@@ -19,6 +19,7 @@ function route() {
 function draw() {
   const { name, id } = route();
   document.title = `${name[0].toUpperCase()}${name.slice(1)}, Invigilator`;
+  const entered = $(`view-${name}`).hidden || !shown;
   for (const view of Object.keys(VIEWS)) $(`view-${view}`).hidden = view !== name;
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === `#${name}`) link.setAttribute("aria-current", "page");
@@ -26,7 +27,9 @@ function draw() {
   }
   $("stop-all").hidden = !state || state.paused;
   render($("notices"), [!state, state?.paused, trouble?.code, trouble?.message], notices);
-  if (state) VIEWS[name].show(state, id);
+  if (!state) return;
+  shown = true;
+  VIEWS[name].show(state, id, entered);
 }
 
 function notices() {
