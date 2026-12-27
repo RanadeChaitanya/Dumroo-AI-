@@ -95,6 +95,15 @@ def parses(text: str) -> bool:
     return True
 
 
+def tidy(text: str) -> str:
+    """Show 575.00 as 575. Text that isn't a clear number is left alone."""
+    try:
+        value = parse_answer(text)
+    except ValueError:
+        return text
+    return _plain(value) if (value * 100).denominator == 1 else text
+
+
 def check_question(question: Question) -> str:
     """Return what is wrong with the setter's own maths, or an empty string."""
     try:

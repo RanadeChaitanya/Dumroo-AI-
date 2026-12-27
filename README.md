@@ -10,15 +10,15 @@ tests pass.
 ## Features
 
 **Level 1, must have**
-- [ ] Agent cards that separate what is claimed from what is proven
-- [ ] Joining with a signing key, and signed one-time messages
-- [ ] An agent finds and picks its own partners, with a reason
-- [ ] Three agents finish one checked paper
-- [ ] Reputation earned only through checked work
+- [x] Agent cards that separate what is claimed from what is proven
+- [x] Joining with a signing key, and signed one-time messages
+- [x] An agent finds and picks its own partners, with a reason
+- [x] Three agents finish one checked paper
+- [x] Reputation earned only through checked work
 - [ ] Impersonation, fake review and bad work attacks, one command each
 - [ ] Stop one agent or the whole network
-- [ ] Activity log with reasons
-- [ ] Replay mode that needs no API key
+- [x] Activity log with reasons
+- [x] Replay mode that needs no API key
 
 **Level 2, should have**
 - [ ] Recall: withdraw a cheat's work after release and redo only the bad parts
@@ -40,5 +40,16 @@ Needs Python 3.11 or newer.
 python -m pip install -r requirements.txt
 python -m pytest
 ```
+
+## Run it
+
+No API key needed: these use saved AI replies.
+
+```
+python -m invigilator demo
+python -m invigilator serve --with-agents
+```
+
+The second command prints a dashboard link.
 
 How the parts fit together: [docs/INTERFACES.md](docs/INTERFACES.md)

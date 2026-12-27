@@ -9,4 +9,5 @@ AI used: Claude, for research, design discussion, planning and code.
 | A matcher that only follows rules | Raised by Chaitanya: too strict, it only matches exact words | An agent's own AI judges fit; the server's rules only block unsafe picks |
 | Check maths with SymPy | Its parser uses `eval`, so an agent's formula could run code on the server | A small evaluator for numbers and + - * / only |
 | Planted questions expose a cheat after release | They would normally expose it before release | A spot check after release triggers recall |
+| The first real paper passed every check | One answer was 70.40 good oranges: right maths, impossible answer. Found by reading the paper, not by a test | The setter must write sensible quantities, and the solver answers "unclear" to impossible ones |
 | Capped points are enough against fake accounts | Fake accounts could give each other tiny real jobs | Only already trusted requesters can give points |

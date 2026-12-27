@@ -1,0 +1,126 @@
+"""Writes the paper, then finds and hires its own partners."""
+import logging
+import re
+
+from pydantic import BaseModel
+
+from agents.base import Agent, Refused
+from invigilator.contracts import (
+    AiCall,
+    MessageType,
+    PartnerChoice,
+    PartnerRequest,
+    Role,
+    SetterResult,
+)
+from invigilator.llm import LlmError
+
+WAIT_SECONDS = 2
+MAX_SEARCHES = 15
+ROLE_NAMES = {Role.SOLVER: "solver", Role.SYLLABUS: "syllabus checker"}
+
+log = logging.getLogger("agent")
+
+
+class Pick(BaseModel):
+    agent_id: str
+    reason: str
+
+
+class Setter(Agent):
+    role = Role.SETTER
+    model = "gemini-3.5-flash-lite"
+    description = "Writes word problems with worked formulas, then finds partners to check them."
+    skills = ["percentages", "question writing"]
+    best_for = "Short maths papers with number answers"
+    not_for = "Approving its own work"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.papers: dict[str, dict] = {}  # open jobs: topic, school_class, count
+        self.searches: dict[tuple[str, str], int] = {}
+
+    def work(self, job_id, body):
+        self.papers[job_id] = {key: body[key] for key in ("topic", "school_class", "count")}
+        reply, call = self.ask("setter", self.papers[job_id], SetterResult)
+        return reply, [call]
+
+    def on_verdict(self, job_id, body):
+        if body["next"] == "find_partners":
+            for role in body["roles"]:
+                self.searches.pop((job_id, role), None)
+                self.find(job_id, role)
+        elif body["next"] == "rewrite":
+            paper = self.papers[job_id]
+            rejected = [{"text": q["text"], "problem": q["problem"]} for q in body["questions"]]
+            reply, call = self.ask("rewrite", {
+                "topic": paper["topic"], "school_class": paper["school_class"],
+                "questions": rejected}, SetterResult)
+            self.send_result(job_id, reply, [call])
+        else:
+            self.papers.pop(job_id, None)
+            super().on_verdict(job_id, body)
+
+    def give_up(self, job_id, reason):
+        self.papers.pop(job_id, None)
+        super().give_up(job_id, reason)
+
+    def find(self, job_id: str, role: str) -> None:
+        tries = self.searches[job_id, role] = self.searches.get((job_id, role), 0) + 1
+        if tries > MAX_SEARCHES:
+            self.give_up(job_id, f"No eligible {role} could be hired")
+            return
+        if tries > 1:
+            self.sleep(WAIT_SECONDS)
+        paper = self.papers[job_id]
+        self.send(MessageType.FIND_PARTNER, PartnerRequest(
+            role=role, skill=paper["topic"], school_class=paper["school_class"],
+        ).model_dump(mode="json"), job_id)
+
+    def on_shortlist(self, job_id, body):
+        role, candidates = body["role"], body["candidates"]
+        if job_id not in self.papers:
+            return
+        if not candidates:
+            log.info("No eligible %s yet", role)
+            self.find(job_id, role)
+            return
+        chosen, reason, calls = self.choose(job_id, role, candidates)
+        log.info("Hiring %s: %s", chosen["claim"]["name"], reason)
+        choice = PartnerChoice(request_id=body["request_id"], agent_id=chosen["agent_id"],
+                               reason=reason[:300], ai_calls=calls)
+        try:
+            self.send(MessageType.JOB_OFFER, choice.model_dump(mode="json"), job_id,
+                      recipient=chosen["agent_id"])
+        except Refused as error:
+            if error.code == "agent_blocked":  # this agent was stopped, not the partner
+                raise
+            log.warning("Could not hire %s (%s)", chosen["claim"]["name"], error)
+            self.find(job_id, role)
+
+    def choose(self, job_id: str, role: str,
+               candidates: list[dict]) -> tuple[dict, str, list[AiCall]]:
+        """Return the candidate to hire, the reason, and any AI calls made."""
+        if len(candidates) == 1:
+            return candidates[0], f"It was the only {ROLE_NAMES[role]} that could take the job.", []
+        if self.mode != "live":
+            # Agent IDs change every run, so the server's order would too and replay would miss
+            candidates = sorted(candidates, key=lambda c: c["claim"]["name"])
+        named = dict(zip("ABC", candidates, strict=False))
+        paper = self.papers[job_id]
+        job = {"role": role, "topic": paper["topic"], "school_class": paper["school_class"]}
+        shown = [{"agent_id": letter, "claim": c["claim"], "proven": c["proven"]}
+                 for letter, c in named.items()]
+        try:
+            pick, call = self.ask("choose_partner", {"job": job, "candidates": shown}, Pick)
+        except LlmError as error:
+            calls, problem = [error.call], "my AI model gave no usable reply"
+        else:
+            if pick.agent_id in named and pick.reason.strip():
+                reason = re.sub(r"\b(?:[Cc]andidate|[Aa]gent) ([ABC])\b",
+                                lambda m: named[m[1]]["claim"]["name"] if m[1] in named else m[0],
+                                pick.reason.strip())
+                return named[pick.agent_id], reason, [call]
+            calls, problem = [call], "my AI model did not name a listed agent"
+        best = max(candidates, key=lambda c: c["proven"]["score"])
+        return best, f"Highest proven score, {best['proven']['score']}, because {problem}.", calls

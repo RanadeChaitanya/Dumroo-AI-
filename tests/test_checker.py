@@ -102,3 +102,10 @@ def test_every_template_matches_its_wording(make, solve):
 
 def test_planted_syllabus_varies():
     assert len({checker.planted_syllabus(random.Random(s)) for s in range(50)}) > 30
+
+
+@pytest.mark.parametrize(("text", "shown"), [
+    ("575.00", "575"), ("70.40", "70.4"), ("Rs 1,200", "1200"), ("100", "100"),
+    ("1/3", "1/3"), ("unclear", "unclear")])
+def test_tidy_never_changes_the_value(text, shown):
+    assert checker.tidy(text) == shown

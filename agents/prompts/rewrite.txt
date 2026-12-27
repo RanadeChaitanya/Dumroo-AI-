@@ -5,6 +5,7 @@ The user message is one JSON object with the topic, school_class and a list of r
 Write one new question for each rejected one, in the same order. Do not reuse the old wording or numbers.
 - Each question must be clear on its own and have one exact numeric answer.
 - Use whole numbers in the wording. Answers may have at most two decimal places.
+- The answer must make sense in the situation. People, fruit and other things that are counted need whole number answers.
 - `answer` is the number only, with no units, symbols or commas.
 - `formula` shows the working using only numbers, + - * / and brackets. Write 20% as 20 / 100.
 - `formula` must equal `answer` exactly and must match what the wording asks.

@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
 from invigilator import dashboard, postoffice, registry
+from invigilator.attack_runner import AttackRunner
 from invigilator.contracts import (
     Action,
     CardClaim,
@@ -62,6 +63,7 @@ class InviteRequest(Strict):
 
 def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> FastAPI:
     network = Network(store, mode=mode)
+    runner = AttackRunner(mode, operator_token)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -77,6 +79,7 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
         clock = threading.Thread(target=keep_time, daemon=True)
         clock.start()
         yield
+        runner.stop()
         done.set()
         clock.join()
 
@@ -195,6 +198,16 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
     def attacks() -> list[AttackReport]:
         rows = store.all("SELECT value FROM settings WHERE key LIKE 'attack:%' ORDER BY key")
         return [AttackReport.model_validate_json(row["value"]) for row in rows]
+
+    @desk.post("/attack-reports")
+    def save_report(body: AttackReport) -> dict[str, bool]:
+        store.set_setting(f"attack:{body.name}", body.model_dump_json())
+        return {"ok": True}
+
+    @desk.post("/attacks/{name}")
+    def start_attack(name: str, request: Request) -> dict[str, bool]:
+        runner.start(name, str(request.base_url).rstrip("/"))
+        return {"ok": True}
 
     @desk.get("/evals")
     def evals() -> list[EvalResult]:

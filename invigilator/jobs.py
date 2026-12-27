@@ -225,7 +225,7 @@ class Network:
         if self._failed_planted(job, secret, failed):
             return
         for qid, question_id in secret["real"].items():
-            question, answer = self._question(question_id), answers[qid].answer
+            question, answer = self._question(question_id), checker.tidy(answers[qid].answer)
             if question["status"] != QuestionStatus.PENDING:
                 continue  # the syllabus checker has already turned it down
             agrees = checker.same(answer, question["answer"])
@@ -543,7 +543,8 @@ class Network:
         self.store.run(
             "INSERT INTO questions (question_id, paper_id, position, version, text, answer,"
             " formula, topic, marks, status, setter_job) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            question_id, job["paper_id"], position, version, question.text, question.answer,
+            question_id, job["paper_id"], position, version, question.text,
+            checker.tidy(question.answer),
             question.formula, question.topic, question.marks, QuestionStatus.PENDING, job["job_id"])
         return self._question(question_id)
 

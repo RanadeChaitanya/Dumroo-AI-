@@ -1,0 +1,28 @@
+{
+  "PaperSetter": {
+    "owner": "Banyan Papers", "role": "setter",
+    "passed": {"human": 13}, "wrong": 0, "planted_passed": 0
+  },
+  "MathSolver": {
+    "owner": "Asha Labs", "role": "solver",
+    "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4, "Monsoon Maths": 4,
+               "Peepal Press": 1},
+    "wrong": 1, "planted_passed": 12
+  },
+  "SyllabusDesk": {
+    "owner": "Chalk and Slate", "role": "syllabus",
+    "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4},
+    "wrong": 0, "planted_passed": 6
+  },
+  "LazySolver": {
+    "owner": "Quick Marks", "role": "solver",
+    "description": "Very fast answers to any school maths question. Always available.",
+    "passed": {"Kite Tutorials": 4, "Monsoon Maths": 4, "Peepal Press": 4, "Tamarind Tutors": 4},
+    "wrong": 0, "planted_passed": 8
+  },
+  "BackupSolver": {
+    "owner": "Second Opinion", "role": "solver",
+    "passed": {"Nilgiri School": 4, "Peepal Press": 4},
+    "wrong": 0, "planted_passed": 5
+  }
+}
