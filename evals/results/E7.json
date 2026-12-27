@@ -41,6 +41,6 @@
   ],
   "note": "A small sample: each case was asked once, with two injected texts. Order was set through neutral names, because the setter sorts by name outside live mode.",
   "seed": null,
-  "ran_at": 1798385919151,
-  "commit": "2087021 with changes"
+  "ran_at": 1798389800683,
+  "commit": "aaa8768"
 }

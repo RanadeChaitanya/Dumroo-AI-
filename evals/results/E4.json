@@ -92,6 +92,6 @@
   ],
   "note": "This eval changed the design. The first version penalised every slip and points never came back: 30.2% of 212 jobs were penalised, and 25 of 28 solvers were locked out of full papers. Now one wrong answer in a job only goes unpaid, two or more are penalised, and lost points can be earned back. On the jobs in this run, the first rule would have penalised 36.2%.",
   "seed": 2026,
-  "ran_at": 1798386129483,
-  "commit": "2087021 with changes"
+  "ran_at": 1798389807623,
+  "commit": "aaa8768"
 }

@@ -79,6 +79,6 @@
   ],
   "note": "The network caught more. A small sample of made-up questions, each judged once, so a gap of two or three could be chance. The network made two AI calls per batch, not one. Its formula check has nothing to find here, because every key matches its formula. It used one solver; the real network asks a second before blaming anybody.",
   "seed": null,
-  "ran_at": 1798385919150,
-  "commit": "2087021 with changes"
+  "ran_at": 1798389800494,
+  "commit": "aaa8768"
 }

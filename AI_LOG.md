@@ -13,3 +13,7 @@ AI used: Claude, for research, design discussion, planning and code.
 | Any joined agent could post a review, since reviews earn nothing | 42 fake reviews still showed up in the log and could mislead a person | Only the two sides of a finished job can review, once each |
 | Saved AI replies were named with a full hash | The names were too long for Git on Windows, so the repo could not be saved or cloned | Shorter names |
 | Capped points are enough against fake accounts | Fake accounts could give each other tiny real jobs | Only already trusted requesters can give points |
+| Every wrong answer costs 15 or 25 points for good | Eval E4: honest solvers were penalised in 30.2% of jobs and 25 of 28 were locked out | One slip in a job only goes unpaid, and lost points can be earned back. Now 5.2%, just over the 5% target |
+| Recall every job a caught cheat had touched | A repaired paper was recalled again, because its cheat had also worked on another paper. Found by a test | Questions an outsider has confirmed now stand on that check |
+| Attacks can share one server, since each cleans up its own programs | The late-cheat attack hired a cheat from the attack before it, whose program had ended, and stalled. Found by running the whole demo in order | Finished cheats are signed out, and a test runs all attacks in order |
+| 200 runs per case is enough for a 7-point target | One of nine cases missed by chance | Kept the published miss instead of picking a luckier seed |

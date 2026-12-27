@@ -11,7 +11,7 @@ from invigilator.__main__ import main
 from invigilator.app import create_app
 from invigilator.contracts import Role
 from invigilator.export import export
-from invigilator.launcher import Operator
+from invigilator.launcher import ROOT, Operator
 
 
 @pytest.fixture(autouse=True)
@@ -97,3 +97,10 @@ def test_export_writes_the_whole_paper(tmp_path):
     assert {line["paper_id"] for line in lines if line["type"] == "event"} == {first}
     with pytest.raises(ValueError, match="no paper"):
         export(operator, "paper-99", out)
+
+
+def test_readme_shows_the_saved_results():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for path in (ROOT / "evals" / "results").glob("*.json"):
+        result = json.loads(path.read_text(encoding="utf-8"))
+        assert f"{result['measured']} | {'Met' if result['met'] else '**Missed**'} |" in readme
