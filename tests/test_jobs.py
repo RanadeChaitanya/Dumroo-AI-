@@ -145,6 +145,10 @@ def wrong_on_real(text, right):
     return str(Fraction(right) + 1) if "question 3?" in text else right
 
 
+def wrong_twice(text, right):
+    return str(Fraction(right) + 1) if "question 3?" in text or "question 4?" in text else right
+
+
 def test_three_agents_finish_a_paper_and_all_earn_points():
     w = World()
     paper = w.run()
@@ -175,15 +179,16 @@ def test_bad_solver_is_suspended_replaced_and_the_paper_still_finishes():
     assert w.score("Lazy") == 10 and w.score("Good") == 45
 
 
-def test_second_solver_shows_the_first_was_wrong():
-    w = World(["AAA", "Good"], {"AAA": wrong_on_real})
+@pytest.mark.parametrize("wrong, cost", [(wrong_on_real, 0), (wrong_twice, 15)])
+def test_second_solver_shows_the_first_was_wrong(wrong, cost):
+    w = World(["AAA", "Good"], {"AAA": wrong})
     w.store.log(Action.JOB_PASSED, agent_id=w.ids["AAA"], job_id="x", data={
         "kind": "full", "requester_id": "x", "requester_owner": "z", "requester_trusted": True})
     before = w.score("AAA")
     paper = w.run()
     assert w.status(paper) == "released"
-    assert w.score("AAA") == before - 15 and w.score("Good") == 45
-    assert len(w.seen[1]["questions"]) == 3  # one disputed question and two planted
+    assert w.score("AAA") == before - cost and w.score("Good") == 45
+    assert len(w.seen[1]["questions"]) == (4 if cost else 3)  # the disputed ones and two planted
 
 
 def test_unsettled_dispute_drops_the_question_without_a_penalty():
@@ -201,12 +206,12 @@ def test_saying_unclear_is_honest_and_costs_nothing():
     assert w.count(Action.WORK_WRONG) == 0
 
 
-def test_setter_with_wrong_answer_must_rewrite_and_is_penalised_once():
+def test_setter_with_one_wrong_answer_must_rewrite_and_goes_unpaid():
     w = World()
     w.setter_problem = {"answer": "999"}
     paper = w.run()
     assert w.status(paper) == "released"
-    assert w.count(Action.WORK_WRONG, "Writer") == 1 and w.score("Writer") == 25
+    assert w.count(Action.WORK_WRONG, "Writer") == 1 and w.score("Writer") == 40
 
 
 def test_repeated_question_is_rewritten_without_a_penalty():
@@ -351,3 +356,19 @@ def test_reviews_need_a_finished_job_and_never_change_a_score():
                                (w.ids["Desk"], good, "paper-1-solver-1"), (writer, good, "")]:
         with pytest.raises(NetworkError):
             w.say(sender, "REVIEW", job, {"about": about, "stars": 5})
+
+
+def test_setter_with_several_wrong_answers_is_penalised_once():
+    w = World()
+    normal, first = w.questions, [True]
+
+    def careless(count):
+        out = normal(count)
+        if first.pop() if first else False:
+            for q in out[:3]:
+                q["answer"] = "999"
+        return out
+
+    w.questions = careless
+    assert w.status(w.run()) == "released"
+    assert w.count(Action.WORK_WRONG, "Writer") == 1 and w.score("Writer") == 25

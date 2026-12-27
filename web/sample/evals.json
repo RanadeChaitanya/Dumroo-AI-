@@ -7,20 +7,104 @@
   "met": true,
   "details": [
    {
-    "wrong_rate": "30%",
-    "planted": 1,
-    "caught": "31.5%",
+    "answers_wrong": "30%",
+    "planted_questions": 1,
+    "caught": "63 of 200",
+    "measured": "31.5%",
     "theory": "30.0%"
    },
    {
-    "wrong_rate": "60%",
-    "planted": 2,
-    "caught": "82.0%",
+    "answers_wrong": "30%",
+    "planted_questions": 2,
+    "caught": "99 of 200",
+    "measured": "49.5%",
+    "theory": "51.0%"
+   },
+   {
+    "answers_wrong": "30%",
+    "planted_questions": 3,
+    "caught": "132 of 200",
+    "measured": "66.0%",
+    "theory": "65.7%"
+   },
+   {
+    "answers_wrong": "60%",
+    "planted_questions": 1,
+    "caught": "117 of 200",
+    "measured": "58.5%",
+    "theory": "60.0%"
+   },
+   {
+    "answers_wrong": "60%",
+    "planted_questions": 2,
+    "caught": "164 of 200",
+    "measured": "82.0%",
     "theory": "84.0%"
+   },
+   {
+    "answers_wrong": "60%",
+    "planted_questions": 3,
+    "caught": "188 of 200",
+    "measured": "94.0%",
+    "theory": "93.6%"
+   },
+   {
+    "answers_wrong": "100%",
+    "planted_questions": 1,
+    "caught": "200 of 200",
+    "measured": "100.0%",
+    "theory": "100.0%"
+   },
+   {
+    "answers_wrong": "100%",
+    "planted_questions": 2,
+    "caught": "200 of 200",
+    "measured": "100.0%",
+    "theory": "100.0%"
+   },
+   {
+    "answers_wrong": "100%",
+    "planted_questions": 3,
+    "caught": "200 of 200",
+    "measured": "100.0%",
+    "theory": "100.0%"
    }
   ],
   "note": "",
   "seed": 7,
+  "ran_at": 1798380000000,
+  "commit": "sample"
+ },
+ {
+  "id": "E3",
+  "question": "Do fake accounts help?",
+  "target": "0 points gained",
+  "measured": "0 points from up to 100 accounts",
+  "met": true,
+  "details": [
+   {
+    "fake_accounts": 0,
+    "points_gained": 0,
+    "plain_star_average": "none"
+   },
+   {
+    "fake_accounts": 5,
+    "points_gained": 0,
+    "plain_star_average": "5.0 of 5"
+   },
+   {
+    "fake_accounts": 20,
+    "points_gained": 0,
+    "plain_star_average": "5.0 of 5"
+   },
+   {
+    "fake_accounts": 100,
+    "points_gained": 0,
+    "plain_star_average": "5.0 of 5"
+   }
+  ],
+  "note": "",
+  "seed": null,
   "ran_at": 1798380000000,
   "commit": "sample"
  },

@@ -6,11 +6,13 @@ import os
 import secrets
 import sys
 import time
+from pathlib import Path
 
 import httpx
 
 from attacks.common import ATTACKS
-from invigilator.launcher import TEAM, Session, leave_with_parent
+from evals import EVALS
+from invigilator.launcher import TEAM, Operator, Session, leave_with_parent
 from invigilator.seed import PROFILES, base_name
 
 MODES = ("live", "record", "replay")
@@ -63,6 +65,18 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("name", choices=ATTACKS)
     sub.add_argument("--server", default=os.environ.get("INVIGILATOR_URL", ""),
                      help="attack a running server; needs INVIGILATOR_TOKEN")
+
+    sub = command(evaluate, "eval", "measure the network against targets set in advance")
+    add_mode(sub)
+    sub.add_argument("names", nargs="*", metavar="name",
+                     help=f"any of: {', '.join(EVALS)} (default: all)")
+
+    sub = command(export, "export", "save everything that happened to one paper")
+    sub.add_argument("paper", metavar="PAPER_ID")
+    sub.add_argument("--server", default=os.environ.get("INVIGILATOR_URL",
+                                                        "http://127.0.0.1:8000"),
+                     help="a running server; needs INVIGILATOR_TOKEN")
+    sub.add_argument("--out", type=Path, required=True, metavar="FILE")
 
     sub = command(agent, "agent", "start one agent and join a running server")
     add_mode(sub)
@@ -130,6 +144,53 @@ def attack(args) -> int:
     where = args.server or "a temporary network"
     print(f"Running {args.name} against {where} ({args.mode} mode)...", flush=True)
     common.show(common.run(args.name, mode=args.mode, url=args.server, token=token))
+    return 0
+
+
+def evaluate(args) -> int:
+    from evals import common
+
+    if unknown := [name for name in args.names if name not in EVALS]:
+        print(f"No eval called {', '.join(unknown)}. Choose from: {', '.join(EVALS)}",
+              file=sys.stderr)
+        return 2
+    os.environ["INVIGILATOR_MODE"] = args.mode  # for the evals that use AI
+    failed = False
+    for name in args.names or EVALS:
+        try:
+            module = importlib.import_module(EVALS[name])
+        except ModuleNotFoundError as error:
+            if error.name != EVALS[name]:
+                raise
+            print(f"\n{name}: not built yet", flush=True)
+            failed = True
+            continue
+        started = time.monotonic()
+        outcome = module.run()
+        path = common.save(outcome)
+        print(f"\n{outcome.id} {outcome.question} {'Met' if outcome.met else 'MISSED'}"
+              f" ({time.monotonic() - started:.0f} s)\n  Target:   {outcome.target}\n"
+              f"  Measured: {outcome.measured}\n  {outcome.note}\n"
+              f"  Saved in {path.relative_to(common.ROOT).as_posix()}", flush=True)
+    return int(failed)  # a missed target is a finding, not a crash
+
+
+def export(args) -> int:
+    from invigilator.export import export as save_paper
+
+    token = os.environ.get("INVIGILATOR_TOKEN", "")
+    if not token:
+        print("Set INVIGILATOR_TOKEN to the token in the dashboard link.", file=sys.stderr)
+        return 2
+    operator = Operator(args.server, token)
+    try:
+        lines = save_paper(operator, args.paper, args.out)
+    except (ValueError, RuntimeError, httpx.TransportError) as error:
+        print(f"Could not export: {error}", file=sys.stderr)
+        return 1
+    finally:
+        operator.close()
+    print(f"Saved {lines} lines to {args.out}")
     return 0
 
 

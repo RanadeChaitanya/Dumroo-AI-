@@ -5,22 +5,25 @@ const ATTACKS = [
   ["impersonation", "Impersonation", "A cheat pretends to be a trusted agent to use its name and score."],
   ["fake-reviews", "Fake reviews", "A cheat opens extra accounts and has them praise its work."],
   ["bad-work", "Bad work", "A solver accepts a job, then hands in wrong answers marked as done."],
-  ["late-cheat", "A setter and solver working together", "They agree on wrong answers before release, so the paper has to be recalled."],
+  ["late-cheat", "A setter and solver working together", "They agree on wrong answers in secret, so a bad paper really is released. A spot check then finds it, and the network recalls and repairs it."],
 ];
-const WAIT_MS = 180000;
+const STARTING_MS = 3000; // until then the server may still be describing the previous attack
 
+let started;
 let box, reports = null, problem = "";
 const running = {}; // name -> { since, before }
 const failed = {};
 
-export function setup(section) {
+export function setup(section, onStart) {
+  started = onStart;
   box = el("div", { class: "reports" });
   section.append(el("h1", {}, "Attacks"),
     el("p", { class: "lead" }, "Run any of these yourself. The outcome comes from what the server did, including when a cheat gets through."), box);
 }
 
 // Reports change only when an attack finishes, so ask on arrival and while one is running.
-export async function show(state, id, entered) {
+export async function show({ attack }, id, entered) {
+  if (attack?.state === "running") running[attack.name] ??= { since: Date.now(), before: Infinity };
   draw();
   if (!entered && !problem && !Object.keys(running).length) return;
   try {
@@ -31,10 +34,10 @@ export async function show(state, id, entered) {
   }
   for (const [name, job] of Object.entries(running)) {
     const latest = reports?.find((r) => r.name === name)?.ran_at ?? 0;
-    if (latest > job.before) delete running[name];
-    else if (Date.now() - job.since > WAIT_MS) {
-      delete running[name];
-      failed[name] = "No report after three minutes. Look in the server window for the cause.";
+    const over = attack?.name === name && attack.state !== "running" && Date.now() - job.since > STARTING_MS;
+    if (latest > job.before || over) delete running[name];
+    if (over && attack.state === "failed") {
+      failed[name] = "This attack stopped before it could report. Look in the server window for the cause.";
     }
   }
   draw();
@@ -46,6 +49,7 @@ async function run(name) {
   draw();
   try {
     await api.post(`/api/attacks/${name}`);
+    started();
   } catch (error) {
     delete running[name];
     failed[name] = error.message;

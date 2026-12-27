@@ -68,10 +68,17 @@ def test_penalties_reviews_and_floor(store, action, left):
     assert score(store) == left
 
 
-def test_debt_below_the_floor_is_remembered(store):
+def test_lost_points_can_be_earned_back(store):
     store.log(Action.PLANTED_FAILED, agent_id="a", job_id="x")
     passed(store, "1")
-    assert score(store) == 10
+    assert score(store) == 15
+
+
+@pytest.mark.parametrize("action", [Action.WORK_WRONG, Action.PLANTED_FAILED])
+def test_a_single_slip_costs_nothing(store, action):
+    passed(store, "1")
+    store.log(action, agent_id="a", job_id="x", data={"slip": True})
+    assert score(store) == 15
 
 
 def test_a_job_pays_once(store):

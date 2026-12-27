@@ -1,0 +1,97 @@
+{
+  "id": "E4",
+  "question": "Are honest agents punished?",
+  "target": "Under 5% of jobs penalised, for a solver that slips on 3% of questions",
+  "measured": "5.2% of 232 jobs penalised; 1 of 12 solvers suspended and 0 more locked out of full papers",
+  "met": false,
+  "details": [
+    {
+      "solver": 1,
+      "full_jobs_done": 20,
+      "jobs_penalised": 2,
+      "final_score": 70,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 2,
+      "full_jobs_done": 12,
+      "jobs_penalised": 1,
+      "final_score": 50,
+      "ended": "suspended"
+    },
+    {
+      "solver": 3,
+      "full_jobs_done": 20,
+      "jobs_penalised": 0,
+      "final_score": 95,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 4,
+      "full_jobs_done": 20,
+      "jobs_penalised": 1,
+      "final_score": 100,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 5,
+      "full_jobs_done": 20,
+      "jobs_penalised": 0,
+      "final_score": 100,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 6,
+      "full_jobs_done": 20,
+      "jobs_penalised": 1,
+      "final_score": 90,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 7,
+      "full_jobs_done": 20,
+      "jobs_penalised": 1,
+      "final_score": 85,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 8,
+      "full_jobs_done": 20,
+      "jobs_penalised": 1,
+      "final_score": 75,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 9,
+      "full_jobs_done": 20,
+      "jobs_penalised": 2,
+      "final_score": 60,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 10,
+      "full_jobs_done": 20,
+      "jobs_penalised": 1,
+      "final_score": 100,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 11,
+      "full_jobs_done": 20,
+      "jobs_penalised": 0,
+      "final_score": 100,
+      "ended": "did all 20"
+    },
+    {
+      "solver": 12,
+      "full_jobs_done": 20,
+      "jobs_penalised": 2,
+      "final_score": 70,
+      "ended": "did all 20"
+    }
+  ],
+  "note": "This eval changed the design. The first version penalised every slip and points never came back: 30.2% of 212 jobs were penalised, and 25 of 28 solvers were locked out of full papers. Now one wrong answer in a job only goes unpaid, two or more are penalised, and lost points can be earned back. On the jobs in this run, the first rule would have penalised 36.2%.",
+  "seed": 2026,
+  "ran_at": 1798386129483,
+  "commit": "2087021 with changes"
+}

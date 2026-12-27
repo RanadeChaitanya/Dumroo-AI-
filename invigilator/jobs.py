@@ -40,7 +40,8 @@ WORK_MS = 120_000  # time to deliver; one AI call with retries can take about 85
 MAX_REWRITES = 2
 FULL_PAPER = 5  # papers this long need trusted agents
 PLANTED = {JobKind.SMALL: 1, JobKind.FULL: 2}
-RECENT_PLANTED, MAX_RECENT_FAILS = 10, 2
+PATTERN = 2  # this many wrong answers in one job is a pattern; one is a slip
+RECENT_PLANTED, MAX_RECENT_FAILS = 10, 3
 
 ACTIVE = (JobStatus.OFFERED, JobStatus.WORKING)
 RESULT_TYPES = {Role.SETTER: SetterResult, Role.SOLVER: SolverResult, Role.SYLLABUS: SyllabusResult}
@@ -215,10 +216,10 @@ class Network:
             self.set_question(old, status=QuestionStatus.REPLACED)
             self.store.log(Action.QUESTION_REPLACED, question_id=old["question_id"], **_ids(job))
         seen = {_plain(q["text"]) for q in current if q not in rejected}
-        faulty = False
+        faulty = 0
         for (position, version), question in zip(slots, result.questions, strict=True):
             problem = checker.check_question(question)
-            faulty = faulty or bool(problem)
+            faulty += bool(problem)
             if not problem and _plain(question.text) in seen:
                 problem = "This repeats another question in the paper"
             seen.add(_plain(question.text))
@@ -226,7 +227,7 @@ class Network:
             if problem:
                 self.reject(row, problem)
         if faulty:
-            self.mark_wrong(job, "The setter's own answer or formula was wrong")
+            self.mark_wrong(job, "The setter's own answer or formula was wrong", faulty)
         if any(q["status"] == QuestionStatus.REJECTED for q in self.questions(paper_id)):
             self._ask_rewrite(paper_id)
         else:
@@ -239,7 +240,9 @@ class Network:
         answers = _by_qid(result.answers, secret)
         failed = [qid for qid, expected in secret["planted"].items()
                   if not checker.same(answers[qid].answer, expected)]
-        if self._failed_planted(job, secret, failed):
+        missed = sum(not checker.same(answers[qid].answer, self.question(i)["answer"])
+                     for qid, i in secret["real"].items())
+        if self._failed_planted(job, secret, failed, missed):
             return
         if "purpose" in secret:
             self.recall.check(job, result)
@@ -285,12 +288,17 @@ class Network:
         self._settle_rejected(job["paper_id"])
         self._finish(job["paper_id"])
 
-    def _failed_planted(self, job: sqlite3.Row, secret: dict, failed: list[str]) -> bool:
-        """Record planted results. If any failed, none of this agent's batch can be trusted."""
+    def _failed_planted(self, job: sqlite3.Row, secret: dict, failed: list[str],
+                        missed: int = 0) -> bool:
+        """Record planted results. If any failed, none of this agent's batch can be trusted.
+
+        `missed` counts its other answers that differ from the key.
+        """
+        slip = len(failed) + missed < PATTERN
         for qid in secret["planted"]:
             action = Action.PLANTED_FAILED if qid in failed else Action.PLANTED_PASSED
             self.store.log(action, reason="Checked against a question with a known answer",
-                           data={"text": secret["texts"][qid]}, **_ids(job))
+                           data={"text": secret["texts"][qid], "slip": slip}, **_ids(job))
         if not failed:
             return False
         self.set_job(job, JobStatus.FAILED)
@@ -298,7 +306,7 @@ class Network:
         recent = [e.action for e in self.store.events(agent_id=job["agent_id"])
                   if e.action in (Action.PLANTED_PASSED, Action.PLANTED_FAILED)][-RECENT_PLANTED:]
         fails = recent.count(Action.PLANTED_FAILED)
-        if fails >= MAX_RECENT_FAILS:
+        if len(failed) >= PATTERN or fails >= MAX_RECENT_FAILS:
             registry.suspend(self.store, job["agent_id"],
                              f"Failed {fails} of its last {len(recent)} planted questions")
         if job["role"] != Role.SOLVER or not self._second_opinion(job["paper_id"]):
@@ -332,7 +340,7 @@ class Network:
         job = self.job(job_id)
         secret = json.loads(job["secret"])
         if wrong:
-            secret["wrong"] = True
+            secret["disproved"] = secret.get("disproved", 0) + 1
             self.set_secret(job_id, secret)
         still_open = self.store.one(
             "SELECT 1 FROM questions WHERE solver_job = ? AND note = ? AND status = ?",
@@ -341,9 +349,10 @@ class Network:
             return
         secret["settled"] = True
         self.set_secret(job_id, secret)
-        if secret.get("wrong"):
+        if secret.get("disproved"):
             self.set_job(job, JobStatus.FAILED)
-            self.mark_wrong(job, "A second solver and the formula both showed it was wrong")
+            self.mark_wrong(job, "A second solver and the formula both showed it was wrong",
+                            secret["disproved"])
             self._tell(job, outcome="failed", reason="Some answers were wrong.")
         else:
             self.pay(job)
@@ -546,14 +555,18 @@ class Network:
         }, **_ids(job))
         self._tell(job, outcome="passed", reason="The work passed every check.")
 
-    def mark_wrong(self, job: sqlite3.Row, reason: str) -> None:
-        """Penalise a job once, however many of its answers were wrong."""
-        logged = self.store.one("SELECT 1 FROM events WHERE job_id = ? AND action = ?",
-                                job["job_id"], Action.WORK_WRONG)
-        if not logged:
-            self.store.log(Action.WORK_WRONG, reason=reason, **_ids(job))
-        self.set_secret(job["job_id"], json.loads(self.job(job["job_id"])["secret"])
-                         | {"wrong": True})
+    def mark_wrong(self, job: sqlite3.Row, reason: str, answers: int) -> None:
+        """Record wrong answers in a job. It earns nothing, and a pattern is penalised once."""
+        secret = json.loads(self.job(job["job_id"])["secret"])
+        before = secret.get("wrong", 0)
+        total = secret["wrong"] = before + answers
+        self.set_secret(job["job_id"], secret)
+        if before >= PATTERN:
+            return
+        slip = total < PATTERN
+        self.store.log(Action.WORK_WRONG, data={"slip": slip, "wrong_answers": total},
+                       reason=reason + (". A single slip, so no penalty" if slip else ""),
+                       **_ids(job))
 
     def _abandon(self, job: sqlite3.Row, reason: str) -> None:
         self.set_job(job, JobStatus.ABANDONED)

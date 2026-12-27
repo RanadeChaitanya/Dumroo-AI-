@@ -1,0 +1,41 @@
+{
+  "id": "E5",
+  "question": "Does recall hold exactly the affected work?",
+  "target": "Every question that relied on the cheats is held, and no other",
+  "measured": "1206 of 1206 affected questions held, 0 unrelated ones held; wrong keys in released papers went from 231 to 0",
+  "met": true,
+  "details": [
+    {
+      "what": "Questions that relied on a cheat",
+      "count": 1206
+    },
+    {
+      "what": "Of those, held",
+      "count": 1206
+    },
+    {
+      "what": "Of those, missed",
+      "count": 0
+    },
+    {
+      "what": "Unrelated questions held",
+      "count": 0
+    },
+    {
+      "what": "Wrong keys released before recall",
+      "count": 231
+    },
+    {
+      "what": "Wrong keys left afterwards",
+      "count": 0
+    },
+    {
+      "what": "Papers not released again",
+      "count": 0
+    }
+  ],
+  "note": "40 made-up histories of 6 papers. In each, one spot check on one bad paper starts the recall. The checkers here always solve correctly; real ones can be wrong, which this does not measure.",
+  "seed": 2026,
+  "ran_at": 1798386150495,
+  "commit": "2087021 with changes"
+}

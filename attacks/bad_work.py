@@ -93,7 +93,8 @@ def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict
         explanation = ("Its good name got it hired: reputation says what an agent did before, not"
                        " what it will do next. None of its answers were used.")
     if delivered and after["status"] == "active":
-        explanation += (" It was not suspended, because that takes two failed planted questions."
+        explanation += (" It was not suspended, because that takes two failed planted questions in"
+                        " one job, or three in its last ten."
                         f" With {after['proven']['score']} points it could be hired again.")
     return common.make_report(
         "bad-work", TITLE, tried=tried, response=response, before=cheat["proven"]["score"],

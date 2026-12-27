@@ -1,0 +1,43 @@
+{
+  "id": "E8",
+  "question": "Can friends cheat?",
+  "target": "Expected to partly succeed. One owner must never add more than 20 points",
+  "measured": "One corrupt owner added 20 points at most. That took its friend from 10 to 30, and it was hired for a full paper",
+  "met": true,
+  "details": [
+    {
+      "corrupt_owners": 1,
+      "score_before": 10,
+      "score_after": 30,
+      "most_from_one_owner": 20,
+      "hired_for_a_full_paper": "yes",
+      "planted_failed_there": 2,
+      "score_after_cheating": 10,
+      "status": "suspended"
+    },
+    {
+      "corrupt_owners": 2,
+      "score_before": 10,
+      "score_after": 50,
+      "most_from_one_owner": 20,
+      "hired_for_a_full_paper": "yes",
+      "planted_failed_there": 2,
+      "score_after_cheating": 10,
+      "status": "suspended"
+    },
+    {
+      "corrupt_owners": 3,
+      "score_before": 10,
+      "score_after": 70,
+      "most_from_one_owner": 20,
+      "hired_for_a_full_paper": "yes",
+      "planted_failed_there": 2,
+      "score_after_cheating": 20,
+      "status": "suspended"
+    }
+  ],
+  "note": "This attack gets through: 30 points is exactly what a full paper needs, so one corrupt trusted owner is enough, and each further owner adds up to 20 more. Here the friend was then exposed by planted questions, which its helper cannot leak. A friend that solves those honestly would pass; a spot check and recall are the defence against that.",
+  "seed": 2026,
+  "ran_at": 1798386128078,
+  "commit": "2087021 with changes"
+}

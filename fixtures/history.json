@@ -20,6 +20,10 @@
     "passed": {"Kite Tutorials": 4, "Monsoon Maths": 4, "Peepal Press": 4, "Tamarind Tutors": 4},
     "wrong": 0, "planted_passed": 8
   },
+  "SwiftSetter": {
+    "owner": "Overnight Papers", "role": "setter",
+    "passed": {"human": 18}, "wrong": 0, "planted_passed": 0
+  },
   "BackupSolver": {
     "owner": "Second Opinion", "role": "solver",
     "passed": {"Nilgiri School": 4, "Peepal Press": 4},

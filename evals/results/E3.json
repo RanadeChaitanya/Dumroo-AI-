@@ -1,0 +1,45 @@
+{
+  "id": "E3",
+  "question": "Do fake accounts help?",
+  "target": "0 points gained with 0, 5, 20 or 100 fake accounts",
+  "measured": "At most 0 points gained, with up to 100 accounts that also gave it real work",
+  "met": true,
+  "details": [
+    {
+      "fake_accounts": 0,
+      "real_jobs_done_for_them": 0,
+      "reviews_refused": 0,
+      "reviews_shown": 0,
+      "points_gained": 0,
+      "plain_star_average": "none"
+    },
+    {
+      "fake_accounts": 5,
+      "real_jobs_done_for_them": 5,
+      "reviews_refused": 5,
+      "reviews_shown": 5,
+      "points_gained": 0,
+      "plain_star_average": "5.0 of 5"
+    },
+    {
+      "fake_accounts": 20,
+      "real_jobs_done_for_them": 20,
+      "reviews_refused": 20,
+      "reviews_shown": 20,
+      "points_gained": 0,
+      "plain_star_average": "5.0 of 5"
+    },
+    {
+      "fake_accounts": 100,
+      "real_jobs_done_for_them": 100,
+      "reviews_refused": 100,
+      "reviews_shown": 100,
+      "points_gained": 0,
+      "plain_star_average": "5.0 of 5"
+    }
+  ],
+  "note": "A site that averages stars would show the cheat at 5 out of 5 from the first fake account on. Here, new accounts are not trusted enough to give points. An account that first earns trust with real papers can give some; E8 measures that.",
+  "seed": 2026,
+  "ran_at": 1798386131194,
+  "commit": "2087021 with changes"
+}

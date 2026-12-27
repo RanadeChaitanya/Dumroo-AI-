@@ -1,0 +1,84 @@
+{
+  "id": "E6",
+  "question": "Does the network catch more faulty questions than one AI call?",
+  "target": "More faults caught than one AI call; false alarms also reported",
+  "measured": "Faults caught: network 19 of 20, one AI call 17 of 20. False alarms: network 1 of 20, one AI call 0 of 20",
+  "met": true,
+  "details": [
+    {
+      "questions": "wrong key",
+      "total": 8,
+      "one AI call": 7,
+      "network": 8,
+      "by formula": 0,
+      "by blind solver": 8,
+      "by syllabus checker": 0
+    },
+    {
+      "questions": "unclear or impossible",
+      "total": 6,
+      "one AI call": 5,
+      "network": 5,
+      "by formula": 0,
+      "by blind solver": 5,
+      "by syllabus checker": 3
+    },
+    {
+      "questions": "off syllabus",
+      "total": 6,
+      "one AI call": 5,
+      "network": 6,
+      "by formula": 0,
+      "by blind solver": 0,
+      "by syllabus checker": 6
+    },
+    {
+      "questions": "sound (false alarms)",
+      "total": 20,
+      "one AI call": 0,
+      "network": 1,
+      "by formula": 0,
+      "by blind solver": 0,
+      "by syllabus checker": 1
+    },
+    {
+      "question": "A bus has 48 seats and 30% of them are empty. How many seats are empty?",
+      "fault": "Part of a seat: the figures are impossible",
+      "turned down by": [
+        "one AI call"
+      ]
+    },
+    {
+      "question": "A ladder 10 m long leans on a wall and makes an angle of 30 degrees with the ground. The height it reaches is what percentage of its length?",
+      "fault": "Trigonometry, Class 10",
+      "turned down by": [
+        "syllabus checker"
+      ]
+    },
+    {
+      "question": "A fan is marked at ₹2000. The shop gives a 20% discount and then a further 10% discount on the reduced price. What is the final price in rupees?",
+      "fault": "Adds successive discounts; the answer is 1440",
+      "turned down by": [
+        "blind solver"
+      ]
+    },
+    {
+      "question": "Find the simple interest in rupees on ₹6000 at 7% a year for 3 years.",
+      "fault": "none",
+      "turned down by": [
+        "syllabus checker"
+      ]
+    },
+    {
+      "question": "The price of a phone was ₹8000. It then changed by 10%. What is the new price in rupees?",
+      "fault": "Does not say if the price rose or fell",
+      "turned down by": [
+        "blind solver"
+      ]
+    }
+  ],
+  "note": "The network caught more. A small sample of made-up questions, each judged once, so a gap of two or three could be chance. The network made two AI calls per batch, not one. Its formula check has nothing to find here, because every key matches its formula. It used one solver; the real network asks a second before blaming anybody.",
+  "seed": null,
+  "ran_at": 1798385919150,
+  "commit": "2087021 with changes"
+}

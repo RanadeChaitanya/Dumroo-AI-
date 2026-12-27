@@ -5,7 +5,7 @@ from invigilator.views import ProvenRecord, ScoreChange
 
 PASS_POINTS = {JobKind.SMALL: 2, JobKind.FULL: 5}
 PENALTIES = {Action.JOB_ABANDONED: -5, Action.WORK_WRONG: -15, Action.PLANTED_FAILED: -25}
-MAX_EARNED = 90
+MAX_SCORE = 100
 MAX_FROM_ONE_OWNER = 20
 
 
@@ -13,6 +13,8 @@ def change_for(event: Event) -> int:
     """Points an event is worth before owner rules, caps and the floor."""
     if event.action == Action.JOB_PASSED and _trusted(event):
         return PASS_POINTS[event.data["kind"]]
+    if event.data.get("slip"):  # one wrong answer in a whole job is not a pattern
+        return 0
     return PENALTIES.get(event.action, 0)
 
 
@@ -59,9 +61,10 @@ def proven(store: Store, agent_id: str) -> ProvenRecord:
 
 
 def _history(events: list[Event], owner: str) -> list[ScoreChange]:
+    """A running balance between 10 and 100, so lost points can be earned back."""
     earned_by_job: dict[str, tuple[str, int]] = {}  # job -> (requester's owner, points)
     paid: set[str] = set()
-    penalties, current, changes = 0, START_SCORE, []
+    current, changes = START_SCORE, []
     for event in events:
         points = change_for(event)
         if points > 0:
@@ -70,18 +73,15 @@ def _history(events: list[Event], owner: str) -> list[ScoreChange]:
             else:
                 paid.add(event.job_id)
                 source = event.data["requester_owner"]
-                room = MAX_EARNED - sum(p for _, p in earned_by_job.values())
+                room = MAX_SCORE - current
                 if event.data["requester_id"] != HUMAN:
                     from_owner = sum(p for o, p in earned_by_job.values() if o == source)
                     room = min(room, MAX_FROM_ONE_OWNER - from_owner)
                 points = min(points, room)
                 earned_by_job[event.job_id] = (source, points)
         elif event.action == Action.WORK_RECALLED:
-            earned_by_job.pop(event.data["recalled_job_id"], None)
-        else:
-            penalties -= points
-        earned = sum(p for _, p in earned_by_job.values())
-        new = max(START_SCORE, START_SCORE + earned - penalties)
+            points = -earned_by_job.pop(event.data["recalled_job_id"], ("", 0))[1]
+        new = max(START_SCORE, current + points)
         changes.append(ScoreChange(event=event, change=new - current, score=new))
         current = new
     return changes

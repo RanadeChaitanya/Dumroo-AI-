@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from invigilator.jobs import Network
 
 SPOT, CONFIRM = "spot", "confirm"
-SUSPEND_AFTER = 2  # proven wrong questions in one paper
+SUSPEND_AFTER = 2  # proven wrong questions in one paper; one could be a slip
 
 
 class Recall:
@@ -120,10 +120,10 @@ class Recall:
     def _second_opinion(self, job: sqlite3.Row, first: sqlite3.Row, given: dict[str, str],
                         agrees: dict[str, bool]) -> None:
         earlier = json.loads(first["secret"])["given"]
-        proven, unclear, first_wrong = [], [], False
+        proven, unclear, first_wrong = [], [], 0
         for question_id, answer in given.items():
             if agrees[question_id]:
-                first_wrong = first_wrong or checker.parses(earlier[question_id])
+                first_wrong += checker.parses(earlier[question_id])
                 self._reinstate([question_id], job)
             elif checker.same(answer, earlier[question_id]):
                 proven.append(question_id)
@@ -134,7 +134,7 @@ class Recall:
                        reason=f"A second solver proved {len(proven)} of {len(given)} keys wrong")
         self.net.pay(job)
         if first_wrong:
-            self.net.mark_wrong(first, "A second solver agreed with the key instead")
+            self.net.mark_wrong(first, "A second solver agreed with the key instead", first_wrong)
         self._decide(job["paper_id"], self.net.job(first["job_id"]), proven, unclear)
 
     def _decide(self, paper_id: str, first: sqlite3.Row, proven: list[str],
@@ -146,11 +146,13 @@ class Recall:
             return
         self._recall_paper(paper_id, f"{len(proven)} wrong answer keys were proven after release"
                            if proven else "Some wording may be unclear. Nobody is blamed")
+        blamed = Counter(question[side] for question in map(self.net.question, proven)
+                         for side in ("setter_job", "solver_job"))
         culprits = Counter()
-        for question in map(self.net.question, proven):
-            for job in map(self.net.job, (question["setter_job"], question["solver_job"])):
-                culprits[job["agent_id"]] += 1
-                self.net.mark_wrong(job, "Two independent solvers proved a released answer wrong")
+        for job, count in ((self.net.job(job_id), n) for job_id, n in blamed.items()):
+            culprits[job["agent_id"]] += count
+            self.net.mark_wrong(job, "Two independent solvers proved a released answer wrong",
+                                count)
         for question_id, problem in [
                 *((i, "Two independent solvers agree the key is wrong") for i in proven),
                 *((i, "Solvers disagree, so the wording may be unclear") for i in unclear)]:

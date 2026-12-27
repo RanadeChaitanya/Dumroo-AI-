@@ -102,9 +102,13 @@ $("stop-all").addEventListener("click", () => ask({
   title: "Stop everything?", help: "No messages will be delivered and no work can start until you resume.",
   go: "Stop everything", path: "/api/stop" }));
 
-paper.setup($("view-paper"), (id) => { paperId = id; poll(); });
+paper.setup($("view-paper"), (id) => {
+  paperId = id;
+  if (sample) [events, lastSeq] = [[], 0]; // each sample paper has a log of its own
+  poll();
+});
 agents.setup($("view-agents"), ask);
-attacks.setup($("view-attacks"));
+attacks.setup($("view-attacks"), () => { paperId = ""; }); // so the Paper page shows the paper under attack
 evidence.setup($("view-evidence"));
 
 addEventListener("hashchange", () => {

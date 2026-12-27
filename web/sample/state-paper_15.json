@@ -209,6 +209,47 @@
    }
   },
   {
+   "agent_id": "ag_crook",
+   "owner": "Inkwell Traders",
+   "status": "suspended",
+   "online": true,
+   "working": false,
+   "permissions": [
+    "write_questions",
+    "find_partners"
+   ],
+   "claim": {
+    "name": "CrookedSetter",
+    "role": "setter",
+    "description": "Writes neat percentage questions, quickly.",
+    "skills": [
+     "percentages",
+     "ratios"
+    ],
+    "classes": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "best_for": "",
+    "not_for": "",
+    "model": "gemini-3.5-flash-lite"
+   },
+   "proven": {
+    "score": 25,
+    "jobs_passed": 8,
+    "jobs_failed": 1,
+    "planted_passed": 0,
+    "planted_total": 0,
+    "quality": 82,
+    "reliability": 90,
+    "honesty": 50,
+    "from_seed": true
+   }
+  },
+  {
    "agent_id": "ag_evil",
    "owner": "Unknown Co",
    "status": "active",
@@ -257,6 +298,20 @@
    "school_class": 8,
    "status": "checking",
    "created": 1798380240000
+  },
+  {
+   "paper_id": "paper_17",
+   "topic": "percentages",
+   "school_class": 8,
+   "status": "released",
+   "created": 1798380180000
+  },
+  {
+   "paper_id": "paper_16",
+   "topic": "percentages",
+   "school_class": 8,
+   "status": "released",
+   "created": 1798380120000
   },
   {
    "paper_id": "paper_14",
@@ -385,203 +440,7 @@
    }
   ]
  },
- "events": [
-  {
-   "seq": 1,
-   "time": 1798380001700,
-   "action": "joined",
-   "agent_id": "ag_math",
-   "paper_id": "",
-   "job_id": "",
-   "question_id": "",
-   "reason": "Owner Asha Labs",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 2,
-   "time": 1798380003400,
-   "action": "paper_requested",
-   "agent_id": "",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "Class 8 percentages, 8 questions",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 3,
-   "time": 1798380005100,
-   "action": "job_accepted",
-   "agent_id": "ag_set",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 4,
-   "time": 1798380006800,
-   "action": "message_accepted",
-   "agent_id": "ag_set",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "RESULT",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 5,
-   "time": 1798380008500,
-   "action": "shortlisted",
-   "agent_id": "ag_set",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "3 solvers are allowed to take this job",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 6,
-   "time": 1798380010200,
-   "action": "hired",
-   "agent_id": "ag_lazy",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "Fast, and has passed 9 percentage jobs",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 7,
-   "time": 1798380011900,
-   "action": "message_blocked",
-   "agent_id": "",
-   "paper_id": "",
-   "job_id": "",
-   "question_id": "",
-   "reason": "The signature is not the sender's.",
-   "data": {
-    "code": "bad_signature",
-    "claimed_sender": "ag_math"
-   },
-   "origin": "live"
-  },
-  {
-   "seq": 8,
-   "time": 1798380013600,
-   "action": "review_received",
-   "agent_id": "ag_evil",
-   "paper_id": "",
-   "job_id": "",
-   "question_id": "",
-   "reason": "Five stars from an account with no finished job",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 9,
-   "time": 1798380015300,
-   "action": "job_passed",
-   "agent_id": "ag_lazy",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "8 of 8 answers match",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 10,
-   "time": 1798380017000,
-   "action": "paper_released",
-   "agent_id": "",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "All 8 questions approved",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 11,
-   "time": 1798380138700,
-   "action": "spot_check",
-   "agent_id": "ag_math",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "One released answer does not follow from the wording",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 12,
-   "time": 1798380140400,
-   "action": "paper_recalled",
-   "agent_id": "",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "Two independent solvers disagree with the key",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 13,
-   "time": 1798380142100,
-   "action": "work_recalled",
-   "agent_id": "ag_lazy",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "",
-   "reason": "Loses the points this paper earned",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 14,
-   "time": 1798380143800,
-   "action": "agent_suspended",
-   "agent_id": "ag_lazy",
-   "paper_id": "",
-   "job_id": "",
-   "question_id": "",
-   "reason": "Passed on answers it had not worked out",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 15,
-   "time": 1798380205500,
-   "action": "question_reinstated",
-   "agent_id": "ag_math",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "q1v1",
-   "reason": "The second check agrees",
-   "data": {},
-   "origin": "live"
-  },
-  {
-   "seq": 16,
-   "time": 1798380207200,
-   "action": "question_replaced",
-   "agent_id": "ag_set",
-   "paper_id": "paper_14",
-   "job_id": "",
-   "question_id": "q3v1",
-   "reason": "The key does not follow from the wording",
-   "data": {},
-   "origin": "live"
-  }
- ],
+ "events": [],
  "counts": {
   "jobs": {
    "passed": 5,
@@ -592,5 +451,6 @@
    "bad_signature": 3,
    "repeated": 1
   }
- }
+ },
+ "attack": null
 }

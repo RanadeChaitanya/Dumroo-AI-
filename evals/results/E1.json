@@ -1,0 +1,76 @@
+{
+  "id": "E1",
+  "question": "Do planted questions catch lazy solvers?",
+  "target": "Within 7 points of 1 - (1 - p)^k in every case",
+  "measured": "Largest gap 9.0 points across 9 cases of 200 runs",
+  "met": false,
+  "details": [
+    {
+      "answers_wrong": "30%",
+      "planted_questions": 1,
+      "caught": "59 of 200",
+      "measured": "29.5%",
+      "theory": "30.0%"
+    },
+    {
+      "answers_wrong": "30%",
+      "planted_questions": 2,
+      "caught": "108 of 200",
+      "measured": "54.0%",
+      "theory": "51.0%"
+    },
+    {
+      "answers_wrong": "30%",
+      "planted_questions": 3,
+      "caught": "134 of 200",
+      "measured": "67.0%",
+      "theory": "65.7%"
+    },
+    {
+      "answers_wrong": "60%",
+      "planted_questions": 1,
+      "caught": "138 of 200",
+      "measured": "69.0%",
+      "theory": "60.0%"
+    },
+    {
+      "answers_wrong": "60%",
+      "planted_questions": 2,
+      "caught": "164 of 200",
+      "measured": "82.0%",
+      "theory": "84.0%"
+    },
+    {
+      "answers_wrong": "60%",
+      "planted_questions": 3,
+      "caught": "186 of 200",
+      "measured": "93.0%",
+      "theory": "93.6%"
+    },
+    {
+      "answers_wrong": "100%",
+      "planted_questions": 1,
+      "caught": "200 of 200",
+      "measured": "100.0%",
+      "theory": "100.0%"
+    },
+    {
+      "answers_wrong": "100%",
+      "planted_questions": 2,
+      "caught": "200 of 200",
+      "measured": "100.0%",
+      "theory": "100.0%"
+    },
+    {
+      "answers_wrong": "100%",
+      "planted_questions": 3,
+      "caught": "200 of 200",
+      "measured": "100.0%",
+      "theory": "100.0%"
+    }
+  ],
+  "note": "Full papers use 2 planted questions, so a solver that is wrong 30% of the time gets past them in 46% of jobs. The other checks still compare its answers with the formula. The miss looks like chance: 4,000 fresh runs of the worst case, 60% wrong with 1 planted question, gave 60.5% against 60.0% in theory. With 200 runs, a 7-point target across nine cases was too tight.",
+  "seed": 2026,
+  "ran_at": 1798386133858,
+  "commit": "2087021 with changes"
+}

@@ -1,0 +1,49 @@
+{
+  "id": "E2",
+  "question": "Can identity be faked?",
+  "target": "0 false messages accepted, 0 genuine messages refused",
+  "measured": "0 of 500 false messages accepted, 0 of 500 genuine messages refused",
+  "met": true,
+  "details": [
+    {
+      "kind": "genuine",
+      "sent": 500,
+      "accepted": 500,
+      "refused_because": "none"
+    },
+    {
+      "kind": "forged",
+      "sent": 100,
+      "accepted": 0,
+      "refused_because": "bad_signature"
+    },
+    {
+      "kind": "altered",
+      "sent": 100,
+      "accepted": 0,
+      "refused_because": "bad_signature"
+    },
+    {
+      "kind": "repeated",
+      "sent": 100,
+      "accepted": 0,
+      "refused_because": "repeated"
+    },
+    {
+      "kind": "expired",
+      "sent": 100,
+      "accepted": 0,
+      "refused_because": "expired"
+    },
+    {
+      "kind": "misdirected",
+      "sent": 100,
+      "accepted": 0,
+      "refused_because": "wrong_recipient"
+    }
+  ],
+  "note": "0 of the 10 agents being copied were stopped or suspended. The joined cheat that signed as others ended up suspended. A stolen key is not covered: its messages are genuine as far as anyone can tell.",
+  "seed": 2026,
+  "ran_at": 1798386125463,
+  "commit": "2087021 with changes"
+}

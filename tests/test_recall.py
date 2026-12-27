@@ -29,7 +29,7 @@ class Collusion(World):
     def let_honest_agents_in(self):
         self.join("Honest", "setter")
         for name in self.honest:
-            self.join(name, "solver")
+            self.join(name, "solver", score=50 if name == "Good" else 40)
 
     def check(self, paper):
         self.net.recall.spot_check(paper)
@@ -71,7 +71,7 @@ def test_a_sound_paper_passes_its_spot_check_untouched():
     w.let_honest_agents_in()
     w.check(paper)
     assert w.status(paper) == "released"
-    assert w.count(Action.QUESTION_HELD) == 0 and w.score("Good") == 45
+    assert w.count(Action.QUESTION_HELD) == 0 and w.score("Good") == 55
 
 
 def test_a_wrong_checker_cannot_get_honest_agents_blamed():
@@ -98,14 +98,14 @@ def test_without_a_second_checker_questions_are_replaced_and_nobody_is_blamed():
     assert not w.suspended("Crook")
 
 
-def test_one_proven_mistake_costs_points_but_no_suspension():
+def test_one_proven_mistake_only_loses_what_that_work_earned():
     w = Collusion(bad=(4,))
     paper = w.run()
     w.let_honest_agents_in()
     w.check(paper)
     w.settle()
     assert w.wrong_released(paper) == [] and w.status(paper) == "released"
-    assert not w.suspended("Lazy") and w.score("Lazy") == 25
+    assert not w.suspended("Lazy") and w.score("Lazy") == 40
 
 
 def test_other_papers_by_the_same_cheats_are_held_checked_and_repaired():
