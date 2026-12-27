@@ -27,6 +27,17 @@ def score(store: Store, agent_id: str) -> int:
     return changes[-1].score if changes else START_SCORE
 
 
+def on_probation(store: Store, agent_id: str) -> bool:
+    """After a penalty for wrong work, an agent must pass a small job before a full one."""
+    probation = False
+    for event in store.events(agent_id=agent_id):
+        if event.action == Action.JOB_PASSED:
+            probation = False
+        elif event.action in (Action.WORK_WRONG, Action.PLANTED_FAILED) and change_for(event):
+            probation = True
+    return probation
+
+
 def proven(store: Store, agent_id: str) -> ProvenRecord:
     events, owner = store.events(agent_id=agent_id), _owner(store, agent_id)
     changes = _history(events, owner)

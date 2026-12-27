@@ -80,6 +80,7 @@ class Envelope(Strict):
     body: dict[str, Any] = Field(default_factory=dict)
     time: int  # milliseconds since 1970
     nonce: Annotated[str, Field(min_length=16, max_length=64)]
+    run: Annotated[str, Field(max_length=64)] = ""  # chosen when the agent's program starts
     signature: Annotated[str, Field(max_length=128)] = ""
 
 
@@ -174,6 +175,7 @@ class PaperRequest(Strict):
 class PaperStatus(StrEnum):
     WRITING = "writing"
     CHECKING = "checking"
+    VERIFYING = "verifying"  # every check passed; an outsider is solving it again
     RELEASED = "released"
     RECALLED = "recalled"
     FAILED = "failed"

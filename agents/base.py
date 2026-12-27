@@ -63,6 +63,7 @@ class Agent:
         self.pause = POLL_SECONDS.get(mode, 1)
         self.agent_id = ""
         self._key = crypto.new_private_key()  # stays in this process, never logged or saved
+        self._run = secrets.token_urlsafe(16)  # lets the server notice a second copy of the key
         self._waiting: deque[dict] = deque()
 
     # Talking to the server
@@ -90,7 +91,8 @@ class Agent:
     def seal(self, type: MessageType, body: dict, job_id: str = "",
              recipient: str = SERVER) -> dict:
         envelope = Envelope(sender=self.agent_id, recipient=recipient, type=type, job_id=job_id,
-                            body=body, time=now_ms(), nonce=secrets.token_urlsafe(16))
+                            body=body, time=now_ms(), nonce=secrets.token_urlsafe(16),
+                            run=self._run)
         return crypto.seal(self._key, envelope).model_dump(mode="json")
 
     def send(self, type: MessageType, body: dict, job_id: str = "",

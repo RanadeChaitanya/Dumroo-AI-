@@ -171,3 +171,17 @@ def test_polls_keep_an_agent_online_without_filling_the_log(store, solver):
     postoffice.receive(store, solver.message("POLL", time=NOW + 20_000), NOW + 20_000)
     assert len(store.events()) == before
     assert registry.is_online(registry.get(store, solver.id), NOW + 30_000)
+
+def test_two_programs_with_one_key_are_noticed_and_stopped(store, solver):
+    def send(run):
+        postoffice.receive(store, solver.message("POLL", run=run), NOW)
+
+    send("first")
+    send("first")
+    send("second")  # a restart looks like this, so it is allowed
+    send("second")
+    with refused("key_in_two_places"):
+        send("first")
+    assert registry.get(store, solver.id)["status"] == "stopped"
+    registry.resume(store, solver.id, "Checked by its owner")
+    send("first")

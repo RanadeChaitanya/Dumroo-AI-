@@ -109,3 +109,19 @@ def test_planted_syllabus_varies():
     ("1/3", "1/3"), ("unclear", "unclear")])
 def test_tidy_never_changes_the_value(text, shown):
     assert checker.tidy(text) == shown
+
+
+@pytest.mark.parametrize("text, formula, answer, fine", [
+    ("A crate has 80 oranges and 12 percent are bad. How many are good? How many good oranges?",
+     "80 * 88 / 100", "70.4", False),
+    ("A bus has 48 seats and 30 percent are taken. Find the number of seats taken.",
+     "48 * 30 / 100", "14.4", False),
+    ("A tank holds 48 litres and is 30 percent full. How many litres are in it?",
+     "48 * 30 / 100", "14.4", True),
+    ("How many students are in a class of 48 if 50 percent leave?", "48 * 50 / 100", "24", True),
+    ("There are a number of boys. What is 30 percent of 48 rupees?",
+     "48 * 30 / 100", "14.4", True)])
+def test_people_and_objects_come_in_whole_numbers(text, formula, answer, fine):
+    problem = checker.check_question(Question(
+        text=text, answer=answer, formula=formula, topic="percentages", marks=1))
+    assert (problem == "") == fine

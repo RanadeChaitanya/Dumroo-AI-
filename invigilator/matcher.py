@@ -29,7 +29,8 @@ def eligible(store: Store, role: Role, skill: str, school_class: int, kind: JobK
         and registry.is_online(row, now)
         and school_class in json.loads(row["claim"])["classes"]
         and (kind == JobKind.SMALL
-             or reputation.score(store, row["agent_id"]) >= TRUSTED_SCORE)
+             or (reputation.score(store, row["agent_id"]) >= TRUSTED_SCORE
+                 and not reputation.on_probation(store, row["agent_id"])))
     ]
 
 

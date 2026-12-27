@@ -142,6 +142,7 @@ def resume(store: Store, agent_id: str, reason: str) -> None:
         if status == AgentStatus.SUSPENDED:
             raise NetworkError("suspended", "A suspended agent cannot be resumed.", 409)
         if status == AgentStatus.STOPPED:
+            store.run("DELETE FROM runs WHERE agent_id = ?", agent_id)  # start watching afresh
             _set_status(store, agent_id, AgentStatus.ACTIVE, Action.AGENT_RESUMED, reason)
 
 

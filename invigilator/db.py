@@ -1,4 +1,5 @@
 """SQLite storage. One connection guarded by a lock; the event log is append-only."""
+import hashlib
 import json
 import sqlite3
 import threading
@@ -57,6 +58,9 @@ CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER NOT NULL, action TEXT NOT NULL,
   agent_id TEXT NOT NULL, paper_id TEXT NOT NULL, job_id TEXT NOT NULL,
   question_id TEXT NOT NULL, reason TEXT NOT NULL, data TEXT NOT NULL, origin TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS event_hashes (seq INTEGER PRIMARY KEY, hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS runs (
+  agent_id TEXT NOT NULL, run TEXT NOT NULL, PRIMARY KEY (agent_id, run));
 CREATE INDEX IF NOT EXISTS events_agent ON events(agent_id);
 CREATE INDEX IF NOT EXISTS events_paper ON events(paper_id);
 CREATE INDEX IF NOT EXISTS messages_inbox ON messages(recipient, delivered);
@@ -69,6 +73,10 @@ CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
 
 def now_ms() -> int:
     return time.time_ns() // 1_000_000
+
+
+def _link(previous: str, event: Event) -> str:
+    return hashlib.sha256((previous + event.model_dump_json()).encode()).hexdigest()
 
 
 class Store:
@@ -116,15 +124,35 @@ class Store:
     def log(self, action: Action, *, time: int | None = None, **fields) -> Event:
         """Append one event. `fields` are the other Event fields."""
         event = Event(time=now_ms() if time is None else time, action=action, **fields)
-        with self._lock:
+        with self.tx():
             cursor = self._conn.execute(
                 "INSERT INTO events (time, action, agent_id, paper_id, job_id, question_id,"
                 " reason, data, origin) VALUES (?,?,?,?,?,?,?,?,?)",
                 (event.time, event.action, event.agent_id, event.paper_id, event.job_id,
                  event.question_id, event.reason, json.dumps(event.data), event.origin),
             )
-        event.seq = cursor.lastrowid
+            event.seq = cursor.lastrowid
+            last = self.one("SELECT hash FROM event_hashes ORDER BY seq DESC LIMIT 1")
+            self.run("INSERT INTO event_hashes VALUES (?, ?)", event.seq,
+                     _link(last["hash"] if last else "", event))
         return event
+
+    def check_log(self) -> tuple[int, str]:
+        """Return (first event that was changed or removed, or 0, and the newest link).
+
+        Each link covers its event and the link before it. Someone who rewrites the whole chain
+        ends on a different newest link, so keep a copy of that one elsewhere.
+        """
+        with self._lock:
+            links = self.all("SELECT * FROM event_hashes ORDER BY seq")
+            events = {e.seq: e for e in self.events(limit=-1)}
+        previous = ""
+        for number, link in enumerate(links, start=1):
+            event = events.pop(number, None)
+            if link["seq"] != number or event is None or link["hash"] != _link(previous, event):
+                return number, links[-1]["hash"]
+            previous = link["hash"]
+        return min(events, default=0), previous
 
     def events(self, *, after: int = 0, agent_id: str = "", paper_id: str = "",
                limit: int = 100_000) -> list[Event]:

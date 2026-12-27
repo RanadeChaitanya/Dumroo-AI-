@@ -13,7 +13,8 @@ from invigilator.launcher import Session
 from invigilator.views import AttackReport
 
 ATTACKS = {"impersonation": "attacks.impersonation", "fake-reviews": "attacks.fake_reviews",
-           "bad-work": "attacks.bad_work", "late-cheat": "attacks.late_cheat",
+           "bad-work": "attacks.bad_work", "collusion": "attacks.collusion",
+           "late-cheat": "attacks.late_cheat",
            "stolen-key": "attacks.stolen_key"}
 BLOCKED, PARTLY, THROUGH = "blocked", "partly got through", "got through"
 

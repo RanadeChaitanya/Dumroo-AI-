@@ -104,6 +104,22 @@ def tidy(text: str) -> str:
     return _plain(value) if (value * 100).denominator == 1 else text
 
 
+_COUNTED = re.compile(
+    r"\b(?:how many|number of) (?:(?:more|other|extra|total|valid|remaining) )*([a-z]+)",
+    re.IGNORECASE)
+_MEASURED = re.compile(
+    r"(?:rupees?|paise|percent|marks?|points?|litres?|millilitres?|ml|kilograms?|kg|grams?|"
+    r"kilometres?|km|metres?|m|centimetres?|cm|hours?|minutes?|seconds?|days?|weeks?|months?|"
+    r"years?|degrees?|times|hectares?|acres?|square|cubic|units?|tonnes?|quintals?)",
+    re.IGNORECASE)
+
+
+def _is_a_count(text: str) -> bool:
+    """True if the last thing asked for is people or objects, which cannot come in parts."""
+    asked = _COUNTED.findall(re.split(r"(?<=[.!]) ", text.strip())[-1])
+    return bool(asked) and not _MEASURED.fullmatch(asked[-1])
+
+
 def check_question(question: Question) -> str:
     """Return what is wrong with the setter's own maths, or an empty string."""
     try:
@@ -116,6 +132,8 @@ def check_question(question: Question) -> str:
         return "The result is not a sensible size"
     if (value * 100).denominator != 1:
         return "The result needs more than two decimal places"
+    if value.denominator != 1 and _is_a_count(question.text):
+        return "It counts people or objects, so the result must be a whole number"
     try:
         answer = parse_answer(question.answer)
     except ValueError as error:

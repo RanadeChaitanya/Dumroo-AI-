@@ -20,9 +20,10 @@ from invigilator.jobs import OFFER_MS, WORK_MS, Network
 class World:
     """A network plus scripted agents that know the right answers."""
 
-    def __init__(self, solvers=("Good",), wrong=None):
+    def __init__(self, solvers=("Good",), wrong=None, automatic=False):
         self.store, self.wrong = Store(), wrong or {}
         self.net = Network(self.store)
+        self.net.recall.automatic = automatic  # most tests here are about earlier checks
         self.ids, self.answers, self.seen, self.setter_problem = {}, {}, [], None
         self.keys = {}
         for name, role in [("Writer", "setter"), ("Desk", "syllabus"),
@@ -145,8 +146,9 @@ def wrong_on_real(text, right):
     return str(Fraction(right) + 1) if "question 3?" in text else right
 
 
-def wrong_twice(text, right):
-    return str(Fraction(right) + 1) if "question 3?" in text or "question 4?" in text else right
+def wrong_three_times(text, right):
+    return str(Fraction(right) + 1) if any(
+        f"question {n}?" in text for n in (3, 4, 5)) else right
 
 
 def test_three_agents_finish_a_paper_and_all_earn_points():
@@ -179,7 +181,7 @@ def test_bad_solver_is_suspended_replaced_and_the_paper_still_finishes():
     assert w.score("Lazy") == 10 and w.score("Good") == 45
 
 
-@pytest.mark.parametrize("wrong, cost", [(wrong_on_real, 0), (wrong_twice, 15)])
+@pytest.mark.parametrize("wrong, cost", [(wrong_on_real, 0), (wrong_three_times, 15)])
 def test_second_solver_shows_the_first_was_wrong(wrong, cost):
     w = World(["AAA", "Good"], {"AAA": wrong})
     w.store.log(Action.JOB_PASSED, agent_id=w.ids["AAA"], job_id="x", data={
@@ -188,7 +190,7 @@ def test_second_solver_shows_the_first_was_wrong(wrong, cost):
     paper = w.run()
     assert w.status(paper) == "released"
     assert w.score("AAA") == before - cost and w.score("Good") == 45
-    assert len(w.seen[1]["questions"]) == (4 if cost else 3)  # the disputed ones and two planted
+    assert len(w.seen[1]["questions"]) == (5 if cost else 3)  # the disputed ones and two planted
 
 
 def test_unsettled_dispute_drops_the_question_without_a_penalty():
@@ -372,3 +374,16 @@ def test_setter_with_several_wrong_answers_is_penalised_once():
     w.questions = careless
     assert w.status(w.run()) == "released"
     assert w.count(Action.WORK_WRONG, "Writer") == 1 and w.score("Writer") == 25
+
+
+def test_after_a_penalty_an_agent_must_pass_a_small_job_before_a_full_one():
+    w = World(["AAA", "Good"], {"AAA": wrong_three_times})
+    w.run()
+    assert w.count(Action.WORK_WRONG, "AAA") == 1 and w.score("AAA") >= 25
+    for n in range(3):  # points alone do not end it
+        w.store.log(Action.REVIEW_RECEIVED, agent_id=w.ids["AAA"], job_id=str(n))
+    assert reputation.on_probation(w.store, w.ids["AAA"])
+    w.store.log(Action.JOB_PASSED, agent_id=w.ids["AAA"], job_id="small", data={
+        "kind": "small", "requester_id": "human", "requester_owner": "human",
+        "requester_trusted": True})
+    assert not reputation.on_probation(w.store, w.ids["AAA"])

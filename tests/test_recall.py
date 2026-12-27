@@ -179,3 +179,65 @@ def test_spot_check_needs_a_released_paper_and_an_outsider():
     with pytest.raises(NetworkError) as refused:
         w.net.recall.spot_check(unfinished)
     assert refused.value.code == "not_now"
+
+
+# ---- automatic checks ----
+
+def with_checks(**options):
+    w = Collusion(**options)
+    w.net.recall.automatic = True
+    return w
+
+
+def test_colluders_are_caught_before_release_when_outsiders_are_free():
+    w = with_checks()
+    w.let_honest_agents_in()
+    for name in ("Crook", "Lazy"):  # so that the crook is hired and hires its friend
+        for n in range(4):
+            w.store.log(Action.JOB_PASSED, agent_id=w.ids[name], job_id=f"more-{n}", data={
+                "kind": "full", "requester_id": "human", "requester_owner": "human",
+                "requester_trusted": True})
+    paper = w.run()
+    w.settle()
+    assert w.count(Action.HIRED, "Lazy") == 1
+    assert w.status(paper) == "released" and w.wrong_released(paper) == []
+    assert w.count(Action.PAPER_RELEASED) == 1 and w.count(Action.PAPER_RECALLED) == 0
+    assert w.suspended("Crook") and w.suspended("Lazy")
+
+
+def test_paper_released_unchecked_is_checked_when_an_outsider_arrives():
+    w = with_checks()
+    paper = w.run()
+    assert w.status(paper) == "released" and w.wrong_released(paper) == [2, 5, 7]
+    w.let_honest_agents_in()
+    w.settle()
+    w.settle()
+    assert w.count(Action.PAPER_RECALLED) == 1
+    assert w.status(paper) == "released" and w.wrong_released(paper) == []
+
+
+def test_a_sound_paper_is_checked_once_and_then_left_alone():
+    w = with_checks(bad=())
+    w.let_honest_agents_in()
+    paper = w.run()
+    for _ in range(3):
+        w.settle()
+    assert w.status(paper) == "released" and w.net.recall.unchecked(paper) == []
+    assert w.count(Action.SPOT_CHECK) == 1 and w.count(Action.QUESTION_HELD) == 0
+
+
+def test_a_paper_nobody_can_agree_on_ends_instead_of_looping():
+    w = with_checks(bad=())
+    w.wrong["Good"] = lambda text, right: (
+        str(Fraction(right) + 1) if "question" in text else right)
+    w.let_honest_agents_in()
+    for n in range(5):
+        w.join(f"Setter {n}", "setter")
+        w.join(f"Contrary {n}", "solver", score=60)
+        w.wrong[f"Contrary {n}"] = w.wrong["Good"] if n % 2 else (
+            lambda text, right: "7" if "question" in text else right)
+    paper = w.run()
+    for _ in range(12):
+        w.settle()
+    assert w.status(paper) in ("released", "failed")
+    assert len(w.net.jobs(paper, "setter")) <= 4

@@ -1,20 +1,26 @@
 import { api } from "./api.js";
 import { el, plural, render, sentence, svg, table, words } from "./dom.js";
 
-let box, network;
+let box, network, logBox;
 
 export function setup(section) {
   network = el("section", { class: "network" });
+  logBox = el("section", { class: "network" });
   box = el("div", { class: "evals" });
   section.append(el("h1", {}, "Evidence"),
     el("p", { class: "lead" }, "Each target was set before the first run. Misses are shown the same way as passes."),
-    box, network);
+    box, network, logBox);
 }
 
 export async function show(state, id, entered) {
   render(network, state.counts, () => [el("h2", {}, "This network so far"),
     el("div", { class: "two" }, tally("Jobs", state.counts.jobs), tally("Blocked messages", state.counts.blocked))]);
   if (!entered) return;
+  api.log().then((log) => render(logBox, log, () => [el("h2", {}, "Activity log"),
+    el("p", { class: log.first_bad ? "error" : "" }, log.first_bad ? `Event ${log.first_bad} was changed or removed after it was written.`
+      : `All ${plural(log.events, "event")} are as they were written.`),
+    log.newest ? el("p", { class: "hint" }, `Newest link ${log.newest.slice(0, 16)}. Keep a copy elsewhere: rewriting the whole log would change it.`) : null]),
+    (error) => render(logBox, error.message, () => el("p", { class: "error" }, error.message)));
   let evals;
   try {
     evals = await api.evals();

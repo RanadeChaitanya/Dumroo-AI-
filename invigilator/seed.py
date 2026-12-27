@@ -29,7 +29,8 @@ def add_history(store: Store, agent_id: str) -> None:
     if profile is None or profile["owner"] != base_name(agent["owner"]):
         return
     requesters = [owner for owner, jobs in profile["passed"].items() for _ in range(jobs)]
-    total = len(requesters) + profile["wrong"]
+    requesters[-1:-1] = [None] * profile["wrong"]  # a wrong job, then a good one to make up for it
+    total = len(requesters)
     with store.tx():
         if any(e.origin == "seed" for e in store.events(agent_id=agent_id)):
             return
@@ -39,8 +40,7 @@ def add_history(store: Store, agent_id: str) -> None:
                    "time": agent["joined"] - (total - number) * HOUR_MS}
             if number < profile["planted_passed"]:
                 store.log(Action.PLANTED_PASSED, **job)
-            if number < len(requesters):
-                owner = requesters[number]
+            if owner := requesters[number]:
                 store.log(Action.JOB_PASSED, **job, data={
                     "kind": JobKind.FULL, "requester_trusted": True, "requester_owner": owner,
                     "requester_id": HUMAN if owner == HUMAN else f"sample-{owner}"})

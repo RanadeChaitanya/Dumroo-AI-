@@ -53,5 +53,5 @@ def run() -> EvalResult:
         note=f"This attack gets through: {TRUSTED_SCORE} points is exactly what a full paper"
              " needs, so one corrupt trusted owner is enough, and each further owner adds up to"
              f" {MAX_FROM_ONE_OWNER} more. Here the friend was then exposed by planted questions,"
-             " which its helper cannot leak. A friend that solves those honestly would pass; a"
-             " spot check and recall are the defence against that.")
+             " which its helper cannot leak. A friend that solves those honestly would pass."
+             " Having an outsider solve every paper again is the defence against that.")

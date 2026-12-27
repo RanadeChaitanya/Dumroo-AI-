@@ -210,7 +210,7 @@ ATTACKS = [
          score_before=10, score_after=10, status_after="suspended", outcome="blocked",
          explanation="Nothing was accepted, and MathSolver kept its score of 82.",
          ran_at=T0 + 60000),
-    dict(name="late-cheat", title="A setter and solver working together",
+    dict(name="late-cheat", title="Working together while nobody else can check",
          tried=["The setter wrote 2 questions whose keys do not follow from the wording",
                 "It hired its partner, which returned those same keys as its own answers"],
          response=["Released the paper, because every check passed",

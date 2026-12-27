@@ -36,6 +36,6 @@
   ],
   "note": "40 made-up histories of 6 papers. In each, one spot check on one bad paper starts the recall. The checkers here always solve correctly; real ones can be wrong, which this does not measure.",
   "seed": 2026,
-  "ran_at": 1798389808399,
-  "commit": "aaa8768"
+  "ran_at": 1798390995348,
+  "commit": "8a3d404 with changes"
 }

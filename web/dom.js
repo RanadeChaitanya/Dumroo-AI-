@@ -67,7 +67,7 @@ const DEEDS = {
   planted_passed: "passed a planted question",
   work_recalled: "had past work recalled",
   review_received: "got a review, which earns no points",
-  spot_check: "ran a spot check",
+  spot_check: "checked a finished paper",
   agent_stopped: "was stopped",
   agent_resumed: "was allowed to continue",
   agent_suspended: "was suspended",

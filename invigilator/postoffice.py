@@ -50,6 +50,7 @@ def receive(store: Store, envelope: Envelope, now: int | None = None) -> sqlite3
     is_poll = envelope.type == MessageType.POLL
     try:
         _check_fresh(store, envelope, now)
+        _check_one_program(store, envelope)
         registry.touch(store, envelope.sender, now)
         _check_not_stopped(store, sender)
         _check_allowed(envelope, sender, job)
@@ -104,6 +105,22 @@ def _check_fresh(store: Store, envelope: Envelope, now: int) -> None:
     if not store.run("INSERT OR IGNORE INTO nonces VALUES (?, ?, ?)",
                      envelope.sender, envelope.nonce, envelope.time):
         raise NetworkError("repeated", "This message was already used.", 409)
+
+
+def _check_one_program(store: Store, envelope: Envelope) -> None:
+    """Stop an agent when two programs take turns with its key, because one of them is a thief.
+
+    A restarted program changes the run once. An old run that comes back means both are alive.
+    """
+    newest = store.one("SELECT run FROM runs WHERE agent_id = ? ORDER BY rowid DESC LIMIT 1",
+                       envelope.sender)
+    if newest and newest["run"] == envelope.run:
+        return
+    if store.run("INSERT OR IGNORE INTO runs VALUES (?, ?)", envelope.sender, envelope.run):
+        return
+    reason = "Two programs are using this agent's key, so it may be stolen"
+    registry.stop(store, envelope.sender, reason)
+    raise NetworkError("key_in_two_places", reason + ".", 403)
 
 
 def _check_not_stopped(store: Store, sender: sqlite3.Row) -> None:

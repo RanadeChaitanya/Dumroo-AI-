@@ -25,14 +25,40 @@ if TYPE_CHECKING:
     from invigilator.jobs import Network
 
 SPOT, CONFIRM = "spot", "confirm"
+REPAIRING = (PaperStatus.VERIFYING, PaperStatus.RECALLED)
+MAX_SETTERS = 4  # setters tried on one paper before giving up
 SUSPEND_AFTER = 2  # proven wrong questions in one paper; one could be a slip
 
 
 class Recall:
+    automatic = True  # tests about other rules turn this off
+
     def __init__(self, network: Network):
         self.net, self.store = network, network.store
 
-    # ---- checking released work ----
+    # ---- checking finished work ----
+
+    def unchecked(self, paper_id: str) -> list[str]:
+        """Approved questions that no outsider has solved yet."""
+        done = {question_id for job in self.net.jobs(paper_id, Role.SOLVER)
+                for question_id in json.loads(job["secret"]).get("given", {})
+                if "purpose" in json.loads(job["secret"])}
+        return [q["question_id"] for q in self.net.questions(paper_id)
+                if q["status"] == QuestionStatus.APPROVED and q["question_id"] not in done]
+
+    def check_first(self, paper_id: str) -> bool:
+        """Before release, have an outsider solve it again. The setter cannot choose who.
+
+        Returns False if there is nothing to check or nobody free to do it.
+        """
+        waiting = self.unchecked(paper_id) if self.automatic else []
+        paper = self.net.paper(paper_id)
+        if not waiting or self._hire(paper, SPOT, waiting) is None:
+            return False
+        if paper["status"] not in REPAIRING:
+            self.store.run("UPDATE papers SET status = ? WHERE paper_id = ?",
+                           PaperStatus.VERIFYING, paper_id)
+        return True
 
     def spot_check(self, paper_id: str) -> str:
         """Have a released paper solved again by someone who never worked on it."""
@@ -54,10 +80,14 @@ class Recall:
 
     def _hire(self, paper: sqlite3.Row, purpose: str, question_ids: list[str],
               after: str = "") -> str | None:
-        """Hire a solver whose owner had no part in this paper, including earlier checks."""
+        """Hire a solver whose owner had no part in these questions."""
         paper_id = paper["paper_id"]
+        made_by = {question[side] for question in map(self.net.question, question_ids)
+                   for side in ("setter_job", "solver_job")}
         involved = {self._agent(job)["owner"] for job in self.net.jobs(paper_id, None)
-                    if job["role"] in (Role.SETTER, Role.SOLVER)}
+                    if job["job_id"] in made_by | {after} or (
+                        "purpose" in json.loads(job["secret"])
+                        and job["status"] != JobStatus.PASSED)}
         free = [row for row in matcher.eligible(
                     self.store, Role.SOLVER, paper["topic"], paper["school_class"],
                     self.net.kind(paper), HUMAN) if row["owner"] not in involved]
@@ -70,7 +100,7 @@ class Recall:
         secret |= {"purpose": purpose, "after": after, "settled": True}
         job_id = self.net.new_job(paper, Role.SOLVER, HUMAN, best["agent_id"], payload, secret)
         self.store.log(Action.HIRED, agent_id=best["agent_id"], paper_id=paper_id, job_id=job_id,
-                       reason="Its owner had no part in this paper",
+                       reason="Its owner had no part in these questions",
                        data={"by": HUMAN, "role": Role.SOLVER, "purpose": purpose})
         return job_id
 
@@ -106,7 +136,7 @@ class Recall:
         self.store.log(Action.SPOT_CHECK, agent_id=job["agent_id"], paper_id=paper_id,
                        job_id=job["job_id"], data={"disagrees": len(wrong), "of": len(agrees)},
                        reason=f"Disagrees with the key on {len(wrong)} of {len(agrees)} questions")
-        if self.net.paper(paper_id)["status"] == PaperStatus.RECALLED:
+        if self.net.paper(paper_id)["status"] in REPAIRING:
             self._reinstate([i for i, same in agrees.items() if same], job)
         if not wrong:
             self.net.pay(job)
@@ -189,8 +219,7 @@ class Recall:
                        and q["status"] in (QuestionStatus.APPROVED, QuestionStatus.PENDING)]
             if not touched:
                 continue
-            if self.net.paper(job["paper_id"])["status"] in (PaperStatus.RELEASED,
-                                                             PaperStatus.RECALLED):
+            if self.net.paper(job["paper_id"])["status"] in (PaperStatus.RELEASED, *REPAIRING):
                 self._recall_paper(job["paper_id"], "It relied on an agent caught cheating")
                 for question in touched:
                     self._hold(question["question_id"], "It relied on an agent caught cheating")
@@ -234,23 +263,32 @@ class Recall:
     # ---- putting the paper right ----
 
     def tick(self) -> None:
-        """Pick up recalled papers that are waiting for someone to become free."""
-        for paper in self.store.all("SELECT * FROM papers WHERE status = ?", PaperStatus.RECALLED):
+        """Pick up papers that are waiting for someone to become free."""
+        for paper in self.store.all("SELECT * FROM papers WHERE status IN (?, ?)", *REPAIRING):
             self._continue(paper["paper_id"])
+        if not self.automatic:
+            return
+        for paper in self.store.all("SELECT * FROM papers WHERE status = ?", PaperStatus.RELEASED):
+            waiting = self.unchecked(paper["paper_id"])
+            if waiting and not self._active(paper["paper_id"]):
+                self._hire(paper, SPOT, waiting)
 
     def _continue(self, paper_id: str) -> None:
-        """Next step for a recalled paper: check what is held, rewrite what is bad, release."""
+        """Next step for a paper in repair: check what is held, rewrite what is bad, release."""
         paper = self.net.paper(paper_id)
-        if paper["status"] != PaperStatus.RECALLED or self._active(paper_id):
+        if paper["status"] not in REPAIRING or self._active(paper_id):
             return
         by_status = {status: [q["question_id"] for q in self.net.questions(paper_id)
                               if q["status"] == status] for status in QuestionStatus}
         if by_status[QuestionStatus.HELD]:
             self._hire(paper, SPOT, by_status[QuestionStatus.HELD])
         elif by_status[QuestionStatus.REJECTED]:
-            self.net.hire_setter(paper_id)
+            if len(self.net.jobs(paper_id, Role.SETTER)) >= MAX_SETTERS:
+                self.net.fail_paper(paper_id, "Still not right after several setters tried")
+            else:
+                self.net.hire_setter(paper_id)
         else:
-            self.net.release(paper_id, "Every held question was checked again and stands")
+            self.net.release(paper_id, "Every question passed every check")
 
     def _active(self, paper_id: str) -> bool:
         return bool(self.net.jobs(paper_id, None, JobStatus.OFFERED, JobStatus.WORKING))

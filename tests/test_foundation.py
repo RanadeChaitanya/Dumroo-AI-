@@ -41,3 +41,19 @@ def test_a_solver_question_cannot_carry_an_answer():
 def test_messages_refuse_unknown_fields():
     with pytest.raises(ValidationError):
         Envelope(sender="a", recipient="b", type="ACCEPT", time=1, nonce="n" * 16, admin=True)
+
+
+@pytest.mark.parametrize("damage, first_bad", [
+    ("UPDATE events SET reason = 'x' WHERE seq = 3", 3),
+    ("DELETE FROM events WHERE seq = 2", 2), ("DELETE FROM events WHERE seq = 5", 5),
+    ("INSERT INTO events SELECT 6, time, action, agent_id, paper_id, job_id, question_id, reason,"
+     " data, origin FROM events WHERE seq = 1", 6)])
+def test_tampering_with_the_log_is_noticed(damage, first_bad):
+    store = Store()
+    for n in range(5):
+        store.log(Action.JOINED, agent_id=str(n))
+    assert store.check_log()[0] == 0
+    store.run("DROP TRIGGER events_no_update")
+    store.run("DROP TRIGGER events_no_delete")
+    store.run(damage)
+    assert store.check_log()[0] == first_bad

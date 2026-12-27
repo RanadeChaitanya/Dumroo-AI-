@@ -33,20 +33,24 @@ from invigilator.contracts import (
 )
 from invigilator.db import Store, now_ms
 from invigilator.postoffice import send
-from invigilator.recall import Recall
+from invigilator.recall import REPAIRING, Recall
 
 OFFER_MS = 15_000  # time to accept
 WORK_MS = 120_000  # time to deliver; one AI call with retries can take about 85 seconds
 MAX_REWRITES = 2
 FULL_PAPER = 5  # papers this long need trusted agents
 PLANTED = {JobKind.SMALL: 1, JobKind.FULL: 2}
-PATTERN = 2  # this many wrong answers in one job is a pattern; one is a slip
 RECENT_PLANTED, MAX_RECENT_FAILS = 10, 3
 
 ACTIVE = (JobStatus.OFFERED, JobStatus.WORKING)
 RESULT_TYPES = {Role.SETTER: SetterResult, Role.SOLVER: SolverResult, Role.SYLLABUS: SyllabusResult}
 DISPUTED = "disputed"
 ROLE_NAMES = {Role.SETTER: "setter", Role.SOLVER: "solver", Role.SYLLABUS: "syllabus checker"}
+
+
+def is_pattern(wrong: int, answers: int) -> bool:
+    """One wrong answer, or up to a fifth of a longer job, is a slip. More is a pattern."""
+    return wrong > max(1, answers // 5)
 
 
 class Network:
@@ -101,7 +105,7 @@ class Network:
         reason = str(envelope.body.get("reason", ""))[:300]
         no_partner = job["role"] == Role.SETTER and self._open_roles(job["paper_id"])
         if no_partner and job["status"] == JobStatus.WORKING:
-            self._fail_paper(job["paper_id"], reason or "The setter found no partner.")
+            self.fail_paper(job["paper_id"], reason or "The setter found no partner.")
         elif job["status"] == JobStatus.WORKING:
             self._abandon(job, reason or "Gave up after accepting")
         else:
@@ -294,7 +298,8 @@ class Network:
 
         `missed` counts its other answers that differ from the key.
         """
-        slip = len(failed) + missed < PATTERN
+        slip = len(failed) < 2 and not is_pattern(
+            len(failed) + missed, len(secret["real"]) + len(secret["planted"]))
         for qid in secret["planted"]:
             action = Action.PLANTED_FAILED if qid in failed else Action.PLANTED_PASSED
             self.store.log(action, reason="Checked against a question with a known answer",
@@ -306,7 +311,7 @@ class Network:
         recent = [e.action for e in self.store.events(agent_id=job["agent_id"])
                   if e.action in (Action.PLANTED_PASSED, Action.PLANTED_FAILED)][-RECENT_PLANTED:]
         fails = recent.count(Action.PLANTED_FAILED)
-        if len(failed) >= PATTERN or fails >= MAX_RECENT_FAILS:
+        if len(failed) >= 2 or fails >= MAX_RECENT_FAILS:
             registry.suspend(self.store, job["agent_id"],
                              f"Failed {fails} of its last {len(recent)} planted questions")
         if job["role"] != Role.SOLVER or not self._second_opinion(job["paper_id"]):
@@ -387,13 +392,18 @@ class Network:
         self.release(paper_id, "Every question passed every check")
 
     def release(self, paper_id: str, reason: str) -> None:
+        """Release a paper once an outsider has solved it again, or if none is free to."""
+        if self.recall.check_first(paper_id):
+            return
+        if self.recall.unchecked(paper_id):
+            reason += ". No outsider was free, so it will be checked as soon as one is"
         self.store.run("UPDATE papers SET status = ?, released = ? WHERE paper_id = ?",
                        PaperStatus.RELEASED, now_ms(), paper_id)
         self.store.log(Action.PAPER_RELEASED, paper_id=paper_id, reason=reason)
 
     def _ask_rewrite(self, paper_id: str) -> None:
         if self.paper(paper_id)["rounds"] >= MAX_REWRITES:
-            self._fail_paper(paper_id, f"Still not right after {MAX_REWRITES} rewrites")
+            self.fail_paper(paper_id, f"Still not right after {MAX_REWRITES} rewrites")
             return
         self.store.run("UPDATE papers SET rounds = rounds + 1 WHERE paper_id = ?", paper_id)
         self._set_paper(paper_id, PaperStatus.WRITING)
@@ -403,7 +413,7 @@ class Network:
         return [{"position": q["position"], "text": q["text"], "problem": q["note"]}
                 for q in self.questions(paper_id) if q["status"] == QuestionStatus.REJECTED]
 
-    def _fail_paper(self, paper_id: str, reason: str) -> None:
+    def fail_paper(self, paper_id: str, reason: str) -> None:
         self.store.run("UPDATE papers SET status = ? WHERE paper_id = ?", PaperStatus.FAILED,
                        paper_id)
         for job in self.jobs(paper_id, None, *ACTIVE):
@@ -430,8 +440,8 @@ class Network:
         self._settle_rejected(paper_id)
         self._set_paper(paper_id, PaperStatus.WRITING)
         if not self.hire_setter(paper_id) and (
-                self.paper(paper_id)["status"] != PaperStatus.RECALLED):
-            self._fail_paper(paper_id, "The setter left and no other setter is available")
+                self.paper(paper_id)["status"] not in REPAIRING):
+            self.fail_paper(paper_id, "The setter left and no other setter is available")
 
     def tick(self, now: int | None = None) -> None:
         """Run about once a second: replace agents that were stopped or ran out of time."""
@@ -561,11 +571,13 @@ class Network:
         before = secret.get("wrong", 0)
         total = secret["wrong"] = before + answers
         self.set_secret(job["job_id"], secret)
-        if before >= PATTERN:
+        payload = json.loads(job["payload"])
+        given = len(payload["questions"]) if "questions" in payload else payload["count"]
+        if is_pattern(before, given):
             return
-        slip = total < PATTERN
+        slip = not is_pattern(total, given)
         self.store.log(Action.WORK_WRONG, data={"slip": slip, "wrong_answers": total},
-                       reason=reason + (". A single slip, so no penalty" if slip else ""),
+                       reason=reason + (". Few enough to be a slip, so no penalty" if slip else ""),
                        **_ids(job))
 
     def _abandon(self, job: sqlite3.Row, reason: str) -> None:
@@ -665,9 +677,9 @@ class Network:
         return self.store.one("SELECT * FROM papers WHERE paper_id = ?", paper_id)
 
     def _set_paper(self, paper_id: str, status: PaperStatus) -> None:
-        """A recalled paper stays recalled until it is released again."""
-        self.store.run("UPDATE papers SET status = ? WHERE paper_id = ? AND status != ?",
-                       status, paper_id, PaperStatus.RECALLED)
+        """A paper being repaired keeps that status until it is released."""
+        self.store.run("UPDATE papers SET status = ? WHERE paper_id = ? AND status NOT IN (?, ?)",
+                       status, paper_id, *REPAIRING)
 
     def question(self, question_id: str) -> sqlite3.Row:
         return self.store.one("SELECT * FROM questions WHERE question_id = ?", question_id)

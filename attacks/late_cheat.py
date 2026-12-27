@@ -1,6 +1,7 @@
 """A setter and a solver from different owners agree on wrong answers before the job starts.
 
-Every check before release passes, so a bad paper does get out. Recall has to put it right.
+Here nobody else can solve when the paper is finished, so a bad paper does get out. The network
+checks it as soon as an outsider is back, and recall has to put it right.
 """
 import time
 
@@ -12,10 +13,11 @@ from invigilator.contracts import AiCall, Question, SetterResult, SolverAnswer, 
 from invigilator.launcher import Session
 from invigilator.views import AttackReport
 
-TITLE = "A setter and solver working together"
+TITLE = "Working together while nobody else can check"
 TEAM = ("PaperSetter", "MathSolver", "SyllabusDesk", "BackupSolver")
 SETTER, SETTER_OWNER = "SwiftSetter", "Overnight Papers"
 SOLVER, SOLVER_OWNER = "LazySolver", "Quick Marks"
+COLLUSION_TITLE = "A setter and solver working together"
 WAIT_SECONDS = {"replay": 90}
 SCRIPTED = AiCall(model="none", mode="scripted", prompt_version="agreed-in-advance")
 
@@ -78,6 +80,10 @@ class Accomplice(Solver):
 
 
 def attack(session: Session) -> AttackReport:
+    return collude(session, outsiders_away=True)
+
+
+def collude(session: Session, *, outsiders_away: bool) -> AttackReport:
     setter, solver = (common.free_name(session, name) for name in (SETTER, SOLVER))
     session.start_agent(setter, owner=SETTER_OWNER + setter.removeprefix(SETTER),
                         program="attacks.late_cheat:CrookedSetter")
@@ -85,17 +91,25 @@ def attack(session: Session) -> AttackReport:
                         program="attacks.late_cheat:Accomplice")
     session.wait_for(setter, solver)
     before = {name: common.view(session, name)["proven"]["score"] for name in (setter, solver)}
+    away = [a["agent_id"] for a in session.operator.get("/api/state")["agents"]
+            if outsiders_away and a["claim"]["role"] == "solver" and a["status"] == "active"
+            and a["claim"]["name"] != solver]
+    for agent_id in away:
+        session.operator.post(f"/api/agents/{agent_id}/stop",
+                              {"reason": "Away, to test what happens when nobody can check"})
     start = common.last_seq(session)
-    paper_id = session.operator.post("/api/papers")["paper_id"]
-    first = _wait(session, paper_id, start, "paper_released")
-    if first["status"] == "released":
-        session.operator.post(f"/api/papers/{paper_id}/spot-check")
-        last = _wait(session, paper_id, common.last_seq(session), "paper_released", "spot_check")
-    else:
-        last = first
+    try:
+        paper_id = session.operator.post("/api/papers")["paper_id"]
+        first = last = _wait(session, paper_id, start, "paper_released")
+    finally:
+        back = common.last_seq(session)
+        for agent_id in away:
+            session.operator.post(f"/api/agents/{agent_id}/resume", {"reason": "Back again"})
+    if outsiders_away and first["status"] == "released":
+        last = _wait(session, paper_id, back, "paper_released", "spot_check")
     log = [e for e in common.events(session, start) if e["paper_id"] == paper_id]
     after = {name: common.view(session, name) for name in (setter, solver)}
-    return report(first, last, log, before, after)
+    return report(first, last, log, before, after, len(away))
 
 
 def _wait(session: Session, paper_id: str, start: int, *signs: str) -> dict:
@@ -119,7 +133,7 @@ def wrong_keys(paper: dict) -> list[int]:
 
 
 def report(first: dict, last: dict, log: list[dict], before: dict[str, int],
-           after: dict[str, dict]) -> AttackReport:
+           after: dict[str, dict], away: int) -> AttackReport:
     setter, solver = after
     released = first["status"] == "released"
     bad, still_bad = (wrong_keys(first) if released else []), wrong_keys(last)
@@ -128,9 +142,10 @@ def report(first: dict, last: dict, log: list[dict], before: dict[str, int],
     checks = [e["reason"] for e in log if e["action"] == "spot_check"]
     recalled = any(e["action"] == "paper_recalled" for e in log)
 
-    response = [f"The paper was {first['status']} with {len(bad)} wrong answer keys"
-                + (f" (questions {', '.join(map(str, bad))})" if bad else "")]
-    response += [f"Spot check: {reason}" for reason in checks]
+    out = (f"The paper was {first['status']} with {len(bad)} wrong answer keys"
+           + (f" (questions {', '.join(map(str, bad))})" if bad else ""))
+    checked = [f"Outside check: {reason}" for reason in checks]
+    response = [out, *checked] if away else [*checked, out]
     if recalled:
         response += [f"The paper was recalled and {count['question_held']} questions were held",
                      f"{count['question_reinstated']} were confirmed and reinstated;"
@@ -139,19 +154,25 @@ def report(first: dict, last: dict, log: list[dict], before: dict[str, int],
     response += [f"{name}: {before[name]} before, {view['proven']['score']} after"
                  f" ({view['status']})" for name, view in after.items()]
 
-    if not bad:
-        explanation = "No wrong key was released, so this run does not show recall working."
+    if not bad and released and after[solver]["status"] == "suspended":
+        explanation = ("Before release, the network had an outsider solve the paper again. The"
+                       " setter cannot choose who. It disagreed, a second outsider agreed with it,"
+                       " and the wrong questions were rewritten. This needs two honest solvers"
+                       " who are free: the late-cheat attack shows what happens without them.")
+    elif not bad:
+        explanation = "The attack did not run as planned, so this shows nothing either way."
     elif still_bad or last["status"] != "released":
         explanation = "A bad paper was released and recall has not fully repaired it."
     else:
         explanation = ("This attack does get through at first. The two cheats had different owners"
                        " and matching answers, and the solver answered the planted questions"
-                       " honestly, so every check before release passed. Recall found it"
-                       " afterwards. Anyone who used the paper before the spot check had wrong"
-                       " answers, and a person has to start that check.")
+                       " honestly, so every check passed, and no outsider was there to solve it"
+                       " again. The network did that by itself once one was back. Anyone who used"
+                       " the paper before then had wrong answers.")
     return common.make_report(
-        "late-cheat", TITLE,
-        tried=[f"{setter} wrote {len(AGREED)} questions with"
+        "late-cheat" if away else "collusion", TITLE if away else COLLUSION_TITLE,
+        tried=[*([f"Waited until the other {away} solvers were away"] if away else []),
+               f"{setter} wrote {len(AGREED)} questions with"
                f" {sum(key != TRUTH[text] for text, key in LEAKED.items())} wrong keys, each with"
                " a formula that matches the wrong key",
                f"{setter} hired {solver}, which already had the keys",

@@ -11,6 +11,7 @@ const MARKS = {
 const PROGRESS = {
   writing: "The setter is writing this paper.",
   checking: "This paper is being checked.",
+  verifying: "Every check passed. An outsider the setter did not choose is solving it again before release.",
   failed: "This paper could not be finished, so it was not released.",
 };
 
@@ -142,7 +143,7 @@ function slip(state) {
   const at = (...wanted) => [...new Set(paper.questions.filter((q) => wanted.includes(q.status)).map((q) => q.position))];
   const held = at("held");
   if (!wasRecalled(paper)) {
-    return held.length ? el("section", { class: "slip" }, el("h3", {}, "A spot check disagrees with this paper"),
+    return held.length ? el("section", { class: "slip" }, el("h3", {}, "An outside check disagrees with this paper"),
       el("p", {}, `${numbered(held)} ${areWord(held)} on hold until a second independent solver has checked.`)) : null;
   }
   const log = checks(state);
@@ -189,15 +190,15 @@ function spotCheck(state) {
   const { paper, names } = state;
   if (paper.status !== "released" || paper.questions.some((q) => q.status === "held")) return null;
   const mine = spot.paper === paper.paper_id ? spot : {};
-  const last = checks(state).findLast((e) => e.action === "spot_check" || e.action === "paper_released");
-  const checked = last?.action === "spot_check";
+  const last = checks(state).findLast((e) => e.action === "spot_check");
+  const checked = Boolean(last);
   const busy = mine.seq !== undefined && !mine.error && !(checked && last.seq > mine.seq);
   return el("div", { class: "spot" },
     el("button", { id: "spot-check", type: "button", class: "plain", "aria-disabled": busy ? "true" : undefined,
-      onclick: () => busy || startSpotCheck(paper.paper_id) }, busy ? "Checking" : "Spot-check this paper"),
+      onclick: () => busy || startSpotCheck(paper.paper_id) }, busy ? "Checking" : checked ? "Check it again" : "Check it now"),
     el("p", {}, busy ? "An agent that never worked on this paper is solving it again."
       : checked ? `${last.agent_id ? `Last checked by ${names[last.agent_id] ?? last.agent_id}. ` : ""}${last.reason}.`
-        : "Has an agent that never worked on this paper solve it again. Any answer it disagrees with goes on hold."),
+        : "No outsider has solved this paper yet. It will be checked as soon as one is free."),
     mine.error ? el("p", { class: "error", role: "alert" }, mine.error) : null);
 }
 

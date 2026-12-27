@@ -215,6 +215,12 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
         runner.start(name, str(request.base_url).rstrip("/"))
         return {"ok": True}
 
+    @desk.get("/log-check")
+    def log_check() -> dict:
+        first_bad, newest = store.check_log()
+        count = store.one("SELECT COUNT(*) AS n FROM events")["n"]
+        return {"events": count, "first_bad": first_bad, "newest": newest}
+
     @desk.get("/evals")
     def evals() -> list[EvalResult]:
         return [EvalResult(**json.loads(path.read_text(encoding="utf-8")))

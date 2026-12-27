@@ -108,7 +108,9 @@ def run(mode: str = "replay") -> EvalResult:
         note=f"{verdict} A small sample of made-up questions, each judged once, so a gap of"
              " two or three could be chance. The network made two AI calls per batch, not one. Its"
              " formula check has nothing to find here, because every key matches its formula. It"
-             " used one solver; the real network asks a second before blaming anybody.")
+             " used one solver; the real network asks a second before blaming anybody. The first"
+             " version caught 19 of 20. We added the whole-number check after seeing the one it"
+             " missed, 14.4 bus seats, so the last point is not independent evidence.")
 
 
 def _complete(found: dict, batch: dict) -> None:
