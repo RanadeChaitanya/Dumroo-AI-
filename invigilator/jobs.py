@@ -565,8 +565,12 @@ class Network:
         }, **_ids(job))
         self._tell(job, outcome="passed", reason="The work passed every check.")
 
-    def mark_wrong(self, job: sqlite3.Row, reason: str, answers: int) -> None:
-        """Record wrong answers in a job. It earns nothing, and a pattern is penalised once."""
+    def mark_wrong(self, job: sqlite3.Row, reason: str, answers: int, *,
+                   serious: bool = False) -> None:
+        """Record wrong answers in a job. It earns nothing, and a pattern is penalised once.
+
+        `serious` rules out a slip, for wrong answers that got past every other check.
+        """
         secret = json.loads(self.job(job["job_id"])["secret"])
         before = secret.get("wrong", 0)
         total = secret["wrong"] = before + answers
@@ -575,7 +579,7 @@ class Network:
         given = len(payload["questions"]) if "questions" in payload else payload["count"]
         if is_pattern(before, given):
             return
-        slip = not is_pattern(total, given)
+        slip = not serious and not is_pattern(total, given)
         self.store.log(Action.WORK_WRONG, data={"slip": slip, "wrong_answers": total},
                        reason=reason + (". Few enough to be a slip, so no penalty" if slip else ""),
                        **_ids(job))

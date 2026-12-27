@@ -241,3 +241,12 @@ def test_a_paper_nobody_can_agree_on_ends_instead_of_looping():
         w.settle()
     assert w.status(paper) in ("released", "failed")
     assert len(w.net.jobs(paper, "setter")) <= 4
+
+
+def test_two_proven_wrong_answers_are_never_called_a_slip():
+    w = Collusion(bad=(3, 6))
+    paper = w.run()
+    w.let_honest_agents_in()
+    w.check(paper)
+    for name in ("Crook", "Lazy"):
+        assert w.suspended(name) and w.score(name) == 25

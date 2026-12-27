@@ -179,10 +179,12 @@ class Recall:
         blamed = Counter(question[side] for question in map(self.net.question, proven)
                          for side in ("setter_job", "solver_job"))
         culprits = Counter()
-        for job, count in ((self.net.job(job_id), n) for job_id, n in blamed.items()):
-            culprits[job["agent_id"]] += count
-            self.net.mark_wrong(job, "Two independent solvers proved a released answer wrong",
-                                count)
+        for job_id, count in blamed.items():
+            culprits[self.net.job(job_id)["agent_id"]] += count
+        for job in map(self.net.job, blamed):
+            self.net.mark_wrong(job, "Two independent solvers proved its answer wrong",
+                                blamed[job["job_id"]],
+                                serious=culprits[job["agent_id"]] >= SUSPEND_AFTER)
         for question_id, problem in [
                 *((i, "Two independent solvers agree the key is wrong") for i in proven),
                 *((i, "Solvers disagree, so the wording may be unclear") for i in unclear)]:
@@ -192,7 +194,7 @@ class Recall:
             self._take_back(agent_id, None if serious else paper_id)
             if serious:
                 registry.suspend(self.store, agent_id,
-                                 f"Behind {count} wrong answers in a released paper")
+                                 f"Behind {count} wrong answers in a finished paper")
         # What the first checker already confirmed does not need checking again
         given = json.loads(first["secret"])["given"]
         self._reinstate([i for i, answer in given.items()
