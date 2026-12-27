@@ -88,3 +88,30 @@ order. They reveal nothing and keep prompts identical in replay. For the same re
 prompt calls candidates `A`, `B` and `C`, and its code turns the choice back into an agent ID.
 In record and replay the server's randomness is seeded by purpose and attempt, so the prompts
 match; in live runs it is secure.
+
+## Recall
+
+A spot check has a released paper solved again by an agent that never worked on it.
+`POST /api/papers/{id}/spot-check` (operator) starts one and returns `{job_id}`. Spot-check jobs
+are solver jobs whose `secret.purpose` is `spot` or `confirm`; planted questions are mixed in.
+
+1. Questions where the checker disagrees with the key become `held` (`question_held`).
+2. A second independent solver confirms. If it agrees with the key, the question is reinstated and
+   the checker was wrong. If both checkers agree with each other, the key is proven wrong. Anything
+   else is replaced with no penalty. With no second solver, held questions are replaced too.
+3. A proven wrong key recalls the paper (`paper_recalled`, status `recalled`). The setter and the
+   solver who approved it each get `work_wrong`; two or more proven questions suspend both.
+4. Every released question that relied on either of them is held, in every paper, and those jobs'
+   points are taken back (`work_recalled`). Questions the checkers confirmed are reinstated
+   (`question_reinstated`). Other affected papers get their own spot check.
+5. Bad questions become `replaced`, a new setter is hired and the paper is released again.
+   The status stays `recalled` until then.
+
+`GET /api/state` has `attack`: `{name, state}` with state `running`, `finished` or `failed`, or
+null if none was started from the dashboard.
+
+## Evals
+
+Each module in `evals/` has `run() -> EvalResult` and is listed in `evals/__init__.py`.
+`python -m invigilator eval [names]` runs, prints and saves them. AI-based evals use replay
+unless `--mode record` is given.
