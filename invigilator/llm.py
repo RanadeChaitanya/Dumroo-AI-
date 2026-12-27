@@ -37,7 +37,8 @@ def ask(system: str, user: str, schema: type[Reply], *, model: str,
         raise ValueError(f"Unknown AI mode '{mode}'")
     call = AiCall(model=model, mode=mode, prompt_version=prompt_version)
     key_parts = [model, prompt_version, system, user, schema.__name__]
-    digest = hashlib.sha256(json.dumps(key_parts).encode()).hexdigest()[:16]  # short, because Windows limits path length
+    # Shortened because Windows limits path length
+    digest = hashlib.sha256(json.dumps(key_parts).encode()).hexdigest()[:16]
     fixture = FIXTURES / f"{digest}.json"
 
     if mode == "replay":
