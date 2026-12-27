@@ -18,7 +18,8 @@ ATTACKS = {"impersonation": "attacks.impersonation", "fake-reviews": "attacks.fa
            "good-trial": "attacks.good_trial", "collusion": "attacks.collusion",
            "late-cheat": "attacks.late_cheat",
            "hidden-instructions": "attacks.hidden_instructions",
-           "stolen-key": "attacks.stolen_key", "rewrite-log": "attacks.rewrite_log",
+           "stolen-key": "attacks.stolen_key", "stolen-login": "attacks.stolen_login",
+           "false-replies": "attacks.false_replies", "rewrite-log": "attacks.rewrite_log",
            "two-accounts": "attacks.two_accounts"}
 BLOCKED, PARTLY, THROUGH = "blocked", "partly got through", "got through"
 
@@ -93,11 +94,12 @@ def join(session: Session, program: type[Agent], name: str, invite: str,
 
 
 def join_as_owner(session: Session, program: type[Agent], name: str, client: httpx.Client,
-                  signed_in: dict[str, str]) -> Agent:
+                  signed_in: dict[str, str], password: str) -> Agent:
     """Join without an invite, and approve the code as the signed-in owner."""
     def approve(_: float) -> None:
         code = cheat.waiting_code
-        client.post("/api/me/approve", json={"code": code}, headers=signed_in).raise_for_status()
+        client.post("/api/me/approve", json={"code": code, "password": password},
+                    headers=signed_in).raise_for_status()
 
     cheat = program(name, client, mode=session.mode, sleep=approve)
     cheat.join()

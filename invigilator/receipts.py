@@ -22,6 +22,10 @@ class Receipts:
         self.public_key = crypto.public_key(self._key)
         self.holders: dict[str, dict] = {}  # agent -> the last receipt it showed, and if it fits
 
+    def sign_reply(self, agent_id: str, nonce: str, reply: dict) -> dict:
+        """The agent checks this, so nobody between it and the server can slip in an order."""
+        return reply | {"signature": crypto.sign_reply(self._key, agent_id, nonce, reply)}
+
     def issue(self) -> dict | None:
         """A receipt for the log as it is now, or None while the log is empty."""
         last = self.store.one("SELECT * FROM event_hashes ORDER BY seq DESC LIMIT 1")

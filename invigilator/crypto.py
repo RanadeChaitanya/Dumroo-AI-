@@ -11,6 +11,7 @@ from invigilator.contracts import Envelope, Receipt
 # Keeps a message signature from ever being valid as a join signature, and the reverse
 MESSAGE_PREFIX = b"invigilator-message:"
 RECEIPT_PREFIX = b"invigilator-receipt:"
+REPLY_PREFIX = b"invigilator-reply:"
 
 
 def _encode(raw: bytes) -> str:
@@ -67,6 +68,20 @@ def seal(private: str, envelope: Envelope) -> Envelope:
 
 def envelope_ok(public: str, envelope: Envelope) -> bool:
     return verify(public, _signed_bytes(envelope), envelope.signature)
+
+
+def _reply_bytes(agent_id: str, nonce: str, reply: dict) -> bytes:
+    """Tied to one agent and the poll it answers, so an old or misdirected reply is no use."""
+    return REPLY_PREFIX + canonical({"to": agent_id, "nonce": nonce, "reply": reply})
+
+
+def sign_reply(private: str, agent_id: str, nonce: str, reply: dict) -> str:
+    return sign(private, _reply_bytes(agent_id, nonce, reply))
+
+
+def reply_ok(public: str, agent_id: str, nonce: str, reply: dict) -> bool:
+    unsigned = {key: value for key, value in reply.items() if key != "signature"}
+    return verify(public, _reply_bytes(agent_id, nonce, unsigned), str(reply.get("signature", "")))
 
 
 def _receipt_bytes(receipt: Receipt) -> bytes:

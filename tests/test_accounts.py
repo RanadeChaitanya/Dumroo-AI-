@@ -30,7 +30,9 @@ def signed_in(server, name="Asha Rao") -> dict[str, str]:
 
 def bring(server, owner: dict, name="Brought") -> Solver:
     def approve(_):
-        reply = server.post("/api/me/approve", json={"code": agent.waiting_code}, headers=owner)
+        reply = server.post("/api/me/approve", json={
+            "code": agent.waiting_code, "password": MADE_UP},
+                            headers=owner)
         assert reply.is_success, reply.text
 
     agent = Solver(name, server, sleep=approve)
@@ -41,7 +43,7 @@ def bring(server, owner: dict, name="Brought") -> Solver:
 def test_passwords_and_tokens_are_never_stored_as_they_are(server):
     token = account(server).json()["token"]
     kept = json.dumps([[tuple(r) for r in server.app.state.store.all(f"SELECT * FROM {table}")]
-                       for table in ("users", "sessions", "events")])
+                       for table in ("users", "logins", "events")])
     assert MADE_UP not in kept and token not in kept
 
 
@@ -67,10 +69,15 @@ def test_an_owner_cannot_look_like_someone_else(server, name):
 @pytest.mark.parametrize(("method", "path"), [
     ("GET", "/api/me"), ("POST", "/api/me/waiting"), ("POST", "/api/me/approve"),
     ("POST", "/api/me/sign-out"), ("POST", "/api/me/agents/x/pause"),
-    ("POST", "/api/me/agents/x/resume"), ("POST", "/api/me/agents/x/audition")])
+    ("POST", "/api/me/agents/x/resume"), ("POST", "/api/me/agents/x/audition"),
+    ("POST", "/api/me/agents/x/new-key"), ("POST", "/api/me/password"),
+    ("POST", "/api/me/second-step"), ("POST", "/api/me/second-step/on"),
+    ("POST", "/api/me/second-step/off"), ("POST", "/api/me/sign-out-others")])
 def test_owner_routes_need_a_login(server, method, path):
     signed_in(server)
-    body = {"code": "x"} if path.endswith(("waiting", "approve")) else {}
+    body = {"code": "x"} if path.endswith(("waiting", "approve", "/on")) else {}
+    if path.endswith(("approve", "new-key", "password", "step", "off")):
+        body |= {"password": "x"} | ({"new_password": "x"} if path.endswith("/password") else {})
     for headers in ({}, {"X-Owner-Token": "wrong"}, OPERATOR):
         reply = server.request(method, path, json=body, headers=headers)
         assert (reply.status_code, reply.json()["code"]) == (401, "not_signed_in")
@@ -92,11 +99,13 @@ def test_a_code_works_once_and_shows_the_card_first(server):
         codes.append(agent.waiting_code)
         card = server.post("/api/me/waiting", json={"code": codes[0].lower()}, headers=owner)
         assert card.json()["claim"]["name"] == "Once" and card.json()["agent_id"] == agent.agent_id
-        server.post("/api/me/approve", json={"code": codes[0]}, headers=owner)
+        server.post("/api/me/approve", json={"code": codes[0], "password": MADE_UP},
+                    headers=owner)
 
     agent = Solver("Once", server, sleep=look_then_approve)
     agent.join()
-    again = server.post("/api/me/approve", json={"code": codes[0]}, headers=owner)
+    again = server.post("/api/me/approve", json={"code": codes[0], "password": MADE_UP},
+                    headers=owner)
     assert again.json()["code"] == "unknown_code"
 
 
@@ -196,12 +205,14 @@ def test_an_owner_can_replace_a_stolen_key_and_keep_the_record(server):
     thief = copy.copy(agent)
     thief._run = "a-different-program"
     agent.poll()
-    thief.poll()
+    assert refused(thief.poll) == "wait_for_other"  # it reads nothing while the agent is here
     assert refused(agent.poll) == "key_in_two_places"
-    path = f"/api/me/agents/{agent.agent_id}/new-key"
-    assert server.post(path).json()["code"] == "not_signed_in"
-    assert server.post(path, headers=stranger).json()["code"] == "not_yours"
-    code = server.post(path, headers=owner).json()["code"]
+    path, proof = f"/api/me/agents/{agent.agent_id}/new-key", {"password": MADE_UP}
+    assert server.post(path, json=proof).json()["code"] == "not_signed_in"
+    assert server.post(path, json=proof, headers=stranger).json()["code"] == "not_yours"
+    wrong = server.post(path, json={"password": "a guess"}, headers=owner)
+    assert wrong.json()["code"] == "wrong_login"  # a stolen login is not enough
+    code = server.post(path, json=proof, headers=owner).json()["code"]
 
     assert refused(thief.join, code) == "key_in_use"  # the old key cannot take the new place
     fresh = Solver("Brought", server)
@@ -217,7 +228,8 @@ def test_a_new_key_does_not_undo_the_operators_stop(server):
     owner = signed_in(server)
     agent = bring(server, owner)
     server.post(f"/api/agents/{agent.agent_id}/stop", json=WHY, headers=OPERATOR)
-    code = server.post(f"/api/me/agents/{agent.agent_id}/new-key", headers=owner).json()["code"]
+    code = server.post(f"/api/me/agents/{agent.agent_id}/new-key", headers=owner,
+                       json={"password": MADE_UP}).json()["code"]
     fresh = Solver("Brought", server)
     fresh.join(code)
     assert refused(fresh.poll) == "agent_blocked"

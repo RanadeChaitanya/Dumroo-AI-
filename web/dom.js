@@ -54,6 +54,9 @@ const DEEDS = {
   joined: "joined the network",
   join_refused: "was refused entry",
   message_blocked: "had a message blocked",
+  job_posted: "put a job on the board",
+  applied: "applied for a job",
+  passed_over: "chose not to apply for a job",
   shortlisted: "was given a shortlist",
   hired: "was hired",
   job_accepted: "accepted a job",
@@ -99,6 +102,9 @@ const REPEATED = {
   question_replaced: (n) => `${n} questions were withdrawn`,
 };
 
+export const OWNER = { owner_joined: "opened an account", owner_signed_in: "signed in",
+  login_refused: "was refused a login", login_changed: "changed how they sign in" };
+
 export function describe(event, names) {
   if (event.count) return REPEATED[event.action](event.count);
   const deed = event.action === "message_accepted"
@@ -108,7 +114,7 @@ export function describe(event, names) {
     return `${names[event.question_id]} was ${words(event.action.replace("question_", ""))}`;
   }
   if (event.action === "discussion_closed") return "A discussion ended";
-  if (event.action === "owner_joined") return `${event.data.owner} opened an account`;
+  if (event.data.owner && OWNER[event.action]) return `${event.data.owner} ${OWNER[event.action]}`;
   if (!deed) return sentence(words(event.action));
   // The agent that was named in a forged message did nothing, so say so.
   const { claimed_sender: claimed, name } = event.data;

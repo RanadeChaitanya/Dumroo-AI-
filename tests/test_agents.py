@@ -61,8 +61,9 @@ class FakeServer:
                 return httpx.Response(403, json={"code": refusal, "message": "No."})
         if path == "/api/inbox":
             messages, self.inbox = self.inbox, []
-            return httpx.Response(200, json={
-                "messages": messages, "receipt": RECEIPT, "log_now": {"seq": 1, "hash": "h"}})
+            reply = {"messages": messages, "receipt": RECEIPT, "log_now": {"seq": 1, "hash": "h"}}
+            return httpx.Response(200, json=reply | {"signature": crypto.sign_reply(
+                RECEIPT_KEY, envelope.sender, envelope.nonce, reply)})
         self.sent.append(envelope)
         return httpx.Response(200, json={"ok": True})
 

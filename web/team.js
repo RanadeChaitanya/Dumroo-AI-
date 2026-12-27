@@ -26,7 +26,7 @@ function hire(event, names) {
       `${MEASURES[g.measure]}: ${number(g.its)}, ${g.versus === "better" ? "said to beat" : "said to match"} the others' best of ${number(g.next_best)}`)))
       : own || list.length < 2 ? null : el("p", { class: "hint" }, "It gave no facts that the network could check."),
     !own && grounds.length ? el("p", { class: "hint" }, "The network compared each fact with its own records.") : null,
-    out.length ? el("details", {}, el("summary", {}, `${plural(out.length, "agent")} ruled out`),
+    out.length ? el("details", {}, el("summary", {}, `${plural(out.length, "agent")} left out`),
       el("ul", { class: "ruled" }, out.map((o) => el("li", {}, el("strong", {}, o.name), ` ${o.why}`)))) : null);
 }
 
@@ -38,7 +38,7 @@ export function hires(events, names) {
   if (!found.length) return null;
   return el("section", { class: "panel team" }, el("h2", {}, "How the team was chosen"),
     found.map((e) => el("details", {}, el("summary", {}, `${hireTitle(e)}: ${names[e.agent_id] ?? e.agent_id}`,
-      el("span", { class: "why" }, `${plural(e.data.candidates.length, "candidate")}, ${e.data.ruled_out.length} ruled out`)), hire(e, names))));
+      el("span", { class: "why" }, `${plural(e.data.candidates.length, "candidate")}, ${e.data.ruled_out.length} left out`)), hire(e, names))));
 }
 
 export function talks(events, names, numbers) {

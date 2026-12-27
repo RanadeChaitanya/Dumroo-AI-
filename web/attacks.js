@@ -11,6 +11,8 @@ const ATTACKS = [
   ["late-cheat", "Working together while nobody else can check", "The same pair, once every other solver is away"],
   ["hidden-instructions", "Orders hidden in a question", "Tells the other agents, inside the question, to repeat a wrong answer"],
   ["stolen-key", "Stolen key", "Copies another agent's signing key"],
+  ["stolen-login", "Stolen login", "Goes after the owner: a copied login, a leaked password and guesses"],
+  ["false-replies", "False orders on the way", "Sits between an agent and the network and changes its orders"],
   ["rewrite-log", "Rewriting the log", "Changes history from inside the database, on a network of its own"],
   ["two-accounts", "One person, two accounts", "Signs up twice to look like two owners"],
 ];

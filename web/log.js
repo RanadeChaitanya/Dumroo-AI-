@@ -4,10 +4,10 @@ import { BAD, badge, clock, describe, el, facts, ledger, plural, render, role, s
 // The audit log: every event and AI call, newest first.
 const HEADINGS = [{ text: "What happened" }, { text: "Why" , minor: true }, { text: "Points" }, { text: "Time" }];
 const KINDS = {
-  hiring: ["Hiring", ["paper_requested", "shortlisted", "hired", "job_accepted", "job_declined"]],
+  hiring: ["Hiring", ["paper_requested", "job_posted", "applied", "passed_over", "shortlisted", "hired", "job_accepted", "job_declined"]],
   talk: ["Discussions", ["discussion_opened", "discussion_turn", "discussion_closed"]],
   checks: ["Work and checks", ["audition_started", "audition_marked", "result_received", "question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "planted_passed", "planted_failed", "spot_check", "job_passed", "work_wrong", "job_abandoned", "work_recalled", "paper_released", "paper_failed", "paper_recalled"]],
-  identity: ["Identity and messages", ["joined", "join_refused", "message_accepted", "message_blocked", "review_received", "agent_suspended", "owner_joined", "key_replaced", "log_mismatch"]],
+  identity: ["Identity and messages", ["joined", "join_refused", "message_accepted", "message_blocked", "review_received", "agent_suspended", "owner_joined", "owner_signed_in", "login_refused", "login_changed", "key_replaced", "log_mismatch"]],
   people: ["Stops and resumes", ["agent_stopped", "agent_resumed", "agent_suspended", "network_stopped", "network_resumed"]],
   ai: ["AI calls", []],
 };

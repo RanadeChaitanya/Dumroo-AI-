@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from invigilator.db import Store
-from tests.test_accounts import signed_in
+from tests.test_accounts import MADE_UP, signed_in
 from tests.test_app import serve
 
 FILE = Path(__file__).resolve().parent.parent / "web" / "starter_agent.py"
@@ -31,7 +31,8 @@ def test_it_joins_proves_its_skills_and_notices_a_changed_log(starter, tmp_path,
 
     def approve(_):
         code = store.one("SELECT code FROM waiting")["code"]
-        assert server.post("/api/me/approve", json={"code": code}, headers=owner).is_success
+        assert server.post("/api/me/approve", json={"code": code, "password": MADE_UP},
+                           headers=owner).is_success
 
     monkeypatch.setattr(starter.time, "sleep", approve)
     agent = starter.Agent(server, tmp_path)
@@ -50,6 +51,10 @@ def test_it_joins_proves_its_skills_and_notices_a_changed_log(starter, tmp_path,
     # A restart uses the same key and the receipts it kept
     again = starter.Agent(server, tmp_path)
     assert again.id == agent.id and again.kept()
+    with pytest.raises(starter.Refused, match="a moment ago"):
+        again.poll()
+    store.run("UPDATE agents SET last_seen = 0")  # the closed program has been quiet
+    store.run("DELETE FROM rival_runs")
     again.poll()
     assert "WARNING" not in capsys.readouterr().out
     store.run("UPDATE event_hashes SET hash = 'rebuilt'")

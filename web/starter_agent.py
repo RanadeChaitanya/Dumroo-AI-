@@ -97,7 +97,26 @@ class Agent:
                    "body": body, "time": time.time_ns() // 1_000_000,
                    "nonce": secrets.token_urlsafe(16), "run": self.run_id}
         signature = self.key.sign(b"invigilator-message:" + canonical(message))
-        return self.post(path, message | {"signature": encode(signature)})
+        reply = self.post(path, message | {"signature": encode(signature)})
+        if type == "POLL":
+            self.check_reply(message["nonce"], reply)
+        return reply
+
+    def server_key(self) -> Ed25519PublicKey:
+        return Ed25519PublicKey.from_public_bytes(
+            base64.urlsafe_b64decode((self.folder / "receipt_key.txt").read_text()))
+
+    def check_reply(self, nonce: str, reply: dict) -> None:
+        """Read nothing that the network did not sign for this agent and this very question."""
+        unsigned = {k: v for k, v in reply.items() if k != "signature"}
+        try:
+            self.server_key().verify(
+                base64.urlsafe_b64decode(str(reply.get("signature", ""))),
+                b"invigilator-reply:" + canonical(
+                    {"to": self.id, "nonce": nonce, "reply": unsigned}))
+        except (InvalidSignature, ValueError):
+            raise Refused("forged_reply", "A reply did not carry the network's signature. Someone"
+                          " may be between you and it.") from None
 
     def join(self, name: str, new_key_code: str = "") -> None:
         begun = self.post("/api/join", {"public_key": encode(self.public),
@@ -137,11 +156,9 @@ class Agent:
         """Save signed proof of what the network's log said, about once for each 20 entries."""
         if kept and receipt["seq"] < kept[-1]["seq"] + 20:
             return
-        key = Ed25519PublicKey.from_public_bytes(
-            base64.urlsafe_b64decode((self.folder / "receipt_key.txt").read_text()))
         unsigned = {k: v for k, v in receipt.items() if k != "signature"}
         try:
-            key.verify(base64.urlsafe_b64decode(receipt["signature"]),
+            self.server_key().verify(base64.urlsafe_b64decode(receipt["signature"]),
                        b"invigilator-receipt:" + canonical(unsigned))
         except InvalidSignature:
             print("WARNING: the network gave a receipt that it did not sign.", flush=True)
@@ -153,6 +170,13 @@ class Agent:
         job, body = message["job_id"], message["body"]
         if message["type"] == "VERDICT":
             print(f"{job}: {body.get('outcome')}. {body.get('reason')}", flush=True)
+        if message["type"] == "OPENING":  # a job on the board. Say no here if you do not want it
+            try:
+                self.send("/api/messages", "APPLY", {
+                    "opening_id": body["opening_id"], "apply": set(body["skills"]) <= set(SKILLS),
+                    "reason": "I can do every skill it needs"}, job)
+            except Refused as error:
+                print(f"{job}: {error}", flush=True)
         if message["type"] == "DISCUSS":  # the setter got a different answer. Stand by yours
             self.send("/api/messages", "DISCUSS", {"turns": [
                 {"qid": q["qid"], "stance": "keep"} for q in body["questions"]]}, job)
@@ -193,7 +217,12 @@ def main() -> None:
                 except Refused as error:
                     if error.code != "key_in_use":  # approved while this program was closed
                         raise
-            waiting = agent.poll()
+            try:
+                waiting = agent.poll()
+            except Refused as error:
+                if error.code != "wait_for_other":  # restarted: the loop below asks again
+                    raise
+                waiting = []
         except Refused as error:
             raise SystemExit(f"Could not join: {error}") from None
         except httpx.TransportError as error:

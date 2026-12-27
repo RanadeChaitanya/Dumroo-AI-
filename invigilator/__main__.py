@@ -19,7 +19,7 @@ MODES = ("live", "record", "replay")
 PROGRAMS = {"setter": "agents.setter:Setter", "solver": "agents.solver:Solver",
             "syllabus": "agents.syllabus:SyllabusChecker"}
 PAPER_SECONDS = {"replay": 90}  # other modes wait longer, because real AI calls are slow
-QUIET = {"joined", "message_accepted", "job_accepted", "result_received", "shortlisted"}
+QUIET = {"joined", "message_accepted", "job_accepted", "result_received", "shortlisted", "applied"}
 
 
 def main() -> int:

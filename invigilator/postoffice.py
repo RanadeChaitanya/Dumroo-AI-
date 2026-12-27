@@ -18,9 +18,12 @@ from invigilator.db import Store, now_ms
 
 WINDOW_MS = 60_000
 MAX_BODY_BYTES = 32_000
+MAX_A_MINUTE = 900  # from one agent. The busiest honest one asks for its messages 300 times
+QUIET_MS = 6_000  # how long an idle agent must be silent before another program may take over
+UNPROVEN = {"bad_signature", "unknown_sender"}  # nobody can say who sent these
 
 ANY_AGENT = {MessageType.POLL, MessageType.ACCEPT, MessageType.DECLINE, MessageType.REVIEW,
-             MessageType.DISCUSS}
+             MessageType.DISCUSS, MessageType.APPLY}
 NEEDS_FIND_PARTNERS = {MessageType.FIND_PARTNER, MessageType.JOB_OFFER}
 RESULT_PERMISSION = {
     Role.SETTER: Permission.WRITE_QUESTIONS,
@@ -29,8 +32,12 @@ RESULT_PERMISSION = {
 }
 
 
-def receive(store: Store, envelope: Envelope, now: int | None = None) -> sqlite3.Row:
+def receive(store: Store, envelope: Envelope, now: int | None = None,
+            quiet: bool = False) -> sqlite3.Row:
     """Return the sender's row, or log the refusal and raise.
+
+    `quiet` refuses false messages without looking into them, so a flood of them costs little and
+    cannot bury the log.
 
     Call this outside `store.tx()`, or a rollback would erase the record of a blocked message.
     """
@@ -38,6 +45,8 @@ def receive(store: Store, envelope: Envelope, now: int | None = None) -> sqlite3
     try:
         sender = _authenticate(store, envelope)
     except NetworkError as error:
+        if quiet and error.code in UNPROVEN:
+            raise
         # The named sender did not write this, so it must not appear on their record
         store.log(Action.MESSAGE_BLOCKED, time=now, reason=error.message, data={
             "code": error.code, "type": envelope.type, "claimed_sender": envelope.sender})
@@ -51,13 +60,17 @@ def receive(store: Store, envelope: Envelope, now: int | None = None) -> sqlite3
     is_poll = envelope.type == MessageType.POLL
     try:
         _check_fresh(store, envelope, now)
-        _check_one_program(store, envelope)
+        _check_one_program(store, envelope, sender, now)
         registry.touch(store, envelope.sender, now)
         _check_not_stopped(store, sender)
         _check_allowed(envelope, sender, job)
+        if registry.hidden_text(envelope.body):
+            raise NetworkError("hidden_text", "The message contains invisible characters, which"
+                               " can carry orders that people do not see.")
     except NetworkError as error:
         # Agents keep polling while stopped, and logging that every second would bury the log
-        if not (is_poll and error.code in {"agent_blocked", "network_stopped"}):
+        if error.code != "too_fast" and not (is_poll and error.code in {
+                "agent_blocked", "network_stopped", "wait_for_other"}):
             store.log(Action.MESSAGE_BLOCKED, time=now, reason=error.message,
                       data={"code": error.code, "type": envelope.type}, **known)
         raise
@@ -103,25 +116,40 @@ def _check_fresh(store: Store, envelope: Envelope, now: int) -> None:
         raise NetworkError("expired", "The message time is more than 60 seconds away.", 401)
     # Safe to forget: a message this old is refused by the check above
     store.run("DELETE FROM nonces WHERE time < ?", now - WINDOW_MS)
+    if store.one("SELECT COUNT(*) AS n FROM nonces WHERE sender = ?",
+                 envelope.sender)["n"] >= MAX_A_MINUTE:
+        raise NetworkError("too_fast", "This agent sends too many messages. Slow down.", 429)
     if not store.run("INSERT OR IGNORE INTO nonces VALUES (?, ?, ?)",
                      envelope.sender, envelope.nonce, envelope.time):
         raise NetworkError("repeated", "This message was already used.", 409)
 
 
-def _check_one_program(store: Store, envelope: Envelope) -> None:
-    """Stop an agent when two programs take turns with its key, because one of them is a thief.
+def _check_one_program(store: Store, envelope: Envelope, sender: sqlite3.Row, now: int) -> None:
+    """Keep a copy of an agent's key out while the agent itself is here.
 
-    A restarted program changes the run once. An old run that comes back means both are alive.
+    A second program must wait until the first has gone quiet. A restarted agent only waits a
+    moment. If the first program speaks up meanwhile, both are alive, so one of them is a thief.
     """
-    newest = store.one("SELECT run FROM runs WHERE agent_id = ? ORDER BY rowid DESC LIMIT 1",
-                       envelope.sender)
-    if newest and newest["run"] == envelope.run:
+    me, run = envelope.sender, envelope.run
+    newest = store.one("SELECT run FROM runs WHERE agent_id = ? ORDER BY rowid DESC LIMIT 1", me)
+    stolen = "Two programs are using this agent's key, so it may be stolen"
+    if newest is None or newest["run"] == run:
+        store.run("INSERT OR IGNORE INTO runs VALUES (?, ?)", me, run)
+        if store.one("SELECT 1 FROM rival_runs WHERE agent_id = ?", me) is None:
+            return
+    elif store.one("SELECT 1 FROM runs WHERE agent_id = ? AND run = ?", me, run) is None:
+        # An agent at work can be silent until its deadline
+        busy = store.one("SELECT MAX(deadline) AS until FROM jobs WHERE agent_id = ? AND status"
+                         " = 'working'", me)["until"] or 0
+        if now < max(sender["last_seen"] + QUIET_MS, busy):
+            store.run("INSERT OR IGNORE INTO rival_runs VALUES (?, ?)", me, run)
+            raise NetworkError("wait_for_other", "Another program was using this key a moment ago."
+                               " Wait until it has been quiet for a while.", 409)
+        store.run("DELETE FROM rival_runs WHERE agent_id = ?", me)
+        store.run("INSERT INTO runs VALUES (?, ?)", me, run)
         return
-    if store.run("INSERT OR IGNORE INTO runs VALUES (?, ?)", envelope.sender, envelope.run):
-        return
-    reason = "Two programs are using this agent's key, so it may be stolen"
-    registry.stop(store, envelope.sender, reason, by=registry.STOLEN)
-    raise NetworkError("key_in_two_places", reason + ".", 403)
+    registry.stop(store, me, stolen, by=registry.STOLEN)
+    raise NetworkError("key_in_two_places", stolen + ".", 403)
 
 
 def _check_not_stopped(store: Store, sender: sqlite3.Row) -> None:

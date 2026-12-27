@@ -173,15 +173,58 @@ def test_polls_keep_an_agent_online_without_filling_the_log(store, solver):
     assert registry.is_online(registry.get(store, solver.id), NOW + 30_000)
 
 def test_two_programs_with_one_key_are_noticed_and_stopped(store, solver):
-    def send(run):
-        postoffice.receive(store, solver.message("POLL", run=run), NOW)
+    def send(run, later=0):
+        postoffice.receive(store, solver.message("POLL", run=run, time=NOW + later), NOW + later)
 
     send("first")
     send("first")
-    send("second")  # a restart looks like this, so it is allowed
-    send("second")
+    send("second", 7000)  # a restart after a pause looks like this, so it is allowed
+    send("second", 7000)
     with refused("key_in_two_places"):
-        send("first")
+        send("first", 7000)
     assert registry.get(store, solver.id)["status"] == "stopped"
     registry.resume(store, solver.id, "Checked by its owner")
     send("first")
+
+
+def test_a_copied_key_gets_nothing_while_the_agent_is_here(store, solver):
+    def send(run, later=0):
+        postoffice.receive(store, solver.message("POLL", run=run, time=NOW + later), NOW + later)
+
+    send("real")
+    with refused("wait_for_other"):
+        send("thief", 1000)
+    with refused("key_in_two_places"):  # the real one speaks again, so both are alive
+        send("real", 2000)
+
+
+def test_an_agent_at_work_may_be_silent_until_its_deadline(store, solver):
+    postoffice.receive(store, solver.message("POLL", run="real"), NOW)
+    store.run("PRAGMA foreign_keys = OFF")
+    store.run("INSERT INTO jobs VALUES ('j', '', 'solver', 'small', '', ?, 'working', '', '{}',"
+              " '{}', 0, ?)", solver.id, NOW + 50_000)
+    with refused("wait_for_other"):
+        postoffice.receive(store, solver.message("POLL", run="new", time=NOW + 40_000),
+                           NOW + 40_000)
+    postoffice.receive(store, solver.message("POLL", run="new", time=NOW + 51_000), NOW + 51_000)
+
+
+@pytest.mark.parametrize("hidden", ["\u200b", "\U000e0041", "\u202e", "\x07"])
+def test_text_that_people_cannot_see_is_refused(store, solver, hidden):
+    with refused("hidden_text"):
+        postoffice.receive(store, solver.message(body={"a": [{"b": f"solve{hidden} this"}]}), NOW)
+    postoffice.receive(store, solver.message(body={"a": "₹500 at 20%\nकीमत"}), NOW)
+
+
+def test_floods_are_cut_off_and_do_not_fill_the_log(store, solver, monkeypatch):
+    monkeypatch.setattr(postoffice, "MAX_A_MINUTE", 3)
+    for _ in range(3):
+        postoffice.receive(store, solver.message("POLL"), NOW)
+    before = len(store.events())
+    with refused("too_fast"):
+        postoffice.receive(store, solver.message("POLL"), NOW)
+    forged = solver.message("POLL").model_copy(update={"signature": "x"})
+    with refused("bad_signature"):
+        postoffice.receive(store, forged, NOW, quiet=True)
+    assert len(store.events()) == before
+    postoffice.receive(store, solver.message("POLL", time=NOW + 61_000), NOW + 61_000)

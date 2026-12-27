@@ -25,7 +25,8 @@ class World:
         self.store, self.wrong = Store(), wrong or {}
         self.net = Network(self.store)
         self.net.recall.automatic = automatic  # most tests here are about earlier checks
-        self.net.discussions.on = False  # these agents have no opinions. See test_discussion.py
+        # These agents have no opinions and never apply. See test_discussion.py and test_board.py
+        self.net.discussions.on = self.net.board.on = False
         self.ids, self.answers, self.seen, self.setter_problem = {}, {}, [], None
         self.keys = {}
         for name, role in [("Writer", "setter"), ("Desk", "syllabus"),

@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from invigilator import checker, matcher, registry, reputation, skills
 from invigilator.auditions import Auditions
+from invigilator.board import Board
 from invigilator.contracts import (
     HUMAN,
     TRUSTED_SCORE,
@@ -68,7 +69,7 @@ class Network:
     def __init__(self, store: Store, *, mode: str = "replay", seed: str = "invigilator"):
         self.store, self.mode, self.seed = store, mode, seed
         self.recall, self.auditions = Recall(self), Auditions(self)
-        self.discussions = Discussions(self)
+        self.discussions, self.board = Discussions(self), Board(self)
 
     # ---- requests from people ----
 
@@ -102,6 +103,7 @@ class Network:
             MessageType.JOB_OFFER: self._offer_partner,
             MessageType.REVIEW: self._review,
             MessageType.DISCUSS: self.discussions.reply,
+            MessageType.APPLY: self.board.reply,
         }[envelope.type]
         with self.store.tx():
             try:
@@ -157,27 +159,42 @@ class Network:
         paper = self.paper(setter_job["paper_id"])
         if request.role not in self._open_roles(paper["paper_id"]):
             raise NetworkError("not_needed", f"This paper does not need a {request.role} now.", 409)
+        if not self.board.post(setter_job, request.role):
+            self.send_shortlist(setter_job, request.role)
+
+    def opening_rules(self, setter_job: sqlite3.Row, role: Role) -> tuple:
+        """What `matcher.consider` needs to know about a job this setter is offering."""
+        paper = self.paper(setter_job["paper_id"])
+        owner = registry.get(self.store, setter_job["agent_id"])["owner"]
+        return (self.store, role, skills.needed(paper), paper["school_class"], self.kind(paper),
+                owner, self._excluded(paper["paper_id"], role))
+
+    def still_hiring(self, setter_job: sqlite3.Row, role: Role) -> bool:
+        return (setter_job["status"] == JobStatus.WORKING
+                and role in self._open_roles(setter_job["paper_id"]))
+
+    def send_shortlist(self, setter_job: sqlite3.Row, role: Role,
+                       applied: set[str] | None = None) -> None:
+        paper, setter_id = self.paper(setter_job["paper_id"]), setter_job["agent_id"]
         candidates, ruled_out = matcher.compare(
-            self.store, request.role, skills.needed(paper), paper["school_class"], self.kind(paper),
-            sender["owner"], self._excluded(paper["paper_id"], request.role),
-            newcomers=self.newcomers_turn(paper),
-            rng=self._rng("shortlist", paper["paper_id"], request.role))
+            *self.opening_rules(setter_job, role), newcomers=self.newcomers_turn(paper),
+            applied=applied, rng=self._rng("shortlist", paper["paper_id"], role))
         number = self.store.one("SELECT COUNT(*) AS n FROM partner_requests")["n"] + 1
         request_id = f"request-{number}"
         self.store.run(
             "INSERT INTO partner_requests VALUES (?, ?, ?, ?, ?, 0, ?)", request_id,
-            paper["paper_id"], sender["agent_id"], request.role,
+            paper["paper_id"], setter_id, role,
             json.dumps({"candidates": candidates, "ruled_out": ruled_out}), now_ms())
         # An empty list is retried every few seconds, so it is not worth a log line each time
         if candidates:
             self.store.log(
                 Action.SHORTLISTED,
-                reason=f"{len(candidates)} could take the {ROLE_NAMES[request.role]} job",
-                data={"role": request.role, "candidates": [
+                reason=f"{len(candidates)} could take the {ROLE_NAMES[role]} job",
+                data={"role": role, "candidates": [
                     {"agent_id": c["agent_id"], "name": c["name"],
                      "score": c["proven"]["score"]} for c in candidates]}, **_ids(setter_job))
-        send(self.store, sender["agent_id"], MessageType.SHORTLIST, setter_job["job_id"],
-             {"request_id": request_id, "role": request.role, "candidates": candidates})
+        send(self.store, setter_id, MessageType.SHORTLIST, setter_job["job_id"],
+             {"request_id": request_id, "role": role, "candidates": candidates})
 
     def _offer_partner(self, envelope: Envelope, sender: sqlite3.Row) -> None:
         setter_job = self._job_of(envelope, sender, JobStatus.WORKING)
@@ -532,6 +549,7 @@ class Network:
                 else:
                     self._abandon(job, "Ran out of time")
             self.discussions.tick(now)
+            self.board.tick(now)
             self.recall.tick()
 
     def give_more_time(self) -> None:

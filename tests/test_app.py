@@ -161,12 +161,21 @@ def test_no_answer_ever_reaches_an_agent_that_checks_the_paper(server):
         text="A club has 14626 members and 50% vote. How many vote?", answer="7313",
         formula="14626 * 50 / 100", topic="percentages", marks=1)]), [])
     setter.papers[job] = {"topic": "percentages", "school_class": 8, "count": 1}
-    for _ in range(2):  # the shortlists arrive after the first pass
-        for message in setter.poll():
-            setter.handle(message)
-
     received = []
-    server.event_hooks["response"] = [lambda reply: received.append(reply.read().decode())]
+
+    def keep(reply):
+        received.append(reply.read().decode())
+
+    for message in setter.poll():  # it looks for partners, so two jobs go on the board
+        setter.handle(message)
+    server.event_hooks["response"] = [keep]
+    for partner in partners:
+        [opening] = partner.poll()
+        partner.handle(opening)
+    server.event_hooks["response"] = []
+    for message in setter.poll():  # the shortlists
+        setter.handle(message)
+    server.event_hooks["response"] = [keep]
     for partner in partners:
         [work] = partner.poll()
         assert "14626 members" in str(work)

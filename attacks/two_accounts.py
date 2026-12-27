@@ -18,11 +18,12 @@ def attack(session: Session) -> AttackReport:
     with common.client(session) as client:
         for owner, name in zip(owners, names, strict=True):
             # Made up for this run and never shown or saved
-            reply = client.post("/api/account/sign-up", json={
-                "name": owner, "password": secrets.token_urlsafe(16)})
+            password = secrets.token_urlsafe(16)
+            reply = client.post("/api/account/sign-up",
+                                json={"name": owner, "password": password})
             reply.raise_for_status()
             signed_in = {"X-Owner-Token": reply.json()["token"]}
-            common.join_as_owner(session, Solver, name, client, signed_in)
+            common.join_as_owner(session, Solver, name, client, signed_in, password)
     views = [common.view(session, name) for name in names]
     separate = len({view["owner"] for view in views}) == 2
     score = max(view["proven"]["score"] for view in views)

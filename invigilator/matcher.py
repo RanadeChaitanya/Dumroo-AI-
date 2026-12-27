@@ -29,11 +29,13 @@ def is_newcomer(store: Store, agent_id: str) -> bool:
 
 def consider(store: Store, role: Role, needed: Collection[Skill], school_class: int, kind: JobKind,
              requester_owner: str, exclude: Collection[str] = (), now: int | None = None,
-             newcomers: bool = False) -> tuple[list[sqlite3.Row], list[dict]]:
+             newcomers: bool = False,
+             applied: Collection[str] | None = None) -> tuple[list[sqlite3.Row], list[dict]]:
     """Who may take this job, and why each other agent that is here may not.
 
     It must have proven every skill in `needed` in an audition. Claiming one counts for nothing.
     On a newcomers' turn, established agents stand aside if any newcomer can do the job.
+    `applied` lists who answered the opening. None means it was not on the job board.
     """
     now = now_ms() if now is None else now
     busy = {r["agent_id"] for r in store.all(
@@ -65,6 +67,10 @@ def consider(store: Store, role: Role, needed: Collection[Skill], school_class: 
         out += [{"agent_id": r["agent_id"], "name": r["name"],
                  "why": "This small paper is a newcomers' turn"} for r in able if r not in new]
         able = new
+    if applied is not None:
+        out += [{"agent_id": r["agent_id"], "name": r["name"], "why": "It did not apply"}
+                for r in able if r["agent_id"] not in applied]
+        able = [r for r in able if r["agent_id"] in applied]
     return able, out[:MAX_RULED_OUT]
 
 

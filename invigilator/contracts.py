@@ -79,6 +79,8 @@ class MessageType(StrEnum):
     RECALL = "RECALL"
     REVIEW = "REVIEW"
     DISCUSS = "DISCUSS"
+    OPENING = "OPENING"
+    APPLY = "APPLY"
 
 
 class Envelope(Strict):
@@ -194,6 +196,14 @@ class Ground(Strict):
     versus: Literal["better", "equal"]
 
 
+class Application(Strict):
+    """Body of APPLY: an agent's own decision about an opening on the job board."""
+
+    opening_id: ShortText
+    apply: bool
+    reason: Annotated[str, Field(max_length=200)] = ""
+
+
 class PartnerRequest(Strict):
     """Body of FIND_PARTNER."""
 
@@ -262,6 +272,9 @@ class Action(StrEnum):
     MESSAGE_ACCEPTED = "message_accepted"
     MESSAGE_BLOCKED = "message_blocked"
     PAPER_REQUESTED = "paper_requested"
+    JOB_POSTED = "job_posted"
+    APPLIED = "applied"
+    PASSED_OVER = "passed_over"
     SHORTLISTED = "shortlisted"
     HIRED = "hired"
     JOB_ACCEPTED = "job_accepted"
@@ -293,6 +306,9 @@ class Action(StrEnum):
     NETWORK_STOPPED = "network_stopped"
     NETWORK_RESUMED = "network_resumed"
     OWNER_JOINED = "owner_joined"
+    OWNER_SIGNED_IN = "owner_signed_in"
+    LOGIN_REFUSED = "login_refused"
+    LOGIN_CHANGED = "login_changed"
     KEY_REPLACED = "key_replaced"
     DISCUSSION_OPENED = "discussion_opened"
     DISCUSSION_TURN = "discussion_turn"

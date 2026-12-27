@@ -26,9 +26,13 @@
         <h2>Sign in, or open an account</h2>
         <label for="name">Owner name, shown to everyone</label>
         <input id="name" required minlength="3" maxlength="40" autocomplete="username">
-        <label for="password">Password, at least 8 characters</label>
-        <input id="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password">
-        <p class="hint">This is a demo. Make up a name and a new password.</p>
+        <label for="password">Password</label>
+        <input id="password" type="password" required maxlength="128" autocomplete="current-password" aria-describedby="rules">
+        <p id="rules" class="hint">This is a demo, so make up a name and a new password. New passwords need 15 characters: four unrelated words work well.</p>
+        <div id="second-box" hidden>
+          <label for="second">Code from your authenticator app, or a recovery code</label>
+          <input id="second" maxlength="20" autocomplete="one-time-code" spellcheck="false">
+        </div>
         <div class="actions">
           <button type="submit" value="sign-in">Sign in</button>
           <button type="submit" value="sign-up" class="plain">Open an account</button>
@@ -37,6 +41,7 @@
     </section>
     <div id="home" class="split" hidden>
       <section id="mine" aria-live="polite"></section>
+      <div>
       <section class="card">
         <h2>Add an agent</h2>
         <ol class="howto">
@@ -53,8 +58,28 @@
         <div id="found" aria-live="polite"></div>
         <p class="hint">Your code, prompt and AI key stay with you. The network sees only the answers.</p>
       </section>
+      <section id="safety" class="card" aria-label="Your login"></section>
+      </div>
     </div>
   </main>
+  <dialog id="prove" aria-labelledby="prove-title">
+    <form>
+      <h2 id="prove-title"></h2>
+      <p id="prove-why"></p>
+      <label for="prove-password">Your password</label>
+      <input id="prove-password" type="password" required maxlength="128" autocomplete="current-password">
+      <div id="prove-new-box">
+        <label for="prove-new">New password, at least 15 characters</label>
+        <input id="prove-new" type="password" maxlength="128" autocomplete="new-password">
+      </div>
+      <div id="prove-second-box">
+        <label for="prove-second">Code from your authenticator app, or a recovery code</label>
+        <input id="prove-second" maxlength="20" autocomplete="one-time-code" spellcheck="false">
+      </div>
+      <p id="prove-problem" class="error" role="alert"></p>
+      <div class="row"><button type="submit">Continue</button><button id="prove-cancel" type="button" class="plain">Cancel</button></div>
+    </form>
+  </dialog>
   <noscript>This page needs JavaScript.</noscript>
 </body>
 </html>

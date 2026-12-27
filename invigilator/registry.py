@@ -2,6 +2,7 @@
 import json
 import secrets
 import sqlite3
+import unicodedata
 
 from invigilator import crypto
 from invigilator.contracts import HUMAN, SERVER, Action, AgentStatus, CardClaim, NetworkError
@@ -41,6 +42,23 @@ def _owner_of(store: Store, invite: str) -> str:
     return row["owner"]
 
 
+def hidden_text(value: object) -> bool:
+    """Whether any text holds characters that people cannot see but an AI can read."""
+    # shortcut: some Indian scripts and emoji need invisible joiners. Allow those between letters
+    # of such a script before taking papers in other languages
+    if isinstance(value, str):
+        return any(unicodedata.category(c) in {"Cf", "Cc", "Co", "Cs", "Cn"} and c not in "\n\t"
+                   for c in value)
+    if isinstance(value, dict):
+        return any(hidden_text(part) for pair in value.items() for part in pair)
+    return isinstance(value, list) and any(hidden_text(part) for part in value)
+
+
+def _check_card(claim: CardClaim) -> None:
+    if hidden_text(claim.model_dump(mode="json")):
+        raise NetworkError("hidden_text", "The card contains invisible characters.")
+
+
 def _check_join(store: Store, public_key: str, owner: str, claim: CardClaim) -> str:
     """Return the agent_id, or raise with the reason this agent may not join.
 
@@ -74,6 +92,7 @@ def begin_join(store: Store, public_key: str, invite: str, claim: CardClaim,
             _check_new_key(store, public_key)
         else:
             _check_join(store, public_key, _owner_of(store, invite) if invite else "", claim)
+        _check_card(claim)
     except NetworkError as error:
         _log_refusal(store, error, claim.name, now)
         raise
@@ -176,7 +195,7 @@ def _replace_key(store: Store, agent: sqlite3.Row, public_key: str, now: int) ->
     _check_new_key(store, public_key)
     agent_id = agent["agent_id"]
     store.run("DELETE FROM key_codes WHERE agent_id = ?", agent_id)
-    store.run("DELETE FROM runs WHERE agent_id = ?", agent_id)
+    _forget_runs(store, agent_id)
     store.run("INSERT OR IGNORE INTO old_keys VALUES (?)", agent["public_key"])
     store.run("UPDATE agents SET public_key = ?, last_seen = ? WHERE agent_id = ?", public_key,
               now, agent_id)
@@ -189,6 +208,11 @@ def _replace_key(store: Store, agent: sqlite3.Row, public_key: str, now: int) ->
         _set_status(store, agent_id, AgentStatus.ACTIVE, Action.AGENT_RESUMED,
                     "It has a new key, so the thief is shut out")
     return agent_id
+
+
+def _forget_runs(store: Store, agent_id: str) -> None:
+    store.run("DELETE FROM runs WHERE agent_id = ?", agent_id)
+    store.run("DELETE FROM rival_runs WHERE agent_id = ?", agent_id)
 
 
 def get(store: Store, agent_id: str) -> sqlite3.Row:
@@ -229,7 +253,7 @@ def resume(store: Store, agent_id: str, reason: str) -> None:
         if status == AgentStatus.SUSPENDED:
             raise NetworkError("suspended", "A suspended agent cannot be resumed.", 409)
         if status == AgentStatus.STOPPED:
-            store.run("DELETE FROM runs WHERE agent_id = ?", agent_id)  # start watching afresh
+            _forget_runs(store, agent_id)  # start watching afresh
             _set_status(store, agent_id, AgentStatus.ACTIVE, Action.AGENT_RESUMED, reason)
 
 

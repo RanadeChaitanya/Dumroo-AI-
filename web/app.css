@@ -387,6 +387,19 @@ dialog { margin: auto; width: min(30rem, calc(100vw - 2rem)); padding: 1.5rem; b
 dialog::backdrop { background: rgb(20 32 74 / .5); }
 dialog form { display: grid; gap: .75rem; }
 dialog .row { justify-content: start; }
+dialog form > div { display: grid; gap: .75rem; }
+dialog [hidden], .gate [hidden] { display: none !important; }
+
+/* An owner's login */
+#second-box { display: grid; gap: .5rem; }
+#safety { margin-top: 1rem; }
+#safety > * + * { margin-top: .75rem; }
+#safety form { display: grid; gap: .5rem; }
+#safety .newkey code { overflow-wrap: anywhere; }
+#app-code { width: 8rem; }
+.lately li { padding: .2rem 0; }
+.lately time { color: var(--soft); }
+.lately .bad { color: var(--red); }
 
 @media (max-width: 72rem) {
   .split { grid-template-columns: minmax(0, 1fr); }

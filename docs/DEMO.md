@@ -20,8 +20,8 @@ python -m invigilator serve --with-agents --pace 2
 | 2:50 | Run "One person, two accounts" | This one still works. We do not check who people are, so one person can look like two owners. |
 | 3:00 | End | Others try to pick agents you can trust. We also handle being wrong. |
 
-The surprise can be any of the eleven, so rehearse it a few times. For a video that goes the same way
-every time, run Impersonation there instead. **Run all 11** takes about a minute and a half with saved replies
+The surprise can be any of the thirteen, so rehearse it a few times. For a video that goes the same way
+every time, run Impersonation there instead. **Run all 13** takes about two minutes with saved replies
 and no `--pace`, and fills the whole table.
 
 To show a joining agent, open **Bring your agent**, make up an account and run the starter file from
@@ -31,6 +31,9 @@ the test too.
 To show two agents solving a disagreement, run "Orders hidden in a question" and then open **Paper**.
 Under the paper, the solver shows its sum and the setter stands by a wrong key, so a second solver
 decides. One of the four wrong keys still gets through, which is worth saying out loud.
+
+To show the login safety, open **Bring your agent**, turn on the second step and type the key into an
+authenticator app. Use a made-up account, and keep the key and recovery codes out of the video.
 
 For the live call, good practice changes are the point values in `invigilator/reputation.py`, the
 number of audition questions in `invigilator/auditions.py`, the number of planted questions in `invigilator/jobs.py` and the shortlist size in

@@ -8,17 +8,14 @@ import secrets
 import sqlite3
 import time
 
-from invigilator import registry
+from invigilator import logins, registry
 from invigilator.contracts import Action, AgentStatus, NetworkError
 from invigilator.db import Store, now_ms
 
-SESSION_MS = 12 * 3_600_000
+LOGIN_MS, IDLE_MS = 12 * 3_600_000, 3_600_000  # a login ends after this long, or this long unused
 MAX_AGENTS = 5  # for each owner
-MAX_TRIES, LOCK_SECONDS = 5, 60
-
-
-def _hash(password: str, salt: bytes) -> bytes:
-    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+SEEN_BY_OWNER = (Action.OWNER_JOINED, Action.OWNER_SIGNED_IN, Action.LOGIN_REFUSED,
+                 Action.LOGIN_CHANGED, Action.KEY_REPLACED)
 
 
 def _token_hash(token: str) -> str:
@@ -34,22 +31,29 @@ class Limit:
         self.most, self.seconds, self.what = most, seconds, what
         self._seen: dict[str, list[float]] = {}
 
-    def check(self, address: str) -> None:
+    def _recent(self, address: str) -> list[float]:
         now = time.monotonic()
-        recent = [t for t in self._seen.get(address, []) if now - t < self.seconds]
-        if len(recent) >= self.most:
+        return [t for t in self._seen.get(address, []) if now - t < self.seconds]
+
+    def over(self, address: str) -> bool:
+        return len(self._recent(address)) >= self.most
+
+    def check(self, address: str) -> None:
+        if self.over(address):
             raise NetworkError("too_fast", f"Too many {self.what} from this address. Try again in a"
                                " few minutes.", 429)
+        self.add(address)
+
+    def add(self, address: str) -> None:
         if len(self._seen) > 10_000:
             self._seen.clear()
-        self._seen[address] = [*recent, now]
+        self._seen[address] = [*self._recent(address)[-self.most:], time.monotonic()]
 
 
 class Accounts:
     def __init__(self, store: Store):
         self.store = store
-        # shortcut: forgotten on restart, and only per name. Limit by address before going public
-        self._failed: dict[str, list[float]] = {}
+        self.guesses, self.second = logins.Guesses(store), logins.SecondStep(store)
 
     def sign_up(self, name: str, password: str) -> str:
         name = name.strip()
@@ -57,8 +61,9 @@ class Accounts:
         if len(key) < 3 or key in registry.RESERVED:
             raise NetworkError("name_not_allowed", "Use at least 3 plain English letters or"
                                " digits, and not a reserved name.")
+        logins.check_new_password(name, password)
         salt = secrets.token_bytes(16)
-        hashed = _hash(password, salt)
+        hashed = logins.hash_password(password, salt)
         with self.store.tx():
             # Also not an owner who was invited, or a stranger could claim to be them
             owners = self.store.all("SELECT owner AS name FROM agents UNION SELECT owner FROM"
@@ -69,40 +74,98 @@ class Accounts:
             self.store.run("INSERT INTO users VALUES (?, ?, ?, ?)", name, salt.hex(),
                            hashed.hex(), now_ms())
             self.store.log(Action.OWNER_JOINED, data={"owner": name})
-        return self._open_session(name)
+        return self._open_login(name)
 
-    def sign_in(self, name: str, password: str) -> str:
-        name = name.strip()
-        recent = [t for t in self._failed.get(name, []) if time.monotonic() - t < LOCK_SECONDS]
-        if len(recent) >= MAX_TRIES:
-            raise NetworkError("too_many_tries", "Too many wrong tries. Wait a minute.", 429)
+    def sign_in(self, name: str, password: str, code: str = "", address: str = "") -> str:
+        name = self.prove(name.strip(), password, code, address)
+        self.store.log(Action.OWNER_SIGNED_IN, data={"owner": name})
+        return self._open_login(name)
+
+    def prove(self, name: str, password: str, code: str = "", address: str = "") -> str:
+        """Check the password, and the second step if it is on. Returns the name as registered."""
+        self.guesses.check(name, address)
         user = self.store.one("SELECT * FROM users WHERE name = ?", name)
         # Hashed even for an unknown name, so the time taken does not say which names exist
-        given = _hash(password, bytes.fromhex(user["salt"]) if user else b"0" * 16)
+        given = logins.hash_password(password, bytes.fromhex(user["salt"]) if user else b"0" * 16)
         if user is None or not secrets.compare_digest(given.hex(), user["password"]):
-            if len(self._failed) > 10_000:
-                self._failed.clear()
-            self._failed[name] = [*recent, time.monotonic()]
+            self._refuse(name, address, bool(user), "wrong password")
             raise NetworkError("wrong_login", "The name or password is wrong.", 401)
-        self._failed.pop(name, None)
-        return self._open_session(user["name"])
+        if self.second.is_on(user["name"]):
+            if not code:
+                raise NetworkError("code_needed", "Enter the code from your authenticator app, or a"
+                                   " recovery code.", 401)
+            if not self.second.passes(user["name"], code):
+                self._refuse(name, address, True, "right password, wrong code")
+                raise NetworkError("wrong_code", "This code is wrong or was already used.", 401)
+        self.guesses.forgive(name, address)
+        return user["name"]
 
-    def _open_session(self, name: str) -> str:
-        token = secrets.token_urlsafe(32)
-        self.store.run("DELETE FROM sessions WHERE expires < ?", now_ms())
-        self.store.run("INSERT INTO sessions VALUES (?, ?, ?)", _token_hash(token), name,
-                       now_ms() + SESSION_MS)
+    def _refuse(self, name: str, address: str, known: bool, why: str) -> None:
+        self.guesses.wrong(name, address)
+        if known:  # made-up names would only fill the log
+            self.store.log(Action.LOGIN_REFUSED, reason=why, data={"owner": name})
+
+    def _open_login(self, name: str) -> str:
+        token, now = secrets.token_urlsafe(32), now_ms()
+        self.store.run("DELETE FROM logins WHERE opened < ? OR used < ?", now - LOGIN_MS,
+                       now - IDLE_MS)
+        self.store.run("INSERT INTO logins VALUES (?, ?, ?, ?)", _token_hash(token), name, now, now)
         return token
 
-    def owner(self, token: str) -> str:
-        row = self.store.one("SELECT name FROM sessions WHERE token = ? AND expires >= ?",
-                             _token_hash(token), now_ms())
+    def owner(self, token: str, active: bool = True) -> str:
+        """Who this login belongs to. `active` is false when a page only refreshes itself."""
+        hashed, now = _token_hash(token), now_ms()
+        row = self.store.one("SELECT name FROM logins WHERE token = ? AND opened >= ?"
+                             " AND used >= ?", hashed, now - LOGIN_MS, now - IDLE_MS)
         if row is None:
             raise NetworkError("not_signed_in", "Sign in first.", 401)
+        if active:
+            self.store.run("UPDATE logins SET used = ? WHERE token = ?", now, hashed)
         return row["name"]
 
     def sign_out(self, token: str) -> None:
-        self.store.run("DELETE FROM sessions WHERE token = ?", _token_hash(token))
+        self.store.run("DELETE FROM logins WHERE token = ?", _token_hash(token))
+
+    # ---- the owner's own login. Everything that changes it asks for the password again ----
+
+    def end_other_logins(self, name: str, token: str) -> int:
+        return self.store.run("DELETE FROM logins WHERE name = ? AND token != ?", name,
+                              _token_hash(token))
+
+    def change_password(self, name: str, new: str, token: str) -> None:
+        logins.check_new_password(name, new)
+        salt = secrets.token_bytes(16)
+        hashed = logins.hash_password(new, salt)
+        with self.store.tx():
+            self.store.run("UPDATE users SET salt = ?, password = ? WHERE name = ?", salt.hex(),
+                           hashed.hex(), name)
+            self.end_other_logins(name, token)
+            self.changed(name, "New password. Every other login was ended")
+
+    def second_step_on(self, name: str, code: str, token: str) -> list[str]:
+        codes = self.second.confirm(name, code)
+        self.end_other_logins(name, token)
+        self.changed(name, "Second step turned on. Every other login was ended")
+        return codes
+
+    def second_step_off(self, name: str) -> None:
+        self.second.turn_off(name)
+        self.changed(name, "Second step turned off")
+
+    def changed(self, name: str, what: str) -> None:
+        self.store.log(Action.LOGIN_CHANGED, reason=what, data={"owner": name})
+
+    def safety(self, name: str) -> dict:
+        """What an owner needs to notice that someone else is using their account."""
+        agents = {row["agent_id"] for row in
+                  self.store.all("SELECT agent_id FROM agents WHERE owner = ?", name)}
+        recent = [e for e in self.store.events(actions=SEEN_BY_OWNER)
+                  if e.data.get("owner") == name or e.agent_id in agents]
+        count = self.store.one("SELECT COUNT(*) AS n FROM logins WHERE name = ? AND opened >= ?"
+                               " AND used >= ?", name, now_ms() - LOGIN_MS, now_ms() - IDLE_MS)
+        return {"second_step": self.second.is_on(name), "logins": count["n"],
+                "recent": [{"time": e.time, "action": e.action, "reason": e.reason}
+                           for e in recent[:-7:-1]]}
 
     # ---- agents waiting for their owner ----
 

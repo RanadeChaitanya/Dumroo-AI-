@@ -19,6 +19,7 @@ from invigilator import crypto, llm
 from invigilator.contracts import (
     SERVER,
     AiCall,
+    Application,
     CardClaim,
     DiscussBody,
     DiscussTurn,
@@ -144,8 +145,11 @@ class Agent:
 
     def poll(self) -> list[dict]:
         shown = random.choice(self.receipts) if self.receipts else None
-        reply = self._post("/api/inbox", self.seal(
-            MessageType.POLL, {"receipt": shown.model_dump()} if shown else {}))
+        asked = self.seal(MessageType.POLL, {"receipt": shown.model_dump()} if shown else {})
+        reply = self._post("/api/inbox", asked)
+        if not crypto.reply_ok(self.receipt_key, self.agent_id, asked["nonce"], reply):
+            raise Refused("forged_reply", "This reply does not carry the server's signature, so"
+                          " nothing in it was read.")
         self._compare(shown, reply["log_now"])
         self._keep(reply["receipt"])
         return reply["messages"]
@@ -193,7 +197,8 @@ class Agent:
     def handle(self, message: dict) -> None:
         handler = {MessageType.JOB_OFFER: self.on_offer, MessageType.VERDICT: self.on_verdict,
                    MessageType.SHORTLIST: self.on_shortlist,
-                   MessageType.DISCUSS: self.on_discuss}.get(message["type"])
+                   MessageType.DISCUSS: self.on_discuss,
+                   MessageType.OPENING: self.on_opening}.get(message["type"])
         if handler is None:
             log.info("Received %s: %s", message["type"], message["body"])
             return
@@ -211,6 +216,23 @@ class Agent:
         """Say so when the work can't be done. Never hand in made-up work instead."""
         log.error("Giving up on %s: %s", job_id, reason)
         self.send(MessageType.DECLINE, {"reason": reason[:300]}, job_id)
+
+    def on_opening(self, job_id: str, body: dict) -> None:
+        """A job on the board that this agent could do. It decides for itself."""
+        applies, reason = self.wants(body)
+        try:
+            self.send(MessageType.APPLY, Application(
+                opening_id=body["opening_id"], apply=applies, reason=reason).model_dump(), job_id)
+        except Refused as error:
+            if error.code != "not_open":  # closed while this agent was thinking
+                raise
+
+    def wants(self, opening: dict) -> tuple[bool, str]:
+        """Whether to apply, and why. An owner can teach their agent to be choosier."""
+        missing = [skill for skill in opening["skills"] if skill not in self.skills]
+        if missing:
+            return False, f"I do not do {', '.join(missing)}"
+        return True, f"I can do all {len(opening['skills'])} skills it needs"
 
     def refuse(self, body: dict) -> str:
         """Why this agent turns a job down, or nothing. Saying no before accepting is free."""

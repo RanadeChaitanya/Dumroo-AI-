@@ -60,6 +60,7 @@ class WaitingCode(Strict):
 
 
 JOIN_LIMIT = (20, 600)  # agents without an invite from one address, in seconds
+FORGED_LIMIT = (60, 60)  # false messages from one address that are looked into and logged
 
 
 class Reason(Strict):
@@ -76,6 +77,7 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
     runner = AttackRunner(mode, operator_token)
     receipts, accounts = Receipts(store), Accounts(store)
     joining = Limit(*JOIN_LIMIT, "agents joining")
+    forged = Limit(*FORGED_LIMIT, "messages with a wrong signature")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -144,9 +146,18 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
         return {"waiting": store.one("SELECT 1 FROM waiting WHERE code = ? AND expires >= ?",
                                      body.code, now_ms()) is not None}
 
+    def receive(envelope: Envelope, request: Request):
+        address = request.client.host if request.client else ""
+        try:
+            return postoffice.receive(store, envelope, quiet=forged.over(address))
+        except NetworkError as error:
+            if error.code in postoffice.UNPROVEN:
+                forged.add(address)
+            raise
+
     @app.post("/api/messages")
-    def message(envelope: Envelope) -> dict[str, bool]:
-        sender = postoffice.receive(store, envelope)
+    def message(envelope: Envelope, request: Request) -> dict[str, bool]:
+        sender = receive(envelope, request)
         if envelope.type == MessageType.POLL:
             raise NetworkError("wrong_route", "Send POLL to /api/inbox.")
         try:
@@ -158,13 +169,14 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
         return {"ok": True}
 
     @app.post("/api/inbox")
-    def inbox(envelope: Envelope) -> dict:
+    def inbox(envelope: Envelope, request: Request) -> dict:
         if envelope.type != MessageType.POLL:
             raise NetworkError("wrong_route", "Only POLL belongs here.")
-        postoffice.receive(store, envelope)
+        receive(envelope, request)
         log_now = receipts.check(envelope.sender, envelope.body.get("receipt"))
-        return {"messages": postoffice.collect(store, envelope.sender),
-                "receipt": receipts.issue(), "log_now": log_now}
+        return receipts.sign_reply(envelope.sender, envelope.nonce, {
+            "messages": postoffice.collect(store, envelope.sender),
+            "receipt": receipts.issue(), "log_now": log_now})
 
     # ---- for the operator: reads need the token too, because they reveal answers ----
 
