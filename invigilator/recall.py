@@ -13,6 +13,7 @@ from invigilator import checker, matcher, registry, skills
 from invigilator.contracts import (
     HUMAN,
     Action,
+    JobKind,
     JobStatus,
     NetworkError,
     PaperStatus,
@@ -28,6 +29,10 @@ SPOT, CONFIRM = "spot", "confirm"
 REPAIRING = (PaperStatus.VERIFYING, PaperStatus.RECALLED)
 MAX_SETTERS = 4  # setters tried on one paper before giving up
 SUSPEND_AFTER = 2  # proven wrong questions in one paper; one could be a slip
+
+
+def _model(agent: sqlite3.Row) -> str:
+    return json.loads(agent["claim"])["model"]
 
 
 class Recall:
@@ -88,12 +93,23 @@ class Recall:
                     if job["job_id"] in made_by | {after} or (
                         "purpose" in json.loads(job["secret"])
                         and job["status"] != JobStatus.PASSED)}
-        free = [row for row in matcher.eligible(
-                    self.store, Role.SOLVER, skills.needed(paper), paper["school_class"],
-                    self.net.kind(paper), HUMAN) if row["owner"] not in involved]
+        # Trusted agents only, even for a small paper, or one person's two new accounts could
+        # check each other's work
+        free, ruled_out = matcher.consider(
+            self.store, Role.SOLVER, skills.needed(paper), paper["school_class"], JobKind.FULL,
+            HUMAN)
+        ruled_out += [{"agent_id": row["agent_id"], "name": row["name"],
+                       "why": "Its owner had a part in these questions"}
+                      for row in free if row["owner"] in involved]
+        free = [row for row in free if row["owner"] not in involved]
         if not free:
             return None
-        best = self.net.best(free)
+        # Two copies of one AI model tend to make the same mistake. Models are only claimed, so
+        # this can help but proves nothing
+        used = {_model(self._agent(self.net.job(q["solver_job"])))
+                for q in map(self.net.question, question_ids) if q["solver_job"]}
+        other_model = [row for row in free if _model(row) not in used]
+        best = self.net.best(other_model or free)
         real = [(q["text"], q["marks"], q["question_id"], None)
                 for q in map(self.net.question, question_ids)]
         payload, secret = self.net.mix(paper, Role.SOLVER, real)
@@ -101,7 +117,9 @@ class Recall:
         job_id = self.net.new_job(paper, Role.SOLVER, HUMAN, best["agent_id"], payload, secret)
         self.store.log(Action.HIRED, agent_id=best["agent_id"], paper_id=paper_id, job_id=job_id,
                        reason="Its owner had no part in these questions",
-                       data={"by": HUMAN, "role": Role.SOLVER, "purpose": purpose})
+                       data={"by": HUMAN, "role": Role.SOLVER, "purpose": purpose,
+                             "other_model": bool(other_model),
+                             **self.net.explain(paper, free, ruled_out, best)})
         return job_id
 
     def refill(self, job: sqlite3.Row) -> None:

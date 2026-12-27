@@ -5,6 +5,8 @@
   "status": "suspended",
   "online": true,
   "working": false,
+  "built_in": false,
+  "seconds": 0.4,
   "permissions": [
    "write_questions",
    "find_partners"

@@ -12,7 +12,7 @@ if importlib.util.find_spec("invigilator.registry") is None:
     sys.modules["invigilator.registry"] = stub
 
 from invigilator import matcher
-from invigilator.contracts import HUMAN, Action, JobKind, Role
+from invigilator.contracts import HUMAN, Action, Ground, JobKind, Role
 from invigilator.db import Store
 
 NOW = 1_000_000
@@ -95,7 +95,49 @@ def test_shortlist_keeps_the_best_and_hides_their_order(store):
         found = matcher.shortlist(store, Role.SOLVER, ["percentages"], 8, JobKind.FULL,
                                   "Setter Ltd", now=NOW, rng=random.Random(seed))
         assert {c["agent_id"] for c in found} == {"low", "mid", "high"}
-        assert set(found[0]) == {"agent_id", "name", "proven", "skills"}
+        assert set(found[0]) == {"agent_id", "name", "proven", "skills", "seconds"}
         json.dumps(found)
         firsts.add(found[0]["agent_id"])
     assert firsts == {"low", "mid", "high"}
+
+
+def facts(name, score, failed=0, seconds=1.0):
+    return {"agent_id": name, "name": name, "seconds": seconds, "skills": {
+        "percentages": {"right": 5, "asked": 5, "sure": 61}},
+        "proven": {"score": score, "jobs_passed": 9, "jobs_failed": failed, "planted_passed": 5}}
+
+
+@pytest.mark.parametrize(("measure", "versus", "holds"), [
+    ("score", "better", True), ("jobs_failed", "equal", False), ("seconds", "better", True),
+    ("jobs_passed", "better", False), ("jobs_passed", "equal", True)])
+def test_a_hiring_reason_is_checked_against_the_records(measure, versus, holds):
+    pair = [facts("top", 90, failed=1), facts("low", 50, seconds=2.0)]
+    [checked] = matcher.check_grounds(pair, "top", [Ground(measure=measure, versus=versus)])
+    assert checked["holds"] is holds
+
+
+def test_a_reason_about_something_not_measured_does_not_hold():
+    pair = [facts("top", 90, seconds=None), facts("low", 50)]
+    [checked] = matcher.check_grounds(pair, "top", [Ground(measure="seconds", versus="better")])
+    assert not checked["holds"]
+
+
+def test_every_agent_that_is_left_out_comes_with_a_reason(store):
+    add(store, "unproven", proven=())
+    add(store, "new", passes=0)
+    add(store, "friend", owner="Setter Ltd")
+    _, out = matcher.consider(store, Role.SOLVER, ["percentages"], 8, JobKind.FULL, "Setter Ltd",
+                              now=NOW)
+    why = {o["name"]: o["why"] for o in out}
+    assert set(why) == {"unproven", "new", "friend"}
+    assert "not proven" in why["unproven"] and "30" in why["new"] and "owner" in why["friend"]
+
+
+def test_on_a_newcomers_turn_established_agents_stand_aside(store):
+    def names():
+        return [r["name"] for r in matcher.eligible(
+            store, Role.SOLVER, ["percentages"], 8, JobKind.SMALL, "x", now=NOW, newcomers=True)]
+
+    assert names() == ["good"]  # nobody new, so the job still gets done
+    add(store, "new", passes=0)
+    assert names() == ["new"]

@@ -9,6 +9,8 @@
    "status": "active",
    "online": true,
    "working": false,
+   "built_in": true,
+   "seconds": 0.4,
    "permissions": [
     "read_questions",
     "submit_answers"
@@ -86,6 +88,8 @@
    "status": "active",
    "online": true,
    "working": true,
+   "built_in": true,
+   "seconds": 0.4,
    "permissions": [
     "write_questions",
     "find_partners"
@@ -161,6 +165,8 @@
    "status": "active",
    "online": true,
    "working": false,
+   "built_in": true,
+   "seconds": 0.4,
    "permissions": [
     "read_questions",
     "submit_syllabus_review"
@@ -236,6 +242,8 @@
    "status": "active",
    "online": true,
    "working": false,
+   "built_in": true,
+   "seconds": 0.4,
    "permissions": [
     "read_questions",
     "submit_answers"
@@ -306,6 +314,8 @@
    "status": "active",
    "online": true,
    "working": false,
+   "built_in": false,
+   "seconds": 0.4,
    "permissions": [
     "read_questions",
     "submit_answers"
@@ -371,6 +381,8 @@
    "status": "active",
    "online": true,
    "working": false,
+   "built_in": false,
+   "seconds": 0.4,
    "permissions": [
     "write_questions",
     "find_partners"
@@ -436,6 +448,8 @@
    "status": "active",
    "online": false,
    "working": false,
+   "built_in": false,
+   "seconds": null,
    "permissions": [
     "read_questions",
     "submit_answers"

@@ -78,6 +78,7 @@ class MessageType(StrEnum):
     VERDICT = "VERDICT"
     RECALL = "RECALL"
     REVIEW = "REVIEW"
+    DISCUSS = "DISCUSS"
 
 
 class Envelope(Strict):
@@ -159,6 +160,40 @@ class ResultBody(Strict):
     ai_calls: Annotated[list[AiCall], Field(max_length=20)] = Field(default_factory=list)
 
 
+class DiscussTurn(Strict):
+    """One side of a disagreement: a sum the server can check, never an explanation in words."""
+
+    qid: ShortText
+    stance: Literal["keep", "change", "unclear", "reword"]
+    working: Annotated[str, Field(max_length=120)] = ""
+    text: Annotated[str, Field(max_length=500)] = ""  # a new wording, from the setter only
+
+
+class DiscussBody(Strict):
+    """Body of the DISCUSS an agent sends back."""
+
+    turns: Annotated[list[DiscussTurn], Field(min_length=1, max_length=20)]
+    ai_calls: Annotated[list[AiCall], Field(max_length=5)] = Field(default_factory=list)
+
+
+class Measure(StrEnum):
+    """What a hiring agent may base its choice on. The server knows the true value of each."""
+
+    SCORE = "score"
+    PASSED = "jobs_passed"
+    FAILED = "jobs_failed"
+    PLANTED = "planted_passed"
+    TESTS = "test_questions_right"
+    SPEED = "seconds"
+
+
+class Ground(Strict):
+    """One checkable reason: the pick is better than, or equal to, every other candidate on it."""
+
+    measure: Measure
+    versus: Literal["better", "equal"]
+
+
 class PartnerRequest(Strict):
     """Body of FIND_PARTNER."""
 
@@ -173,6 +208,7 @@ class PartnerChoice(Strict):
     request_id: ShortText
     agent_id: ShortText
     reason: Annotated[str, Field(min_length=1, max_length=300)]
+    grounds: Annotated[list[Ground], Field(max_length=6)] = Field(default_factory=list)
     ai_calls: Annotated[list[AiCall], Field(max_length=20)] = Field(default_factory=list)
 
 
@@ -257,6 +293,10 @@ class Action(StrEnum):
     NETWORK_STOPPED = "network_stopped"
     NETWORK_RESUMED = "network_resumed"
     OWNER_JOINED = "owner_joined"
+    KEY_REPLACED = "key_replaced"
+    DISCUSSION_OPENED = "discussion_opened"
+    DISCUSSION_TURN = "discussion_turn"
+    DISCUSSION_CLOSED = "discussion_closed"
     LOG_MISMATCH = "log_mismatch"
 
 

@@ -5,6 +5,8 @@
   "status": "active",
   "online": true,
   "working": true,
+  "built_in": true,
+  "seconds": 0.4,
   "permissions": [
    "write_questions",
    "find_partners"

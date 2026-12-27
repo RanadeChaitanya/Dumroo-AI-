@@ -16,6 +16,8 @@ from invigilator.seed import PROFILES, base_name
 
 ROOT = Path(__file__).resolve().parent.parent
 TEAM = ("PaperSetter", "MathSolver", "SyllabusDesk", "BackupSolver")
+# InterestSolver has no sample history: it starts from nothing, like an agent someone brings
+EVERYONE = (*TEAM, "ChapterSetter", "CrossSolver", "ClassGuide", "InterestSolver")
 START_SECONDS = 90  # Python can take many seconds to start on a busy Windows machine
 CHILD_FLAG = "INVIGILATOR_CHILD"
 

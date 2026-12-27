@@ -19,7 +19,8 @@ from invigilator.db import Store, now_ms
 WINDOW_MS = 60_000
 MAX_BODY_BYTES = 32_000
 
-ANY_AGENT = {MessageType.POLL, MessageType.ACCEPT, MessageType.DECLINE, MessageType.REVIEW}
+ANY_AGENT = {MessageType.POLL, MessageType.ACCEPT, MessageType.DECLINE, MessageType.REVIEW,
+             MessageType.DISCUSS}
 NEEDS_FIND_PARTNERS = {MessageType.FIND_PARTNER, MessageType.JOB_OFFER}
 RESULT_PERMISSION = {
     Role.SETTER: Permission.WRITE_QUESTIONS,
@@ -119,7 +120,7 @@ def _check_one_program(store: Store, envelope: Envelope) -> None:
     if store.run("INSERT OR IGNORE INTO runs VALUES (?, ?)", envelope.sender, envelope.run):
         return
     reason = "Two programs are using this agent's key, so it may be stolen"
-    registry.stop(store, envelope.sender, reason)
+    registry.stop(store, envelope.sender, reason, by=registry.STOLEN)
     raise NetworkError("key_in_two_places", reason + ".", 403)
 
 

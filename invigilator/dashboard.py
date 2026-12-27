@@ -14,6 +14,8 @@ from invigilator.contracts import (
     Role,
 )
 from invigilator.db import Store, now_ms
+from invigilator.launcher import EVERYONE
+from invigilator.seed import PROFILES
 from invigilator.views import (
     AgentView,
     Counts,
@@ -78,6 +80,10 @@ def trace(store: Store, question_id: str) -> dict:
     return {"question": _question(question), "events": events, "ai_calls": calls}
 
 
+def _built_in(row: sqlite3.Row) -> bool:
+    return row["name"] in EVERYONE and PROFILES[row["name"]]["owner"] == row["owner"]
+
+
 def _agent(store: Store, row: sqlite3.Row) -> AgentView:
     working = store.one("SELECT 1 FROM jobs WHERE agent_id = ? AND status IN (?, ?)",
                         row["agent_id"], JobStatus.OFFERED, JobStatus.WORKING)
@@ -86,6 +92,7 @@ def _agent(store: Store, row: sqlite3.Row) -> AgentView:
         trend=[reputation.START_SCORE, *scores][-TREND_POINTS:],
         agent_id=row["agent_id"], owner=row["owner"], status=row["status"],
         online=registry.is_online(row, now_ms()), working=working is not None,
+        built_in=_built_in(row), seconds=reputation.seconds_per_question(store, row["agent_id"]),
         permissions=list(ROLE_PERMISSIONS[Role(row["role"])]),
         claim=CardClaim.model_validate_json(row["claim"]),
         proven=reputation.proven(store, row["agent_id"]),

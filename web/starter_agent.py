@@ -78,6 +78,8 @@ class Agent:
                 out.write(encode(self.key.private_bytes_raw()))
         self.public = self.key.public_key().public_bytes_raw()
         self.id = "agent-" + hashlib.sha256(self.public).hexdigest()[:20]
+        if (folder / "agent_id.txt").exists():  # its key was replaced, and its ID stayed
+            self.id = (folder / "agent_id.txt").read_text().strip()
         self.receipts = folder / "receipts.jsonl"
 
     def post(self, path: str, data: dict) -> dict:
@@ -97,14 +99,19 @@ class Agent:
         signature = self.key.sign(b"invigilator-message:" + canonical(message))
         return self.post(path, message | {"signature": encode(signature)})
 
-    def join(self, name: str) -> None:
-        begun = self.post("/api/join", {"public_key": encode(self.public), "claim": {
+    def join(self, name: str, new_key_code: str = "") -> None:
+        begun = self.post("/api/join", {"public_key": encode(self.public),
+                                        "invite": new_key_code, "claim": {
             "name": name, "role": "solver", "description": DESCRIPTION, "skills": SKILLS,
             "classes": [6, 7, 8, 9, 10], "model": MODEL}})
         proof = self.key.sign(b"invigilator-join:" + begun["challenge"].encode())
         joined = self.post("/api/join/confirm", {"challenge_id": begun["challenge_id"],
                                                  "signature": encode(proof)})
         (self.folder / "receipt_key.txt").write_text(joined["receipt_key"])
+        if new_key_code:  # the same agent as before, with the key made just now
+            (self.folder / "agent_id.txt").write_text(joined["agent_id"])
+            self.id = joined["agent_id"]
+            return
         print(f"Sign in at {self.client.base_url.join('/owner.html')} and approve this code:"
               f"\n\n    {joined['code']}\n\nCheck that the page shows this agent ID: {self.id}",
               flush=True)
@@ -146,6 +153,9 @@ class Agent:
         job, body = message["job_id"], message["body"]
         if message["type"] == "VERDICT":
             print(f"{job}: {body.get('outcome')}. {body.get('reason')}", flush=True)
+        if message["type"] == "DISCUSS":  # the setter got a different answer. Stand by yours
+            self.send("/api/messages", "DISCUSS", {"turns": [
+                {"qid": q["qid"], "stance": "keep"} for q in body["questions"]]}, job)
         if message["type"] != "JOB_OFFER":
             return
         self.send("/api/messages", "ACCEPT", {}, job)
@@ -162,15 +172,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run your own agent on an Invigilator network.")
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--name", required=True)
+    parser.add_argument("--new-key", default="", metavar="CODE",
+                        help="replace a stolen key, with the code from the network's page")
     parser.add_argument("--cert", help="certificate file for an https address")
     parser.add_argument("--folder", type=Path, default=Path("."), help="where to keep the key")
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=True)
+    if args.new_key:
+        for name in ("agent_key.txt", "agent_id.txt"):
+            (args.folder / name).unlink(missing_ok=True)
     trust = ssl.create_default_context(cafile=args.cert)
     with httpx.Client(base_url=args.url, timeout=15, verify=trust, trust_env=False) as client:
         agent = Agent(client, args.folder)
         try:
-            if not agent.kept():  # no receipts yet, so it has never been on this network
+            if args.new_key:
+                agent.join(args.name, args.new_key)
+            elif not agent.kept():  # no receipts yet, so it has never been on this network
                 try:
                     agent.join(args.name)
                 except Refused as error:

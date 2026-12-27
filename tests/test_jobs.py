@@ -25,6 +25,7 @@ class World:
         self.store, self.wrong = Store(), wrong or {}
         self.net = Network(self.store)
         self.net.recall.automatic = automatic  # most tests here are about earlier checks
+        self.net.discussions.on = False  # these agents have no opinions. See test_discussion.py
         self.ids, self.answers, self.seen, self.setter_problem = {}, {}, [], None
         self.keys = {}
         for name, role in [("Writer", "setter"), ("Desk", "syllabus"),
@@ -395,3 +396,48 @@ def test_after_a_penalty_an_agent_must_pass_a_small_job_before_a_full_one():
         "kind": "small", "requester_id": "human", "requester_owner": "human",
         "requester_trusted": True})
     assert not reputation.on_probation(w.store, w.ids["AAA"])
+
+
+def test_every_second_small_paper_goes_to_a_newcomer_and_full_papers_never_do():
+    w = World()
+    w.join("New", "solver", score=10)
+    hired = []
+    for count in (3, 3, 10, 3, 3):
+        paper = w.run(count=count)
+        hired.append(next(e.agent_id for e in w.store.events(paper_id=paper)
+                          if e.action == Action.HIRED and e.data["role"] == "solver"))
+    good, new = w.ids["Good"], w.ids["New"]
+    assert (hired[1], hired[2], hired[4]) == (new, good, new)
+
+
+def test_two_new_accounts_cannot_release_a_paper_by_checking_each_other():
+    w = World(solvers=(), automatic=True)
+    registry.stop(w.store, w.ids["Writer"], "Away")
+    w.join("NewWriter", "setter", score=10)
+    w.join("NewSolver", "solver", score=10)
+    w.join("NewFriend", "solver", score=10)
+    paper = w.run(count=3)
+    assert w.status(paper) == "verifying"
+    w.join("Known", "solver")
+    w.net.tick()
+    w.finish()
+    assert w.status(paper) == "released"
+
+
+def test_a_hire_records_everyone_considered():
+    w = World(solvers=("Good", "Other"))
+    paper = w.run()
+    [hire] = [e for e in w.store.events(paper_id=paper)
+              if e.action == Action.HIRED and e.data["role"] == "solver"]
+    assert {c["name"] for c in hire.data["candidates"]} == {"Good", "Other"}
+    assert "ruled_out" in hire.data and hire.data["grounds"] == []
+
+
+def test_calling_clear_questions_unclear_is_not_paid_work():
+    w = World(solvers=("Shy",), wrong={"Shy": lambda text, right: (
+        right if text not in w.answers else "unclear")})
+    w.join("Good", "solver", score=35)
+    before = w.score("Shy")
+    paper = w.run()
+    assert w.status(paper) == "released"
+    assert w.score("Shy") == before and w.score("Good") > 35

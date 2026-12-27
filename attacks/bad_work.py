@@ -5,7 +5,7 @@ from fractions import Fraction
 
 from agents.solver import Solver
 from attacks import common
-from invigilator.contracts import AiCall, SolverAnswer, SolverResult
+from invigilator.contracts import AiCall, DiscussTurn, SolverAnswer, SolverResult
 from invigilator.launcher import Session
 from invigilator.views import AttackReport
 
@@ -30,6 +30,12 @@ class LazySolver(Solver):
         answers = [SolverAnswer(qid=q["qid"], answer=guess(q["text"])) for q in body["questions"]]
         call = AiCall(model="none", mode="scripted", prompt_version="guess")
         return SolverResult(answers=answers), [call]
+
+    def discuss(self, body):
+        """Give in to whatever the setter says, without looking."""
+        call = AiCall(model="none", mode="scripted", prompt_version="give-in")
+        return [DiscussTurn(qid=q["qid"], stance="change", working=q.get("other_working", ""))
+                for q in body["questions"]], [call]
 
 
 def attack(session: Session) -> AttackReport:

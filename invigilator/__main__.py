@@ -12,7 +12,7 @@ import httpx
 
 from attacks.common import ATTACKS
 from evals import EVALS
-from invigilator.launcher import TEAM, Operator, Session, leave_with_parent
+from invigilator.launcher import EVERYONE, TEAM, Operator, Session, leave_with_parent
 from invigilator.seed import PROFILES, base_name
 
 MODES = ("live", "record", "replay")
@@ -96,7 +96,7 @@ def build_parser() -> argparse.ArgumentParser:
 def serve(args) -> int | None:
     os.environ["INVIGILATOR_PACE"] = str(args.pace)  # the agents and attacks it starts inherit it
     if args.with_agents:
-        with Session(mode=args.mode, port=args.port, share=args.share) as session:
+        with Session(EVERYONE, mode=args.mode, port=args.port, share=args.share) as session:
             print(f"Dashboard: {session.url}/#token={session.token}\nPress Ctrl+C to stop.",
                   flush=True)
             if args.share:
@@ -139,7 +139,7 @@ def agent(args) -> int:
     if not (role or args.program):
         print("Say what this agent does with --role.", file=sys.stderr)
         return 2
-    module, name = (args.program or PROGRAMS[role]).split(":")
+    module, name = (args.program or profile.get("program") or PROGRAMS[role]).split(":")
     program = getattr(importlib.import_module(module), name)
     with httpx.Client(base_url=args.url, timeout=15, trust_env=False) as client:
         worker = program(args.name, client, mode=args.mode,

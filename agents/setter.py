@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from agents.base import Agent, Refused
 from invigilator.contracts import (
     AiCall,
+    Ground,
     MessageType,
     PartnerChoice,
     PartnerRequest,
@@ -19,6 +20,8 @@ from invigilator.llm import LlmError
 WAIT_SECONDS = 2
 MAX_SEARCHES = 15
 KEEP = ("topic", "school_class", "count", "skills", "notes")  # notes: a teacher's wishes
+# "candidate A" or "candidates B and C"
+LETTERS = re.compile(r"\b(?:[Cc]andidate|[Aa]gent)s? [ABC]\b(?:(?:, and|,| and| or) [ABC]\b)*")
 ROLE_NAMES = {Role.SOLVER: "solver", Role.SYLLABUS: "syllabus checker"}
 
 log = logging.getLogger("agent")
@@ -27,6 +30,7 @@ log = logging.getLogger("agent")
 class Pick(BaseModel):
     agent_id: str
     reason: str
+    grounds: list[Ground] = []
 
 
 class Setter(Agent):
@@ -41,6 +45,7 @@ class Setter(Agent):
         super().__init__(*args, **kwargs)
         self.papers: dict[str, dict] = {}  # open jobs
         self.searches: dict[tuple[str, str], int] = {}
+        self.grounds: list[Ground] = []  # for the hire being made
 
     def work(self, job_id, body):
         self.papers[job_id] = {key: body[key] for key in KEEP if key in body}
@@ -94,10 +99,11 @@ class Setter(Agent):
             log.info("No eligible %s yet", role)
             self.find(job_id, role)
             return
+        self.grounds = []
         chosen, reason, calls = self.choose(job_id, role, candidates)
         log.info("Hiring %s: %s", chosen["name"], reason)
         choice = PartnerChoice(request_id=body["request_id"], agent_id=chosen["agent_id"],
-                               reason=reason[:300], ai_calls=calls)
+                               reason=reason[:300], grounds=self.grounds, ai_calls=calls)
         try:
             self.send(MessageType.JOB_OFFER, choice.model_dump(mode="json"), job_id,
                       recipient=chosen["agent_id"])
@@ -121,15 +127,21 @@ class Setter(Agent):
         # Only measured facts. Even the name is left out, because its owner wrote it
         shown = [{"agent_id": letter, "proven": c["proven"], "skills": c["skills"]}
                  for letter, c in named.items()]
+        if self.mode == "live":  # timings change every run, so a saved reply would never match
+            for facts, c in zip(shown, named.values(), strict=True):
+                facts["seconds"] = c["seconds"]
         try:
             pick, call = self.ask("choose_partner", {"job": job, "candidates": shown}, Pick)
         except LlmError as error:
             calls, problem = [error.call], "my AI model gave no usable reply"
         else:
             if pick.agent_id in named and pick.reason.strip():
-                reason = re.sub(r"\b(?:[Cc]andidate|[Aa]gent) ([ABC])\b",
-                                lambda m: named[m[1]]["name"] if m[1] in named else m[0],
-                                pick.reason.strip())
+                # The AI knows them only as A, B and C. People need the names
+                reason = re.sub(LETTERS,
+                                lambda found: re.sub(
+                                    r"\b[ABC]\b", lambda m: named.get(m[0], {"name": m[0]})["name"],
+                                    found[0].split(" ", 1)[1]), pick.reason.strip())
+                self.grounds = pick.grounds[:6]
                 return named[pick.agent_id], reason, [call]
             calls, problem = [call], "my AI model did not name a listed agent"
         best = max(candidates, key=lambda c: c["proven"]["score"])

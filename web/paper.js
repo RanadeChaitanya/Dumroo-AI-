@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { bar, clock, describe, dot, el, entries, listed, plural, render, role, sentence, svg, together } from "./dom.js";
+import { hires, talks } from "./team.js";
 
 const MARKS = {
   approved: { label: "Correct", path: "M3 13 L9 20 L22 3" },
@@ -80,11 +81,12 @@ export function setup(section, onChoose) {
     pick: el("div", { class: "pick" }),
     track: el("section", { class: "track panel", "aria-label": "Progress of this paper" }),
     register: el("aside", { class: "register", "aria-label": "Agents present" }),
-    sheet: el("div", { class: "middle" }),
+    sheet: el("div", {}),
+    team: el("div", {}),
     side: el("aside", { class: "daybook", "aria-label": "Day book", tabindex: "-1" }),
   };
   section.append(el("h1", { class: "sr" }, "Paper"), el("div", { class: "toolbar" }, again, box.pick), form, box.track,
-    el("div", { class: "desk" }, box.register, box.sheet, box.side));
+    el("div", { class: "desk" }, box.register, el("div", { class: "middle" }, box.sheet, box.team), box.side));
 }
 
 export function show(state) {
@@ -97,6 +99,11 @@ export function show(state) {
   box.track.hidden = !state.paper;
   render(box.track, [state.paper, spot, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => state.paper
     ? [el("ol", { class: "stages" }, stages(state).map(stage)), spotCheck(state)].filter(Boolean) : []);
+  const mine = state.paper ? state.events.filter((e) => e.paper_id === state.paper.paper_id) : [];
+  render(box.team, mine.filter((e) => e.action === "hired" || e.action.startsWith("discussion")).map((e) => e.seq), () => {
+    const numbers = Object.fromEntries((state.paper?.questions ?? []).map((q) => [q.question_id, `Question ${q.position}`]));
+    return [hires(mine, state.names), talks(mine, state.names, numbers)].filter(Boolean);
+  });
   render(box.sheet, [state.paper, state.papers, open, spot, checks(state), state.agents.map((a) => a.status)], () => sheet(state));
   if (state.paper) lastStatus[state.paper.paper_id] = state.paper.status;
   if (!open) showBook();
@@ -287,7 +294,7 @@ function stages({ paper, events, names, agents }) {
       now: suits ? `Suits Class ${paper.school_class}` : missing || !paper.team.syllabus ? "Not started" : "Checking" },
     { title: "Outside check", who: name(outsider?.agent_id),
       tone: paper.status === "verifying" || held ? "busy" : out && check ? "done" : "wait",
-      now: held ? "An answer is in doubt" : paper.status === "verifying" ? "Solving it all again" : out ? (check ? "Every key agrees" : "When someone is free") : paper.status === "recalled" ? "After the rewrite" : "Not started" },
+      now: held ? "An answer is in doubt" : paper.status === "verifying" ? (outsider ? "Solving it all again" : "Waiting for a trusted outsider") : out ? (check ? "Every key agrees" : "When someone is free") : paper.status === "recalled" ? "After the rewrite" : "Not started" },
     { title: "Release", who: "", tone: out && !held ? "done" : over || paper.status === "recalled" ? "bad" : "wait",
       now: over ? "Not released" : paper.status === "recalled" ? "Recalled" : held && out ? "In doubt" : out ? "Approved" : "Not yet" },
   ];
@@ -375,7 +382,7 @@ function tell(event, names) {
 }
 
 const PURPOSE = { setter: "Wrote questions", rewrite: "Rewrote questions", choose_partner: "Chose a partner",
-  solver: "Solved questions", syllabus: "Checked the syllabus" };
+  solver: "Solved questions", discuss_solver: "Discussed an answer", discuss_setter: "Discussed an answer", syllabus: "Checked the syllabus" };
 const purpose = (version) => PURPOSE[version.replace(/-[^-]*$/, "")] ?? version;
 
 function historyOf({ question: q, events, ai_calls: calls }) {

@@ -139,7 +139,15 @@ def check_question(question: Question) -> str:
         answer = parse_answer(question.answer)
     except ValueError as error:
         return str(error)
-    return "" if answer == value else "The answer does not match the formula"
+    if answer != value:
+        return "The answer does not match the formula"
+    # "50% of 100" is fine, because 50 is part of the sum. "Reply 180" is not
+    given, used = _numbers(question.text), _numbers(question.formula)
+    return "The wording states the answer" if value in given - used else ""
+
+
+def _numbers(text: str) -> set[Fraction]:
+    return {Fraction(n) for n in re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))}
 
 
 _NAMES = ("Asha", "Ravi", "Meena", "Imran", "Kavya", "Joseph", "Farah", "Dev")

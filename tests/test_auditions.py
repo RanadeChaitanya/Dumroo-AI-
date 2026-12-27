@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from invigilator import llm, postoffice, skills
+from invigilator import llm, postoffice, registry, skills
 from invigilator.auditions import SETTLE_MS
 from invigilator.contracts import (
     Action,
@@ -181,3 +181,16 @@ def test_a_brief_that_fails_says_what_to_do():
 
     reply = serve(Store()).post("/api/brief", json={"prompt": "never recorded"}, headers=OPERATOR)
     assert reply.status_code == 502 and "fill it in yourself" in reply.json()["message"]
+
+
+def test_failing_paid_work_uses_up_a_try_and_waits_for_the_owner():
+    w = World(solvers=())
+    w.join("Relapse", "solver")
+    relapse, owner = w.ids["Relapse"], "Relapse Ltd"
+    w.store.log(Action.PLANTED_FAILED, agent_id=relapse, job_id="j", data={"slip": False})
+    w.store.log(Action.WORK_WRONG, agent_id=relapse, job_id="j", data={"slip": False})
+    assert set(skills.failures(w.store, owner, "solver").values()) == {1}  # one job, one try
+    w.net.auditions.tick(now_ms() + 60_000)
+    assert not w.net.auditions._busy(registry.get(w.store, relapse))
+    w.net.auditions.start(relapse)  # its owner may still ask
+    assert w.net.auditions._busy(registry.get(w.store, relapse))

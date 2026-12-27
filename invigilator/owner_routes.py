@@ -2,14 +2,16 @@
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import Field
 
 from invigilator import dashboard
-from invigilator.accounts import Accounts
+from invigilator.accounts import Accounts, Limit
 from invigilator.contracts import CardClaim, ShortText, Strict
 from invigilator.crypto import agent_id_for
 from invigilator.jobs import Network
+
+ACCOUNT_LIMIT = (10, 600)  # new accounts from one address, in seconds
 
 
 class Login(Strict):
@@ -24,6 +26,7 @@ class Code(Strict):
 def routes(network: Network, accounts: Accounts) -> APIRouter:
     store = network.store
     api = APIRouter(prefix="/api")
+    accounts_opened = Limit(*ACCOUNT_LIMIT, "new accounts")
 
     def token(x_owner_token: Annotated[str, Header()] = "") -> str:
         return x_owner_token
@@ -34,7 +37,8 @@ def routes(network: Network, accounts: Accounts) -> APIRouter:
     Owner = Annotated[str, Depends(owner)]
 
     @api.post("/account/sign-up")
-    def sign_up(body: Login) -> dict[str, str]:
+    def sign_up(body: Login, request: Request) -> dict[str, str]:
+        accounts_opened.check(request.client.host if request.client else "")
         return {"token": accounts.sign_up(body.name, body.password)}
 
     @api.post("/account/sign-in")
@@ -72,6 +76,10 @@ def routes(network: Network, accounts: Accounts) -> APIRouter:
     def resume(agent_id: str, name: Owner) -> dict[str, bool]:
         accounts.resume(name, agent_id)
         return {"ok": True}
+
+    @api.post("/me/agents/{agent_id}/new-key")
+    def new_key(agent_id: str, name: Owner) -> dict[str, str]:
+        return {"code": accounts.new_key(name, agent_id)}
 
     @api.post("/me/agents/{agent_id}/audition")
     def audition(agent_id: str, name: Owner) -> dict[str, str]:

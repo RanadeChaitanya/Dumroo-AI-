@@ -24,6 +24,7 @@ def test_all_attacks_run_one_after_another_on_the_same_server(monkeypatch):
         "impersonation": "blocked", "fake-reviews": "blocked", "fake-skills": "blocked",
         "bad-work": "blocked", "good-trial": "blocked", "collusion": "blocked",
         "late-cheat": "partly got through", "stolen-key": "partly got through",
+        "hidden-instructions": "partly got through",
         "rewrite-log": "partly got through", "two-accounts": "got through"}
     assert "now released with 0 of those wrong keys" in "\n".join(
         reports["late-cheat"].response), logs

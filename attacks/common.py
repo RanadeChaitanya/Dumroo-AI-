@@ -17,6 +17,7 @@ ATTACKS = {"impersonation": "attacks.impersonation", "fake-reviews": "attacks.fa
            "fake-skills": "attacks.fake_skills", "bad-work": "attacks.bad_work",
            "good-trial": "attacks.good_trial", "collusion": "attacks.collusion",
            "late-cheat": "attacks.late_cheat",
+           "hidden-instructions": "attacks.hidden_instructions",
            "stolen-key": "attacks.stolen_key", "rewrite-log": "attacks.rewrite_log",
            "two-accounts": "attacks.two_accounts"}
 BLOCKED, PARTLY, THROUGH = "blocked", "partly got through", "got through"

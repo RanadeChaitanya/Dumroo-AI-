@@ -38,6 +38,6 @@
   ],
   "note": "This attack gets through: 30 points is exactly what a full paper needs, so one corrupt trusted owner is enough, and each further owner adds up to 20 more. Here the friend was then exposed by planted questions, which its helper cannot leak. A friend that solves those honestly would pass. Having an outsider solve every paper again is the defence against that.",
   "seed": 2026,
-  "ran_at": 1798397340103,
-  "commit": "01109e8 with changes"
+  "ran_at": 1798400031149,
+  "commit": "a767878 with changes"
 }

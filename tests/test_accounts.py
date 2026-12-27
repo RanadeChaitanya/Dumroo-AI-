@@ -1,4 +1,5 @@
 """Owners: signing in, approving a key, and staying away from everyone else's agents."""
+import copy
 import json
 
 import httpx
@@ -187,3 +188,52 @@ def test_a_cut_off_log_is_noticed_too():
     store.run("DELETE FROM event_hashes")
     assert receipts.check("a", kept) == {"seq": 1, "hash": ""}
     assert receipts.holders["a"]["fits"] is False
+
+
+def test_an_owner_can_replace_a_stolen_key_and_keep_the_record(server):
+    owner, stranger = signed_in(server), signed_in(server, "Dev Shah")
+    agent = bring(server, owner)
+    thief = copy.copy(agent)
+    thief._run = "a-different-program"
+    agent.poll()
+    thief.poll()
+    assert refused(agent.poll) == "key_in_two_places"
+    path = f"/api/me/agents/{agent.agent_id}/new-key"
+    assert server.post(path).json()["code"] == "not_signed_in"
+    assert server.post(path, headers=stranger).json()["code"] == "not_yours"
+    code = server.post(path, headers=owner).json()["code"]
+
+    assert refused(thief.join, code) == "key_in_use"  # the old key cannot take the new place
+    fresh = Solver("Brought", server)
+    fresh.join(code)
+    assert fresh.agent_id == agent.agent_id and fresh.poll() == []
+    assert refused(thief.poll) == "bad_signature"
+    assert refused(Solver("Another", server).join, code) == "bad_invite"  # it works once
+    [mine] = server.get("/api/me", headers=owner).json()["agents"]
+    assert mine["agent"]["status"] == "active"
+
+
+def test_a_new_key_does_not_undo_the_operators_stop(server):
+    owner = signed_in(server)
+    agent = bring(server, owner)
+    server.post(f"/api/agents/{agent.agent_id}/stop", json=WHY, headers=OPERATOR)
+    code = server.post(f"/api/me/agents/{agent.agent_id}/new-key", headers=owner).json()["code"]
+    fresh = Solver("Brought", server)
+    fresh.join(code)
+    assert refused(fresh.poll) == "agent_blocked"
+
+
+def test_opening_many_accounts_quickly_is_refused(server):
+    replies = [account(server, f"Owner number {n}") for n in range(12)]
+    assert [r.is_success for r in replies] == [True] * 10 + [False] * 2
+    assert replies[-1].json()["code"] == "too_fast"
+
+
+def test_many_agents_asking_to_join_without_an_invite_are_slowed_down(server):
+    def ask(n):
+        return server.post("/api/join", json={
+            "public_key": crypto.public_key(crypto.new_private_key()),
+            "claim": Solver(f"Crowd {n}", server).claim.model_dump(mode="json")})
+
+    codes = [ask(n).status_code for n in range(21)]
+    assert codes == [200] * 20 + [429]

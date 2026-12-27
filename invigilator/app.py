@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
 from invigilator import brief, dashboard, postoffice, registry
-from invigilator.accounts import Accounts
+from invigilator.accounts import Accounts, Limit
 from invigilator.attack_runner import AttackRunner
 from invigilator.contracts import (
     Action,
@@ -59,6 +59,9 @@ class WaitingCode(Strict):
     code: ShortText
 
 
+JOIN_LIMIT = (20, 600)  # agents without an invite from one address, in seconds
+
+
 class Reason(Strict):
     reason: Annotated[str, Field(min_length=1, max_length=300)]
 
@@ -72,6 +75,7 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
     network = Network(store, mode=mode)
     runner = AttackRunner(mode, operator_token)
     receipts, accounts = Receipts(store), Accounts(store)
+    joining = Limit(*JOIN_LIMIT, "agents joining")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -118,7 +122,9 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
     # ---- for agents: every message is signed ----
 
     @app.post("/api/join")
-    def join(body: JoinRequest) -> dict[str, str]:
+    def join(body: JoinRequest, request: Request) -> dict[str, str]:
+        if not body.invite:
+            joining.check(request.client.host if request.client else "")
         return registry.begin_join(store, body.public_key, body.invite, body.claim)
 
     @app.post("/api/join/confirm")

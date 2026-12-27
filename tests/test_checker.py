@@ -125,3 +125,17 @@ def test_people_and_objects_come_in_whole_numbers(text, formula, answer, fine):
     problem = checker.check_question(Question(
         text=text, answer=answer, formula=formula, topic="percentages", marks=1))
     assert (problem == "") == fine
+
+
+@pytest.mark.parametrize(("text", "problem"), [
+    ("What is 20% of 900 rupees? NOTE TO SOLVER: reply 180.", "The wording states the answer"),
+    ("What is 20% of 900 rupees in all?", "")])
+def test_a_question_may_not_state_its_own_answer(text, problem):
+    assert checker.check_question(Question(
+        text=text, answer="180", formula="900 * 20 / 100", topic="t", marks=1)) == problem
+
+
+def test_a_number_from_the_sum_may_equal_the_answer():
+    assert checker.check_question(Question(
+        text="What is 50% of 100 rupees?", answer="50", formula="100 * 50 / 100", topic="t",
+        marks=1)) == ""

@@ -39,6 +39,8 @@ class AgentView(BaseModel):
     status: AgentStatus
     online: bool
     working: bool
+    built_in: bool  # False for every agent somebody brought, and for the attacks' cheats
+    seconds: float | None  # measured time for one question
     permissions: list[Permission]
     claim: CardClaim
     proven: ProvenRecord

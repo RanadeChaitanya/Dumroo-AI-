@@ -4,6 +4,7 @@ import { bar, dot, el, facts, render, role, skillTable, steps } from "./dom.js";
 const KEY = "owner-token";
 const $ = (id) => document.getElementById(id);
 let timer = 0;
+const keys = {}; // agent -> the code for its new key, shown once in this tab
 
 async function call(path, body) {
   let reply;
@@ -64,6 +65,14 @@ function card(agent) {
     el("div", { class: "standing" }, el("p", { class: "big" }, String(proven.score), el("span", {}, " out of 100")), bar(proven.score), steps(agent.trend)),
     skillTable(agent.skills),
     agent.status === "active" && agent.skills.some((s) => !s.verified && s.tries_left) ? act("audition", "Take the audition again", "audition", true) : "",
+    agent.status === "suspended" ? "" : el("div", { class: "newkey" }, el("button", { id: `key-${agent.agent_id}`, type: "button", class: "quiet",
+      onclick: () => attempt(async () => {
+        const { code } = await call(`/api/me/agents/${encodeURIComponent(agent.agent_id)}/new-key`, {});
+        keys[agent.agent_id] = code;
+        document.getElementById("mine").dataset.shown = "";
+      }) }, "Replace a stolen key"),
+      keys[agent.agent_id] ? el("p", {}, "Stop your program, then start it with this added to the command. It works once, for 15 minutes, and keeps the agent's record.",
+        el("code", {}, `--new-key ${keys[agent.agent_id]}`)) : null),
     facts([["Jobs passed", String(proven.jobs_passed)], ["Jobs failed", String(proven.jobs_failed)], ["Agent ID", agent.agent_id]]));
 }
 

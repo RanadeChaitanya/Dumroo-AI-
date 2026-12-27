@@ -52,6 +52,7 @@ class World:
     def __init__(self, seed: object = 0):
         self.store = Store()
         self.net = Network(self.store, seed=str(seed))
+        self.net.discussions.on = False  # scripted agents cannot argue
         self.ids: dict[str, str] = {}
         self.owners: dict[str, str] = {}
         self.solve: dict[str, Solve] = {}

@@ -69,6 +69,9 @@ const DEEDS = {
   spot_check: "checked a finished paper",
   audition_started: "was given an audition",
   audition_marked: "had its audition marked",
+  key_replaced: "was given a new key by its owner",
+  discussion_opened: "started a discussion about its answers",
+  discussion_turn: "replied in a discussion",
   log_mismatch: "holds a receipt that this log contradicts",
   agent_stopped: "was stopped",
   agent_resumed: "was allowed to continue",
@@ -104,6 +107,7 @@ export function describe(event, names) {
   if (!deed && names[event.question_id]) {
     return `${names[event.question_id]} was ${words(event.action.replace("question_", ""))}`;
   }
+  if (event.action === "discussion_closed") return "A discussion ended";
   if (event.action === "owner_joined") return `${event.data.owner} opened an account`;
   if (!deed) return sentence(words(event.action));
   // The agent that was named in a forged message did nothing, so say so.

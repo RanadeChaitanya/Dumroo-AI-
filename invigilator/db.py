@@ -61,6 +61,12 @@ CREATE TABLE IF NOT EXISTS ai_calls (
   model TEXT NOT NULL, mode TEXT NOT NULL, prompt_version TEXT NOT NULL,
   latency_ms INTEGER NOT NULL, tokens_in INTEGER NOT NULL, tokens_out INTEGER NOT NULL,
   error TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS discussions (
+  job_id TEXT PRIMARY KEY, paper_id TEXT NOT NULL, stage TEXT NOT NULL,
+  deadline INTEGER NOT NULL, topics TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS old_keys (public_key TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS key_codes (
+  code TEXT PRIMARY KEY, agent_id TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER NOT NULL, action TEXT NOT NULL,
@@ -163,12 +169,17 @@ class Store:
         return min(events, default=0), previous
 
     def events(self, *, after: int = 0, agent_id: str = "", paper_id: str = "",
-               limit: int = 100_000) -> list[Event]:
-        rows = self.all(
-            "SELECT * FROM events WHERE seq > ? AND (? = '' OR agent_id = ?)"
-            " AND (? = '' OR paper_id = ?) ORDER BY seq LIMIT ?",
-            after, agent_id, agent_id, paper_id, paper_id, limit,
-        )
+               actions: tuple[Action, ...] = (), limit: int = 100_000) -> list[Event]:
+        where, values = ["seq > ?"], [after]
+        for column, value in (("agent_id", agent_id), ("paper_id", paper_id)):
+            if value:
+                where.append(f"{column} = ?")
+                values.append(value)
+        if actions:
+            where.append(f"action IN ({', '.join('?' * len(actions))})")
+            values += actions
+        rows = self.all(f"SELECT * FROM events WHERE {' AND '.join(where)} ORDER BY seq LIMIT ?",
+                        *values, limit)
         return [Event(**{**dict(r), "data": json.loads(r["data"])}) for r in rows]
 
     def setting(self, key: str, default: str = "") -> str:

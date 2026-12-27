@@ -36,6 +36,8 @@ def agent(agent_id, name, owner, role, score, passed, failed, planted, measures,
                       best_for=best, not_for=avoid, model=model)
     return checked(AgentView, dict(
         agent_id=agent_id, owner=owner, status=status, online=online, working=working,
+        built_in=name in ("MathSolver", "PaperSetter", "SyllabusDesk", "BackupSolver"),
+        seconds=0.4 if seed else None,
         permissions=ROLE_PERMISSIONS[claim.role], claim=claim.model_dump(),
         trend=[*range(10, score, 5), score],
         skills=[dict(skill="percentages", right=5 + planted[0], asked=5 + planted[1],

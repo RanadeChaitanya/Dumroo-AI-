@@ -1,4 +1,6 @@
 """Reputation, worked out from the event log every time and never stored."""
+from statistics import median
+
 from invigilator.contracts import HUMAN, START_SCORE, Action, Event, JobKind
 from invigilator.db import Store
 from invigilator.views import ProvenRecord, ScoreChange
@@ -36,6 +38,13 @@ def on_probation(store: Store, agent_id: str) -> bool:
         elif event.action in (Action.WORK_WRONG, Action.PLANTED_FAILED) and change_for(event):
             probation = True
     return probation
+
+
+def seconds_per_question(store: Store, agent_id: str) -> float | None:
+    """Measured by the server from offer to result, so it includes the agent's own waiting."""
+    times = [e.data["took_ms"] / 1000 / e.data["items"] for e in store.events(agent_id=agent_id)
+             if e.action == Action.RESULT_RECEIVED and e.data.get("items")]
+    return round(median(times), 2) if times else None
 
 
 def proven(store: Store, agent_id: str) -> ProvenRecord:

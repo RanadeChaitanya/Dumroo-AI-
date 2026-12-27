@@ -1,4 +1,5 @@
 """Who is on the network: invites, joining, and being stopped or suspended."""
+import json
 import secrets
 import sqlite3
 
@@ -10,6 +11,7 @@ JOIN_PREFIX = b"invigilator-join:"
 CHALLENGE_MS = 60_000
 OFFLINE_MS = 15_000
 WAITING_MS = 15 * 60_000
+STOLEN = "stolen-key"  # who stopped an agent, when the network did it for this reason
 MAX_WAITING = 200  # agents waiting for their owner
 CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # none that look alike
 
@@ -47,12 +49,7 @@ def _check_join(store: Store, public_key: str, owner: str, claim: CardClaim) -> 
     if store.one("SELECT 1 FROM agents WHERE owner = ? AND status = ?",
                  owner, AgentStatus.SUSPENDED):
         raise NetworkError("owner_suspended", "This owner has a suspended agent.", 403)
-    try:
-        agent_id = crypto.agent_id_for(public_key)
-    except ValueError:
-        raise NetworkError("bad_key", "The public key is not valid.") from None
-    if store.one("SELECT 1 FROM agents WHERE agent_id = ?", agent_id):
-        raise NetworkError("key_in_use", "This key already belongs to an agent.", 409)
+    agent_id = _check_new_key(store, public_key)
     key = name_key(claim.name)
     if not key or key in RESERVED:
         raise NetworkError(
@@ -73,7 +70,10 @@ def begin_join(store: Store, public_key: str, invite: str, claim: CardClaim,
     """Without an invite, the agent will wait for a signed-in owner to approve it."""
     now = now_ms() if now is None else now
     try:
-        _check_join(store, public_key, _owner_of(store, invite) if invite else "", claim)
+        if replacing(store, invite, now):
+            _check_new_key(store, public_key)
+        else:
+            _check_join(store, public_key, _owner_of(store, invite) if invite else "", claim)
     except NetworkError as error:
         _log_refusal(store, error, claim.name, now)
         raise
@@ -103,6 +103,8 @@ def confirm_join(store: Store, challenge_id: str, signature: str, now: int | Non
         with store.tx():
             if not row["invite"]:
                 return _wait_for_owner(store, row, now)
+            if agent := replacing(store, row["invite"], now):
+                return _replace_key(store, agent, row["public_key"], now)
             # Checked again: someone else may have joined since the challenge was issued
             owner = _owner_of(store, row["invite"])
             store.run("UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?", row["invite"])
@@ -134,6 +136,58 @@ def add_agent(store: Store, public_key: str, card: str, owner: str, reason: str,
               card, AgentStatus.ACTIVE, now, now)
     store.log(Action.JOINED, time=now, agent_id=agent_id, reason=reason,
               data={"name": claim.name, "owner": owner})
+    return agent_id
+
+
+# ---- a new key for an agent whose old one was copied ----
+
+
+def create_key_code(store: Store, agent_id: str) -> str:
+    """A one-time code. A program that joins with it takes over this agent and its record."""
+    code = secrets.token_urlsafe(16)
+    store.run("INSERT OR REPLACE INTO key_codes VALUES (?, ?, ?)", code, agent_id,
+              now_ms() + WAITING_MS)
+    return code
+
+
+def replacing(store: Store, code: str, now: int) -> sqlite3.Row | None:
+    """The agent this code gives a new key to, if it is such a code."""
+    return store.one("SELECT agents.* FROM key_codes JOIN agents USING (agent_id)"
+                     " WHERE code = ? AND expires >= ? AND status != ?", code, now,
+                     AgentStatus.SUSPENDED)
+
+
+def _check_new_key(store: Store, public_key: str) -> str:
+    """Return the ID this key would give a new agent, or raise if it was ever used here."""
+    try:
+        agent_id = crypto.agent_id_for(public_key)
+    except ValueError:
+        raise NetworkError("bad_key", "The public key is not valid.") from None
+    # An agent's ID comes from its first key, so this also shuts out keys that were replaced
+    if store.one("SELECT 1 FROM agents WHERE agent_id = ? OR public_key = ?", agent_id,
+                 public_key) or store.one("SELECT 1 FROM old_keys WHERE public_key = ?",
+                                          public_key):
+        raise NetworkError("key_in_use", "This key already belongs to an agent.", 409)
+    return agent_id
+
+
+def _replace_key(store: Store, agent: sqlite3.Row, public_key: str, now: int) -> str:
+    """The ID, card, owner and record stay. The old key is worth nothing from now on."""
+    _check_new_key(store, public_key)
+    agent_id = agent["agent_id"]
+    store.run("DELETE FROM key_codes WHERE agent_id = ?", agent_id)
+    store.run("DELETE FROM runs WHERE agent_id = ?", agent_id)
+    store.run("INSERT OR IGNORE INTO old_keys VALUES (?)", agent["public_key"])
+    store.run("UPDATE agents SET public_key = ?, last_seen = ? WHERE agent_id = ?", public_key,
+              now, agent_id)
+    store.log(Action.KEY_REPLACED, time=now, agent_id=agent_id,
+              reason=f"Asked for by {agent['owner']}, signed in. The old key stopped working")
+    stopped = store.one("SELECT data FROM events WHERE agent_id = ? AND action = ?"
+                        " ORDER BY seq DESC LIMIT 1", agent_id, Action.AGENT_STOPPED)
+    if (agent["status"] == AgentStatus.STOPPED
+            and json.loads(stopped["data"]).get("by") == STOLEN):
+        _set_status(store, agent_id, AgentStatus.ACTIVE, Action.AGENT_RESUMED,
+                    "It has a new key, so the thief is shut out")
     return agent_id
 
 

@@ -5,6 +5,8 @@
   "status": "active",
   "online": true,
   "working": false,
+  "built_in": true,
+  "seconds": 0.4,
   "permissions": [
    "read_questions",
    "submit_answers"

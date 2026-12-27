@@ -20,6 +20,8 @@ from invigilator.contracts import (
     SERVER,
     AiCall,
     CardClaim,
+    DiscussBody,
+    DiscussTurn,
     Envelope,
     MessageType,
     Receipt,
@@ -45,6 +47,10 @@ class Refused(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
+
+
+class Discussed(BaseModel):
+    turns: list[DiscussTurn]
 
 
 class Agent:
@@ -93,7 +99,9 @@ class Agent:
         proof = crypto.sign(self._key, b"invigilator-join:" + begun["challenge"].encode())
         joined = self._post("/api/join/confirm", {
             "challenge_id": begun["challenge_id"], "signature": proof})
-        self.agent_id = crypto.agent_id_for(crypto.public_key(self._key))
+        # An agent that replaced a stolen key keeps the ID it had
+        self.agent_id = joined.get("agent_id") or crypto.agent_id_for(
+            crypto.public_key(self._key))
         self.receipt_key = joined["receipt_key"]
         if code := joined.get("code"):
             self.waiting_code = code
@@ -184,7 +192,8 @@ class Agent:
 
     def handle(self, message: dict) -> None:
         handler = {MessageType.JOB_OFFER: self.on_offer, MessageType.VERDICT: self.on_verdict,
-                   MessageType.SHORTLIST: self.on_shortlist}.get(message["type"])
+                   MessageType.SHORTLIST: self.on_shortlist,
+                   MessageType.DISCUSS: self.on_discuss}.get(message["type"])
         if handler is None:
             log.info("Received %s: %s", message["type"], message["body"])
             return
@@ -203,7 +212,15 @@ class Agent:
         log.error("Giving up on %s: %s", job_id, reason)
         self.send(MessageType.DECLINE, {"reason": reason[:300]}, job_id)
 
+    def refuse(self, body: dict) -> str:
+        """Why this agent turns a job down, or nothing. Saying no before accepting is free."""
+        return ""
+
     def on_offer(self, job_id: str, body: dict) -> None:
+        if reason := self.refuse(body):
+            log.info("Turned down %s: %s", job_id, reason)
+            self.send(MessageType.DECLINE, {"reason": reason}, job_id)
+            return
         self.send(MessageType.ACCEPT, {}, job_id)
         log.info("Accepted %s", job_id)
         result, calls = self.work(job_id, body)
@@ -219,6 +236,25 @@ class Agent:
 
     def on_verdict(self, job_id: str, body: dict) -> None:
         log.info("%s is done: %s. %s", job_id, body.get("outcome"), body.get("reason"))
+
+    def on_discuss(self, job_id: str, body: dict) -> None:
+        """Another agent got a different answer. Look at its working and reply."""
+        try:
+            turns, calls = self.discuss(body)
+        except llm.LlmError as error:
+            log.warning("Nothing to add to the discussion: %s", error)
+            turns, calls = [], [error.call]
+        said = {turn.qid: turn for turn in turns}
+        silent = [DiscussTurn(qid=q["qid"], stance="keep") for q in body["questions"]
+                  if q["qid"] not in said]
+        turns = [said[q["qid"]] for q in body["questions"] if q["qid"] in said] + silent
+        self.send(MessageType.DISCUSS, DiscussBody(turns=turns, ai_calls=calls).model_dump(
+            mode="json"), job_id)
+
+    def discuss(self, body: dict) -> tuple[list[DiscussTurn], list[AiCall]]:
+        reply, call = self.ask(f"discuss_{self.role}", {"questions": body["questions"]},
+                               Discussed)
+        return reply.turns, [call]
 
     def on_shortlist(self, job_id: str, body: dict) -> None:
         log.warning("Ignored a shortlist this agent never asked for")

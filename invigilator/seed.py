@@ -26,7 +26,7 @@ def add_history(store: Store, agent_id: str) -> None:
     agent = registry.get(store, agent_id)
     profile = PROFILES.get(base_name(agent["name"]))
     # The owner comes from the invite, so copying a demo agent's name earns nothing
-    if profile is None or profile["owner"] != base_name(agent["owner"]):
+    if profile is None or profile["owner"] != base_name(agent["owner"]) or not profile["passed"]:
         return
     requesters = [owner for owner, jobs in profile["passed"].items() for _ in range(jobs)]
     requesters[-1:-1] = [None] * profile["wrong"]  # a wrong job, then a good one to make up for it

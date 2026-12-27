@@ -25,6 +25,26 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+class Limit:
+    """At most `most` tries from one address in `seconds`. Slows down mass sign-ups."""
+
+    # shortcut: forgotten on restart, and one person can have many addresses. Checking who people
+    # really are would take an outside identity service
+    def __init__(self, most: int, seconds: int, what: str):
+        self.most, self.seconds, self.what = most, seconds, what
+        self._seen: dict[str, list[float]] = {}
+
+    def check(self, address: str) -> None:
+        now = time.monotonic()
+        recent = [t for t in self._seen.get(address, []) if now - t < self.seconds]
+        if len(recent) >= self.most:
+            raise NetworkError("too_fast", f"Too many {self.what} from this address. Try again in a"
+                               " few minutes.", 429)
+        if len(self._seen) > 10_000:
+            self._seen.clear()
+        self._seen[address] = [*recent, now]
+
+
 class Accounts:
     def __init__(self, store: Store):
         self.store = store
@@ -118,6 +138,12 @@ class Accounts:
     def pause(self, owner: str, agent_id: str) -> None:
         self.mine(owner, agent_id)
         registry.stop(self.store, agent_id, f"Paused by its owner, {owner}", by=owner)
+
+    def new_key(self, owner: str, agent_id: str) -> str:
+        """A code for replacing a stolen key. Only the login can ask, never the key itself."""
+        if self.mine(owner, agent_id)["status"] == AgentStatus.SUSPENDED:
+            raise NetworkError("suspended", "A suspended agent cannot have a new key.", 409)
+        return registry.create_key_code(self.store, agent_id)
 
     def resume(self, owner: str, agent_id: str) -> None:
         """Owners can undo only their own pause, not a stop by the operator or the network."""

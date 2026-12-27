@@ -230,8 +230,16 @@ def test_a_stopped_agent_does_not_keep_trying_to_hire():
                                             "candidates": [candidate("Amy", 60)]}))
 
 
+def test_the_reason_uses_names_and_not_the_letters_the_ai_saw(monkeypatch):
+    worker, _ = make(Setter)
+    worker.papers["j"] = {"topic": "percentages", "school_class": 8}
+    reply_with(monkeypatch, {"agent_id": "A", "reason": "It beats candidates B and C. A rare win."})
+    _, reason, _ = worker.choose("j", "solver", [candidate(n, 50) for n in ("Ash", "Birch", "Cid")])
+    assert reason == "It beats Birch and Cid. A rare win."
+
+
 def test_pick_schema_is_plain_enough_for_the_model():
-    assert set(Pick.model_json_schema()["properties"]) == {"agent_id", "reason"}
+    assert set(Pick.model_json_schema()["properties"]) == {"agent_id", "reason", "grounds"}
 
 
 def test_secrets_stay_off_the_command_line_and_away_from_agents(monkeypatch, tmp_path):

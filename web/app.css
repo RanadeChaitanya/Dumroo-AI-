@@ -316,6 +316,29 @@ th, td, label, button { overflow-wrap: normal; }
 .loss { color: var(--red); font-weight: 600; }
 .tag { display: inline-block; padding: 0 .4rem; border: 1px solid var(--soft); border-radius: 3px; font-size: .875rem; }
 
+.place + .place { margin-top: 1.5rem; }
+.place h2 { margin-bottom: .5rem; }
+
+/* Hiring and discussions, below the paper */
+.team { max-width: 48rem; margin: 1.25rem auto 0; padding: 1rem 1.25rem; }
+.team > details { border-top: 1px solid var(--rule); padding: .45rem 0; }
+.team > details:first-of-type { margin-top: .5rem; }
+.team summary { width: auto; margin: 0; color: inherit; font-weight: 600; }
+.team summary .why { display: inline; margin-left: .75rem; font-weight: 400; }
+.team details details { margin-top: .5rem; }
+.hire { padding: .5rem 0 .4rem; }
+.hire h4 { margin-top: .75rem; font-size: 1rem; }
+.hire .quote::before { content: "\201C"; }
+.hire .quote::after { content: "\201D"; }
+.grounds li { display: grid; grid-template-columns: 5.5rem 1fr; gap: .6rem; align-items: baseline; margin-top: .35rem; }
+.grounds .badge { justify-self: start; }
+.ruled li { padding: .2rem 0; }
+.talk { padding: .5rem 0; border-top: 1px solid var(--rule); }
+.talk li { display: flex; flex-wrap: wrap; gap: .1rem .75rem; padding: .2rem 0; }
+.talk time { color: var(--soft); }
+.talk code { padding: 0 .4rem; background: var(--desk); font: .9375rem/1.5 Consolas, monospace; }
+.talk .quote { flex-basis: 100%; }
+
 /* Bring your agent */
 .who { flex: 1; font-weight: 600; }
 .gate { max-width: 30rem; padding: 1.25rem 1.5rem 1.5rem; }
@@ -327,7 +350,7 @@ th, td, label, button { overflow-wrap: normal; }
 .howto li { padding: .3rem 0; }
 .howto form { margin-top: .4rem; }
 .howto input { width: 9rem; text-transform: uppercase; }
-.howto code { display: block; margin-top: .3rem; padding: .5rem .7rem; background: var(--desk); font: .9375rem/1.4 Consolas, monospace; }
+.howto code, .newkey code { display: block; margin-top: .3rem; padding: .5rem .7rem; background: var(--desk); font: .9375rem/1.4 Consolas, monospace; }
 #found button { margin-top: .5rem; }
 
 /* Attacks, audit log and evidence */
