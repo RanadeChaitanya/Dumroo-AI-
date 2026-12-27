@@ -1,20 +1,13 @@
 import { api } from "./api.js";
-import { clock, describe, el, entries, listed, plural, render, role, sentence, standing, svg } from "./dom.js";
+import { bar, clock, describe, dot, el, entries, listed, plural, render, role, sentence, svg, together } from "./dom.js";
 
 const MARKS = {
   approved: { label: "Correct", path: "M3 13 L9 20 L22 3" },
   rejected: { label: "Wrong", path: "M4 4 L20 20 M20 4 L4 20" },
   replaced: { label: "Withdrawn", path: "M4 4 L20 20 M20 4 L4 20" },
   held: { label: "On hold", path: "M8 4 V20 M16 4 V20" },
-  pending: { label: "Not checked yet" },
+  pending: { label: "Not checked yet", path: "M12 7 a5 5 0 1 0 .01 0" },
 };
-const PROGRESS = {
-  writing: "The setter is writing this paper.",
-  checking: "This paper is being checked.",
-  verifying: "Every check passed. An outsider the setter did not choose is solving it again before release.",
-  failed: "This paper could not be finished, so it was not released.",
-};
-
 let box, desk, choosePaper, open = "", showAll = false, lastStatus = {};
 let spot = {}; // the spot check asked for here: paper, seq when it began, error
 
@@ -43,17 +36,23 @@ export function setup(section, onChoose) {
   }
 
   box = {
+    pick: el("div", { class: "pick" }),
+    track: el("section", { class: "track panel", "aria-label": "Progress of this paper" }),
     register: el("aside", { class: "register", "aria-label": "Agents present" }),
     sheet: el("div", { class: "middle" }),
     side: el("aside", { class: "daybook", "aria-label": "Day book", tabindex: "-1" }),
   };
-  section.append(el("h1", { class: "sr" }, "Paper"), form,
+  section.append(el("h1", { class: "sr" }, "Paper"), el("div", { class: "toolbar" }, form, box.pick), box.track,
     el("div", { class: "desk" }, box.register, box.sheet, box.side));
 }
 
 export function show(state) {
   desk = state;
   render(box.register, state.agents, () => register(state.agents));
+  render(box.pick, state.papers, () => picker(state));
+  box.track.hidden = !state.paper;
+  render(box.track, [state.paper, spot, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => state.paper
+    ? [el("ol", { class: "stages" }, stages(state).map(stage)), spotCheck(state)].filter(Boolean) : []);
   render(box.sheet, [state.paper, state.papers, open, spot, checks(state), state.agents.map((a) => a.status)], () => sheet(state));
   if (state.paper) lastStatus[state.paper.paper_id] = state.paper.status;
   if (!open) showBook();
@@ -63,29 +62,13 @@ function showBook() {
   // Sample history never happened here. It is on each agent's own page, labelled.
   const events = desk.events.filter((e) => e.origin === "live" && (showAll || e.action !== "message_accepted")).slice(-150);
   render(box.side, [events, showAll], () => [
-    el("h2", {}, "Day book"),
+    el("div", { class: "row" }, el("h2", {}, "Day book"), el("a", { href: "#log" }, "Open the full log")),
     el("label", { class: "check" },
       el("input", { id: "show-all", type: "checkbox", checked: showAll,
         onchange: (e) => { showAll = e.target.checked; showBook(); } }), "Include every message"),
     events.length ? entries((showAll ? events : together(events)).toReversed(), desk.names)
       : el("p", { class: "empty" }, "Nothing has happened yet. Set a paper to begin."),
   ]);
-}
-
-// Ten approvals, or forty blocked fake reviews, read better as one line.
-const REPEATS = new Set(["question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "message_blocked", "joined"]);
-function together(events) {
-  const lines = [];
-  for (const event of events) {
-    const last = lines.at(-1);
-    const same = last?.action === event.action && last.paper_id === event.paper_id
-      && (event.action !== "message_blocked" || last.reason === event.reason);
-    if (REPEATS.has(event.action) && same) {
-      lines[lines.length - 1] = { ...event, count: (last.count ?? 1) + 1,
-        reason: last.reason === event.reason ? event.reason : "" };
-    } else lines.push(event);
-  }
-  return lines;
 }
 
 function register(all) {
@@ -99,8 +82,8 @@ function register(all) {
         el("a", { id: `reg-${agent.agent_id}`, href: `#agents/${encodeURIComponent(agent.agent_id)}` },
           agent.claim.name),
         el("span", { class: "score" }, el("span", { class: "sr" }, "Score "), String(agent.proven.score)),
-        el("span", { class: "sub" }, `${role(agent.claim.role)} from ${agent.owner}`),
-        el("span", { class: "state" }, standing(agent)))))
+        bar(agent.proven.score),
+        el("span", { class: "sub" }, role(agent.claim.role)), dot(agent))))
       : el("p", { class: "empty" }, "No agents are online. Start one to see it here.")];
 }
 
@@ -110,7 +93,7 @@ function mark(status, extra) {
   if (path) {
     holder.append(svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: path })));
   }
-  holder.append(el("span", { class: status === "approved" && !extra ? "sr" : "word" }, extra || label));
+  holder.append(el("span", { class: ["approved", "pending"].includes(status) && !extra ? "sr" : "word" }, extra || label));
   return holder;
 }
 
@@ -226,38 +209,78 @@ function stamp(paper) {
   return null;
 }
 
+function picker({ papers, paper }) {
+  if (papers.length < 2) return [];
+  return [el("label", { for: "pick" }, "Showing"),
+    el("select", { id: "pick", onchange: (e) => { open = ""; choosePaper(e.target.value); } },
+      papers.map((p) => el("option", { value: p.paper_id, selected: p.paper_id === paper.paper_id },
+        `Class ${p.school_class} ${p.topic}, ${clock(p.created)}, ${p.status}`)))];
+}
+
+// Where the paper is now. Tones: done, busy, wait, bad.
+function stages({ paper, events, names, agents }) {
+  const log = events.filter((e) => e.paper_id === paper.paper_id);
+  const live = paper.questions.filter((q) => q.status !== "replaced");
+  const n = live.length;
+  const held = live.some((q) => q.status === "held");
+  const missing = n < paper.count || live.some((q) => q.status === "rejected");
+  const solved = live.filter((q) => q.solver_answer).length;
+  const allSolved = n > 0 && solved === n;
+  const suits = n > 0 && !live.some((q) => q.status === "pending");
+  const check = log.findLast((e) => e.action === "spot_check");
+  const outsider = log.findLast((e) => e.action === "hired" && e.data.purpose);
+  const over = paper.status === "failed";
+  const out = paper.status === "released";
+  const name = (id) => names[id] ?? "";
+  const cheat = (id) => paper.status === "recalled" && agents.find((a) => a.agent_id === id)?.status === "suspended";
+  const partner = (id, done, doing) => done ? "done" : id && doing && !missing ? "busy" : "wait";
+  const list = [
+    { title: "Setter writes", who: name(paper.team.setter), tone: missing ? "busy" : "done",
+      now: missing ? (n ? "Rewriting" : "Writing") : plural(n, "question") },
+    { title: "Solver answers", who: name(paper.team.solver), tone: partner(paper.team.solver, allSolved, true),
+      now: allSolved ? `${n} solved, key hidden` : missing || !paper.team.solver ? "Not started" : "Solving" },
+    { title: "Syllabus check", who: name(paper.team.syllabus), tone: partner(paper.team.syllabus, suits, true),
+      now: suits ? `Suits Class ${paper.school_class}` : missing || !paper.team.syllabus ? "Not started" : "Checking" },
+    { title: "Outside check", who: name(outsider?.agent_id),
+      tone: paper.status === "verifying" || held ? "busy" : out && check ? "done" : "wait",
+      now: held ? "An answer is in doubt" : paper.status === "verifying" ? "Solving it all again" : out ? (check ? "Every key agrees" : "When someone is free") : paper.status === "recalled" ? "After the rewrite" : "Not started" },
+    { title: "Release", who: "", tone: out && !held ? "done" : over || paper.status === "recalled" ? "bad" : "wait",
+      now: over ? "Not released" : paper.status === "recalled" ? "Recalled" : held && out ? "In doubt" : out ? "Approved" : "Not yet" },
+  ];
+  list.slice(0, 3).forEach((s, i) => {
+    if (cheat(paper.team[["setter", "solver", "syllabus"][i]])) Object.assign(s, { tone: "bad", now: "Caught cheating" });
+  });
+  return over ? list.map((s) => s.tone === "busy" ? { ...s, tone: "wait", now: "Not finished" } : s) : list;
+}
+
+const SIGNS = { done: "M5 10.5 L8.5 14 L15 6.5", bad: "M6 6 L14 14 M14 6 L6 14" };
+const stage = ({ title, who, now, tone }) => el("li", { class: tone },
+  svg("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("circle", { cx: 10, cy: 10, r: 9 }),
+    ...(SIGNS[tone] ? [svg("path", { d: SIGNS[tone] })] : [])),
+  el("h2", {}, title), el("p", { class: "now" }, now), el("p", { class: "who" }, who || "\u00a0"));
+
 function sheet(state) {
-  const { paper, papers, names } = state;
+  const { paper } = state;
   if (!paper) {
     return el("div", { class: "sheet blank" }, el("h2", {}, "No paper yet"),
       el("p", {}, "Choose a class and a number of questions above, then set a paper. The agents will find each other and start work."));
   }
   const live = paper.questions.filter((q) => q.status !== "replaced");
-  const done = live.filter((q) => q.status === "approved").length;
   const total = live.reduce((sum, q) => sum + q.marks, 0);
-  const progress = PROGRESS[paper.status];
   const again = new Set(checks(state).filter((e) => e.action === "question_reinstated").map((e) => e.question_id));
   const redone = new Set(paper.questions.filter((q) => q.status === "replaced").map((q) => q.position));
   const extra = (q) => q.status !== "approved" ? ""
     : redone.has(q.position) ? "Rewritten" : again.has(q.question_id) ? "Checked again" : "";
   return [
-    papers.length > 1 ? el("p", { class: "pick" }, el("label", { for: "pick" }, "Showing"),
-      el("select", { id: "pick", onchange: (e) => { open = ""; choosePaper(e.target.value); } },
-        papers.map((p) => el("option", { value: p.paper_id, selected: p.paper_id === paper.paper_id },
-          `Class ${p.school_class} ${p.topic}, ${clock(p.created)}, ${p.status}`)))) : null,
-    spotCheck(state),
     el("article", { class: "sheet" },
       stamp(paper),
       el("header", {},
         el("h2", {}, `Class ${paper.school_class} Mathematics`),
-        el("p", {}, sentence(paper.topic)),
-        el("p", {}, live.length ? `Maximum marks: ${total}` : "")),
-      progress ? el("p", { class: "progress" }, progress, live.length ? ` ${done} of ${live.length} approved.` : "") : null,
+        el("p", {}, live.length ? `${sentence(paper.topic)}, ${total} marks` : sentence(paper.topic))),
+      live.length ? null : el("p", { class: "waiting" }, paper.status === "failed"
+        ? "This paper could not be finished, so it was not released." : `The setter is writing ${plural(paper.count, "question")}.`),
       slip(state),
-      el("ol", { class: "questions" }, paper.questions.map((q) => question(q, extra(q)))),
-      el("footer", {}, ["setter", "solver", "syllabus"].map((key) =>
-        el("p", {}, el("span", { class: "signed" }, names[paper.team[key]] ?? "Not hired yet"),
-          el("span", {}, role(key)))))),
+      el("ol", { class: "questions" }, paper.questions.map((q) => question(q, extra(q))))),
   ].filter(Boolean);
 }
 

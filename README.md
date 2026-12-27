@@ -33,7 +33,9 @@ recalled: what was sound is kept and only the rest is redone.
 - [x] Evals with targets set in advance
 - [x] An outsider solves every paper again: before release if one is free, otherwise once one is
 - [x] Stolen keys noticed when two programs use one key
-- [x] A log that shows if it was tampered with
+- [x] An audit log page: search and filter every event and AI call, see the points and the data behind
+  each one, check for tampering and download it
+- [x] Run all six attacks in a row, or a surprise one that stays secret until it ends
 
 **Level 3, not built**
 - [ ] Different hiring weights for different jobs
@@ -65,7 +67,8 @@ To use real AI, copy `.env.example` to `.env`, add a Gemini key and pass `--mode
 ## Run each attack
 
 Each command starts its own temporary network, then prints what the cheat tried, how the network
-responded and what happened to its score. The dashboard's Attacks page runs the same code.
+responded and what happened to its score. The dashboard's Attacks page runs the same code, one at
+a time, all six in a row, or a surprise picked at random. Attacks never start by themselves.
 
 | Command | Result |
 |---|---|

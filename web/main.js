@@ -1,11 +1,14 @@
 import { api, sample } from "./api.js";
-import { el, render } from "./dom.js";
+import { el, render, sentence } from "./dom.js";
 import * as paper from "./paper.js";
 import * as agents from "./agents.js";
 import * as attacks from "./attacks.js";
+import * as log from "./log.js";
 import * as evidence from "./evidence.js";
 
-const VIEWS = { paper, agents, attacks, evidence };
+const VIEWS = { paper, agents, attacks, log, evidence };
+const TITLES = { log: "Audit log" };
+const MODES = { live: "Live AI", record: "Recording AI replies", replay: "Saved AI replies" };
 const POLL_MS = 1000;
 const $ = (id) => document.getElementById(id);
 
@@ -18,7 +21,7 @@ function route() {
 
 function draw() {
   const { name, id } = route();
-  document.title = `${name[0].toUpperCase()}${name.slice(1)}, Invigilator`;
+  document.title = `${TITLES[name] ?? sentence(name)}, Invigilator`;
   const entered = $(`view-${name}`).hidden || !shown;
   for (const view of Object.keys(VIEWS)) $(`view-${view}`).hidden = view !== name;
   for (const link of document.querySelectorAll("nav a")) {
@@ -28,6 +31,7 @@ function draw() {
   $("stop-all").hidden = !state || state.paused;
   render($("notices"), [!state, state?.paused, trouble?.code, trouble?.message], notices);
   if (!state) return;
+  $("mode").textContent = MODES[state.mode] ?? state.mode;
   shown = true;
   VIEWS[name].show(state, id, entered);
 }
@@ -108,7 +112,11 @@ paper.setup($("view-paper"), (id) => {
   poll();
 });
 agents.setup($("view-agents"), ask);
-attacks.setup($("view-attacks"), () => { paperId = ""; }); // so the Paper page shows the paper under attack
+attacks.setup($("view-attacks"), () => {
+  paperId = ""; // so the Paper page shows the paper under attack
+  return poll();
+});
+log.setup($("view-log"));
 evidence.setup($("view-evidence"));
 
 addEventListener("hashchange", () => {

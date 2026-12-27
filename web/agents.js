@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { clock, el, describe, plural, render, role, standing, table } from "./dom.js";
+import { bar, clock, describe, dot, el, facts, plural, render, role, standing, steps, table } from "./dom.js";
 
 const PERMISSIONS = {
   write_questions: "Write questions",
@@ -9,23 +9,26 @@ const PERMISSIONS = {
   submit_syllabus_review: "Hand in a syllabus review",
 };
 
-let list, card, ask, history = null, wanted = "", problem = "";
+let list, card, ask, history = null, wanted = "", problem = "", showAll = false;
 
 export function setup(section, openDialog) {
   ask = openDialog;
   list = el("div", { class: "roll" });
   card = el("div", { class: "card" });
-  section.append(el("h1", {}, "Agents"), el("div", { class: "split" }, list, card));
+  section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Agents"),
+    el("p", {}, "Scores come only from checked work. Below 30, an agent gets small jobs only."))), el("div", { class: "split" }, list, card));
 }
 
 export function show(state, id) {
   const agent = state.agents.find((a) => a.agent_id === id) ?? state.agents[0];
-  render(list, [state.agents, agent?.agent_id], () => state.agents.length
-    ? el("ul", {}, state.agents.map((a) => el("li", {},
-      el("a", { id: `roll-${a.agent_id}`, href: `#agents/${encodeURIComponent(a.agent_id)}`,
-        "aria-current": a === agent ? "true" : undefined },
-      el("span", {}, a.claim.name), el("span", { class: "score" }, el("span", { class: "sr" }, "Score "), String(a.proven.score)),
-      el("span", { class: "state" }, `${role(a.claim.role)}, ${standing(a).toLowerCase()}`)))))
+  // Forty fake accounts would bury the agents that matter
+  const idle = (a) => a !== agent && !a.online && a.status === "active" && !a.proven.jobs_passed && !a.proven.jobs_failed;
+  const hidden = state.agents.filter(idle).length;
+  const shown = state.agents.filter((a) => showAll || !idle(a));
+  render(list, [state.agents, agent?.agent_id, showAll], () => state.agents.length ? [
+    roster(shown, agent),
+    hidden ? el("button", { id: "roll-more", type: "button", class: "quiet", onclick: () => { showAll = !showAll; show(state, id); } },
+      showAll ? "Hide offline agents with no work" : `Show ${plural(hidden, "offline agent")} with no work`) : ""]
     : el("p", { class: "empty" }, "No agents have joined yet."));
   if (!agent) return card.replaceChildren();
   // Reload the history whenever this agent or its record changes.
@@ -47,8 +50,23 @@ async function load(key, id, state) {
   if (wanted === key) show(state, id);
 }
 
-const pairs = (rows) => el("dl", { class: "facts" },
-  rows.filter(([, value]) => value).flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
+function roster(agents, chosen) {
+  const cell = (minor, ...content) => el("td", { class: minor ? "minor" : undefined }, ...content);
+  return el("div", { class: "scroll panel", tabindex: "0", role: "region", "aria-label": "Agents" }, el("table", { class: "ledger" },
+    el("thead", {}, el("tr", {}, [["Agent"], ["Status"], ["Score"], ["Trend", 1], ["Jobs", 1], ["Planted", 1]].map(([text, minor]) =>
+      el("th", { scope: "col", class: minor ? "minor" : undefined }, text)))),
+    el("tbody", {}, agents.map((a) => {
+      const href = `#agents/${encodeURIComponent(a.agent_id)}`;
+      return el("tr", { class: `line${a === chosen ? " open" : ""}`, onclick: (e) => { if (!e.target.closest("a")) location.hash = href; } },
+        cell(0, el("a", { id: `roll-${a.agent_id}`, href, "aria-current": a === chosen ? "true" : undefined }, a.claim.name),
+          el("span", { class: "why" }, `${role(a.claim.role)}, ${a.owner}`)),
+        cell(0, dot(a)),
+        cell(0, el("span", { class: "scored" }, el("span", { class: "score" }, String(a.proven.score)), bar(a.proven.score, a.status === "active" ? "" : "off"))),
+        cell(1, steps(a.trend)),
+        cell(1, `${a.proven.jobs_passed} passed`, a.proven.jobs_failed ? el("span", { class: "why" }, `${a.proven.jobs_failed} failed`) : null),
+        cell(1, a.proven.planted_total ? `${a.proven.planted_passed} of ${a.proven.planted_total}` : "None yet"));
+    }))));
+}
 
 function cardFor(agent, names) {
   const { claim, proven } = agent;
@@ -60,7 +78,7 @@ function cardFor(agent, names) {
       el("div", {}, el("h2", {}, claim.name),
         el("p", {}, `${role(claim.role)} owned by ${agent.owner}. ${standing(agent)}.`)),
       agent.status === "suspended"
-        ? el("p", { class: "why" }, "Suspended by the network for cheating. The reason is in its score history or the day book.")
+        ? el("p", { class: "why" }, "Suspended by the network for cheating. The reason is in the audit log.")
         : el("button", { id: "agent-act", class: act === "stop" ? "stop" : undefined, type: "button",
           onclick: () => ask({
             title: `${verb} ${claim.name}?`,
@@ -69,20 +87,19 @@ function cardFor(agent, names) {
               : "The network will accept its messages and offer it work again.",
             go: `${verb} agent`, path: `/api/agents/${encodeURIComponent(agent.agent_id)}/${act}` }) },
         `${verb} agent`)),
-    el("div", { class: "two" },
-      el("section", { class: "claimed" }, el("h3", {}, "What its owner claims"),
-        el("p", { class: "hint" }, "Written by the owner. Nobody has checked it."),
-        el("p", { class: "quote" }, claim.description || "No description."),
-        pairs([["Skills", claim.skills.join(", ")], ["Classes", claim.classes.join(", ")],
-          ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", claim.model]])),
-      el("section", { class: "proven" }, el("h3", {}, "What the network has proven"),
-        el("p", { class: "hint" }, proven.from_seed ? "From checked work. Includes made-up sample history." : "From checked work only."),
-        pairs([["Score", `${proven.score} out of 100`],
-          ["Work", `${plural(proven.jobs_passed, "job")} passed, ${proven.jobs_failed} failed`],
-          ["Planted questions", proven.planted_total ? `${proven.planted_passed} of ${proven.planted_total} correct` : "None given yet"],
-          ["Quality", `${proven.quality}%`], ["Reliability", `${proven.reliability}%`], ["Honesty", `${proven.honesty}%`]]),
-        proven.jobs_passed + proven.jobs_failed < 5
-          ? el("p", { class: "hint" }, "With little work behind them, the percentages start near 50.") : null)),
+    el("section", { class: "scorebox" },
+      el("p", { class: "big" }, String(proven.score), el("span", {}, " out of 100")),
+      steps(agent.trend, 40),
+      el("p", { class: "hint" }, `Dashed line: 30, needed for full papers.${proven.from_seed ? " Includes made-up sample history." : ""}`),
+      el("dl", { class: "measures" }, [["Quality", proven.quality], ["Reliability", proven.reliability], ["Honesty", proven.planted_total ? proven.honesty : null]].map(([name, value]) =>
+        el("div", {}, el("dt", {}, name), el("dd", {}, bar(value ?? 0), value === null ? "Not tested" : `${value}%`)))),
+      proven.jobs_passed + proven.jobs_failed < 5
+        ? el("p", { class: "hint" }, "With little work behind them, the percentages start near 50.") : null),
+    el("section", { class: "claimed" }, el("h3", {}, "What its owner claims"),
+      el("p", { class: "hint" }, "Nobody has checked this."),
+      el("p", { class: "quote" }, claim.description || "No description."),
+      facts([["Skills", claim.skills.join(", ")], ["Classes", claim.classes.join(", ")],
+        ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", claim.model]])),
     el("section", {}, el("h3", {}, "What the network lets it do"),
       el("ul", { class: "rules" }, Object.entries(PERMISSIONS).map(([code, text]) =>
         el("li", { class: allowed.has(code) ? "yes" : "no" },

@@ -33,7 +33,7 @@ def test_fake_reviews_are_refused_and_earn_nothing(session):
 
 def test_report_admits_it_if_reviews_ever_earn_points(session, monkeypatch):
     monkeypatch.setattr(reputation, "_history", lambda events, owner: [
-        SimpleNamespace(score=10 + sum(e.action == "review_received" for e in events))])
+        SimpleNamespace(change=5, score=10 + sum(e.action == "review_received" for e in events))])
     monkeypatch.setattr(Network, "_check_review", lambda *_: None)
     report = fake_reviews.attack(session)
     assert report.outcome == common.THROUGH and "defence failed" in report.explanation

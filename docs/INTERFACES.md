@@ -67,7 +67,8 @@ All need the `X-Operator-Token` header, including reads, because they reveal ans
 | `GET /api/questions/{id}/trace` | `{question: QuestionView, events: [Event], ai_calls: [...]}` |
 | `POST /api/papers/{id}/spot-check` | Returns `{job_id}` |
 | `GET /api/attacks` | `[AttackReport]`, latest of each |
-| `POST /api/attacks/{name}` | Starts `impersonation`, `fake-reviews`, `bad-work`, `collusion`, `late-cheat` or `stolen-key` |
+| `POST /api/attacks/{name}` | Starts `impersonation`, `fake-reviews`, `bad-work`, `collusion`, `late-cheat` or `stolen-key`. `all` runs the six in turn, `surprise` picks one at random |
+| `GET /api/log?after=SEQ&after_call=ID` | `LogView`: every event with its points and link, and every AI call, newer than the ones given |
 | `GET /api/evals` | `[EvalResult]` |
 
 Errors are `{code, message}`.
@@ -108,8 +109,9 @@ jobs whose `secret.purpose` is `spot` or `confirm`; planted questions are mixed 
 5. Bad questions are rewritten by a new setter, checked by an outsider and released. A paper is given
    up after four setters.
 
-`GET /api/state` has `attack`: `{name, state}` with state `running`, `finished` or `failed`, or
-null if none was started from the dashboard.
+`GET /api/state` has `attack`, or null if none was started from the dashboard: `state` is `running`,
+`finished` or `failed`, `done` of `total` counts progress, and `failed` names attacks that stopped
+before reporting. `name` stays empty while a surprise attack runs.
 
 ## Stolen keys and the log
 

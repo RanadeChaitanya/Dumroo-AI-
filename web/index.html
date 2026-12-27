@@ -17,8 +17,10 @@
       <a href="#paper">Paper</a>
       <a href="#agents">Agents</a>
       <a href="#attacks">Attacks</a>
+      <a href="#log">Audit log</a>
       <a href="#evidence">Evidence</a>
     </nav>
+    <p id="mode" class="mode"></p>
     <button id="stop-all" class="stop" type="button">Stop everything</button>
   </header>
   <div id="notices" role="status"></div>
@@ -26,13 +28,14 @@
     <section id="view-paper" hidden></section>
     <section id="view-agents" hidden></section>
     <section id="view-attacks" hidden></section>
+    <section id="view-log" hidden></section>
     <section id="view-evidence" hidden></section>
   </main>
   <dialog id="ask" aria-labelledby="ask-title">
     <form>
       <h2 id="ask-title"></h2>
       <p id="ask-help"></p>
-      <label for="ask-reason">Reason, kept in the day book</label>
+      <label for="ask-reason">Reason, kept in the audit log</label>
       <input id="ask-reason" required pattern=".*\S.*" title="Give a short reason" maxlength="200" autocomplete="off">
       <p id="ask-error" class="error" role="alert"></p>
       <div class="row">

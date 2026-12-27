@@ -21,7 +21,7 @@
  },
  {
   "name": "late-cheat",
-  "title": "A setter and solver working together",
+  "title": "Working together while nobody else can check",
   "tried": [
    "The setter wrote 2 questions whose keys do not follow from the wording",
    "It hired its partner, which returned those same keys as its own answers"

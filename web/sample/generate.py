@@ -5,7 +5,14 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from invigilator.contracts import ROLE_PERMISSIONS, AiCall, CardClaim, Event
-from invigilator.views import AgentView, AttackReport, EvalResult, ScoreChange, StateView
+from invigilator.views import (
+    AgentView,
+    AttackReport,
+    EvalResult,
+    LogView,
+    ScoreChange,
+    StateView,
+)
 
 HERE = Path(__file__).parent
 T0 = 1798380000000  # 27 Dec 2026, evening IST
@@ -29,6 +36,7 @@ def agent(agent_id, name, owner, role, score, passed, failed, planted, measures,
     return checked(AgentView, dict(
         agent_id=agent_id, owner=owner, status=status, online=online, working=working,
         permissions=ROLE_PERMISSIONS[claim.role], claim=claim.model_dump(),
+        trend=[*range(10, score, 5), score],
         proven=dict(score=score, jobs_passed=passed, jobs_failed=failed, planted_passed=planted[0],
                     planted_total=planted[1], quality=measures[0], reliability=measures[1],
                     honesty=measures[2], from_seed=seed)))
@@ -249,8 +257,8 @@ EVALS = [
 ]
 
 
-def ai_call(time, agent_id, **fields):
-    return dict(time=time, agent_id=agent_id, job_id="job_1", **checked(AiCall, fields))
+def ai_call(time, agent_id, id=0, **fields):
+    return dict(id=id, time=time, agent_id=agent_id, job_id="job_1", **checked(AiCall, fields))
 
 
 if __name__ == "__main__":
@@ -278,5 +286,11 @@ if __name__ == "__main__":
                     prompt_version="setter-v2", latency_ms=2140, tokens_in=412, tokens_out=980),
             ai_call(T0 + 12000, "ag_lazy", model="scripted", mode="scripted",
                     prompt_version="none")]))
+    save("log.json", checked(LogView, dict(
+        events=[dict(event=e, change=0, score=None, hash=f"{e['seq']:064x}")
+                for e in story("paper_14", "recalled", 0)],
+        ai_calls=[ai_call(T0 + 12000, "ag_set", id=1, model="gemini-3.5-flash-lite",
+                          mode="replay", prompt_version="setter-v2", latency_ms=2140,
+                          tokens_in=412, tokens_out=980, error="")])))
     save("attacks.json", checked(list[AttackReport], ATTACKS))
     save("evals.json", checked(list[EvalResult], EVALS))

@@ -32,6 +32,7 @@ class AgentView(BaseModel):
     permissions: list[Permission]
     claim: CardClaim
     proven: ProvenRecord
+    trend: list[int]  # the latest scores, oldest first
 
 
 class QuestionView(BaseModel):
@@ -73,8 +74,15 @@ class Counts(BaseModel):
 
 
 class AttackState(BaseModel):
-    name: str
+    """What the dashboard started last: one attack, all of them, or a surprise."""
+
+    name: str  # empty while a surprise attack is running
     state: str  # running, finished, failed
+    surprise: bool = False
+    done: int = 0
+    total: int = 1
+    failed: list[str] = []  # attacks that stopped before they could report
+    started: int
 
 
 class StateView(BaseModel):
@@ -86,13 +94,25 @@ class StateView(BaseModel):
     paper: PaperView | None
     events: list[Event]
     counts: Counts
-    attack: AttackState | None = None  # the last one started from the dashboard
+    attack: AttackState | None = None
 
 
 class ScoreChange(BaseModel):
     event: Event
     change: int
     score: int
+
+
+class LogEvent(BaseModel):
+    event: Event
+    change: int
+    score: int | None  # the agent's score afterwards, if this event changed it
+    hash: str
+
+
+class LogView(BaseModel):
+    events: list[LogEvent]
+    ai_calls: list[dict]
 
 
 class AttackReport(BaseModel):

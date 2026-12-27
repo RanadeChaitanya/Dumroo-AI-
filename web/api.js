@@ -48,7 +48,8 @@ export const api = {
   trace: (question) => sample ? request("sample/trace.json") : call(`/api/questions/${id(question)}/trace`),
   attacks: () => sample ? request("sample/attacks.json") : call("/api/attacks"),
   evals: () => sample ? request("sample/evals.json") : call("/api/evals"),
-  log: () => sample ? { events: 0, first_bad: 0, newest: "" } : call("/api/log-check"),
+  log: (after, afterCall) => sample ? request("sample/log.json") : call(`/api/log?after=${after}&after_call=${afterCall}`),
+  logCheck: async () => sample ? { events: 0, first_bad: 0, newest: "" } : call("/api/log-check"),
   async post(path, body = {}) {
     if (sample) throw new ApiError("sample", "This is sample data, so nothing was changed.");
     return call(path, body);

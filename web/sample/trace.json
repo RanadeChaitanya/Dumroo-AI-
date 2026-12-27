@@ -135,6 +135,7 @@
  ],
  "ai_calls": [
   {
+   "id": 0,
    "time": 1798380005000,
    "agent_id": "ag_crook",
    "job_id": "job_1",
@@ -147,6 +148,7 @@
    "error": ""
   },
   {
+   "id": 0,
    "time": 1798380012000,
    "agent_id": "ag_lazy",
    "job_id": "job_1",

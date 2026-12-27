@@ -42,7 +42,25 @@
     "reliability": 96,
     "honesty": 88,
     "from_seed": true
-   }
+   },
+   "trend": [
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70,
+    75,
+    80,
+    82
+   ]
   },
   {
    "agent_id": "ag_set",
@@ -83,7 +101,23 @@
     "reliability": 95,
     "honesty": 50,
     "from_seed": true
-   }
+   },
+   "trend": [
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70,
+    74
+   ]
   },
   {
    "agent_id": "ag_syl",
@@ -124,7 +158,23 @@
     "reliability": 95,
     "honesty": 86,
     "from_seed": true
-   }
+   },
+   "trend": [
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70,
+    71
+   ]
   },
   {
    "agent_id": "ag_back",
@@ -165,7 +215,18 @@
     "reliability": 90,
     "honesty": 86,
     "from_seed": true
-   }
+   },
+   "trend": [
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50
+   ]
   },
   {
    "agent_id": "ag_lazy",
@@ -206,7 +267,13 @@
     "reliability": 83,
     "honesty": 40,
     "from_seed": true
-   }
+   },
+   "trend": [
+    10,
+    15,
+    20,
+    25
+   ]
   },
   {
    "agent_id": "ag_crook",
@@ -247,7 +314,13 @@
     "reliability": 90,
     "honesty": 50,
     "from_seed": true
-   }
+   },
+   "trend": [
+    10,
+    15,
+    20,
+    25
+   ]
   },
   {
    "agent_id": "ag_evil",
@@ -288,7 +361,10 @@
     "reliability": 50,
     "honesty": 50,
     "from_seed": false
-   }
+   },
+   "trend": [
+    10
+   ]
   }
  ],
  "papers": [

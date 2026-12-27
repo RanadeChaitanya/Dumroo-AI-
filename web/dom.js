@@ -53,7 +53,6 @@ export function standing(agent) {
 const DEEDS = {
   joined: "joined the network",
   join_refused: "was refused entry",
-  message_accepted: "sent a message",
   message_blocked: "had a message blocked",
   shortlisted: "was given a shortlist",
   hired: "was hired",
@@ -96,7 +95,8 @@ const REPEATED = {
 
 export function describe(event, names) {
   if (event.count) return REPEATED[event.action](event.count);
-  const deed = DEEDS[event.action];
+  const deed = event.action === "message_accepted"
+    ? `sent a message: ${words(event.data.type ?? "").toLowerCase()}` : DEEDS[event.action];
   if (FATES[event.action]) return `${names[event.question_id] ?? "A question"} ${FATES[event.action]}`;
   if (!deed && names[event.question_id]) {
     return `${names[event.question_id]} was ${words(event.action.replace("question_", ""))}`;
@@ -109,11 +109,76 @@ export function describe(event, names) {
   return `${names[event.agent_id] ?? (event.agent_id || "An unknown agent")} ${deed}`;
 }
 
+// A score out of 100. The number is always written next to it.
+export const bar = (value, tone = "") => svg("svg", { class: `meter ${tone}`, viewBox: "0 0 100 6", preserveAspectRatio: "none", "aria-hidden": "true" },
+  svg("rect", { class: "track", width: 100, height: 6 }), svg("rect", { class: "fill", width: value, height: 6 }));
+
+// Scores over time as steps, because a score holds still between jobs.
+export function steps(scores, height = 24) {
+  const x = (i) => (100 * i) / scores.length, y = (score) => height - 2 - ((score - 10) / 90) * (height - 4);
+  const path = scores.map((s, i) => `${i ? "V" : "M0 "}${y(s)}H${x(i + 1)}`).join("");
+  return svg("svg", { class: "steps", viewBox: `0 0 100 ${height}`, preserveAspectRatio: "none", "aria-hidden": "true" },
+    svg("line", { x1: 0, x2: 100, y1: y(30), y2: y(30) }), svg("path", { d: path }));
+}
+
+export const badge = (tone, text) => el("span", { class: `badge ${tone}` }, text);
+
+export function dot(agent) {
+  const tone = agent.status !== "active" ? "bad" : !agent.online ? "off" : agent.working ? "busy" : "ok";
+  return el("span", { class: `dot ${tone}` }, standing(agent));
+}
+
+// A table whose rows open to show more. Rows are { id, cells, detail(), tone }.
+export function ledger(label, headings, rows, open, toggle) {
+  const cell = (tag, heading, props, ...content) => el(tag, { class: heading.minor ? "minor" : undefined, ...props }, ...content);
+  return el("div", { class: "scroll panel", tabindex: "0", role: "region", "aria-label": label },
+    el("table", { class: "ledger" },
+      el("thead", {}, el("tr", {}, headings.map((h) => cell("th", h, { scope: "col" }, h.text)))),
+      el("tbody", {}, rows.flatMap((row) => {
+        const isOpen = open.has(row.id);
+        const [first, ...rest] = row.cells;
+        const line = el("tr", { class: `line ${row.tone ?? ""}${isOpen ? " open" : ""}`,
+          onclick: (e) => e.target.closest("a, button, input") || getSelection().toString() || toggle(row.id) },
+        el("td", {}, el("button", { id: `row-${row.id}`, class: "toggle", type: "button", "aria-expanded": String(isOpen),
+          onclick: () => toggle(row.id) },
+        svg("svg", { viewBox: "0 0 10 10", "aria-hidden": "true" }, svg("path", { d: "M3 1 L7 5 L3 9" })), el("span", {}, first))),
+        rest.map((content, i) => cell("td", headings[i + 1], {}, content)));
+        return isOpen ? [line, el("tr", { class: "detail" }, el("td", { colspan: headings.length }, row.detail()))] : [line];
+      }))));
+}
+
+export const facts = (rows) => el("dl", { class: "facts" },
+  rows.filter(([, value]) => value !== "" && value !== null && value !== undefined)
+    .flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
+
+export function toggler(set, redraw) {
+  return (id) => {
+    if (!set.delete(id)) set.add(id);
+    redraw();
+  };
+}
+
+// Ten approvals, or forty blocked fake reviews, read better as one line.
+const REPEATS = new Set(["question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "message_blocked", "joined"]);
+export function together(events) {
+  const lines = [];
+  for (const event of events) {
+    const last = lines.at(-1);
+    const same = last?.action === event.action && last.paper_id === event.paper_id
+      && (event.action !== "message_blocked" || last.reason === event.reason);
+    if (REPEATS.has(event.action) && same) {
+      lines[lines.length - 1] = { ...event, count: (last.count ?? 1) + 1,
+        reason: last.reason === event.reason ? event.reason : "" };
+    } else lines.push(event);
+  }
+  return lines;
+}
+
 export function entries(events, names, tell = describe) {
   return el("ol", { class: "entries" }, events.map((event) =>
     el("li", { class: BAD.has(event.action) ? "bad" : undefined },
       el("time", { datetime: new Date(event.time).toISOString() }, clock(event.time)),
-      el("p", {}, tell(event, names)),
+      el("p", {}, el("a", { href: `#log/${event.seq}` }, tell(event, names))),
       event.reason ? el("p", { class: "why" }, event.reason) : null)));
 }
 

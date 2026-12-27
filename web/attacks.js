@@ -1,88 +1,128 @@
 import { api } from "./api.js";
-import { clock, el, render, sentence } from "./dom.js";
+import { BAD, badge, clock, describe, el, facts, ledger, plural, render, sentence, together, toggler } from "./dom.js";
 
 const ATTACKS = [
-  ["impersonation", "Impersonation", "A cheat pretends to be a trusted agent to use its name and score."],
-  ["fake-reviews", "Fake reviews", "A cheat opens extra accounts and has them praise its work."],
-  ["bad-work", "Bad work", "A solver accepts a job, then hands in wrong answers marked as done."],
-  ["collusion", "A setter and solver working together", "They agree on wrong answers in secret. An outsider they did not choose solves the paper again before release."],
-  ["late-cheat", "Working together while nobody else can check", "The same cheats wait until every other solver is away, so a bad paper really is released. The network checks it once a solver is back, then recalls and repairs it."],
-  ["stolen-key", "Stolen key", "A thief copies an agent's signing key. The network notices when two programs take turns with it."],
+  ["impersonation", "Impersonation", "Pretends to be a trusted agent"],
+  ["fake-reviews", "Fake reviews", "Opens extra accounts to praise itself"],
+  ["bad-work", "Bad work", "Guesses every answer and says it is done"],
+  ["collusion", "Working together", "A setter and solver agree on wrong answers"],
+  ["late-cheat", "Working together while nobody else can check", "The same pair, once every other solver is away"],
+  ["stolen-key", "Stolen key", "Copies another agent's signing key"],
 ];
-const STARTING_MS = 3000; // until then the server may still be describing the previous attack
+const TITLE = Object.fromEntries(ATTACKS);
+const HEADINGS = [{ text: "Attack" }, { text: "Result" }, { text: "Cheat's score", minor: true }, { text: "Last run", minor: true }, { text: "Run" }];
+const NOTABLE = new Set([...BAD, "agent_stopped", "question_held", "question_reinstated", "paper_released", "spot_check", "hired"]);
 
-let started;
-let box, reports = null, problem = "";
-const running = {}; // name -> { since, before }
-const failed = {};
+let started, box, live, top, latest;
+let reports = null, problem = "", starting = false, fetched = "";
+const open = new Set();
+const toggle = toggler(open, draw);
 
 export function setup(section, onStart) {
   started = onStart;
-  box = el("div", { class: "reports" });
-  section.append(el("h1", {}, "Attacks"),
-    el("p", { class: "lead" }, "Run any of these yourself. The outcome comes from what the server did, including when a cheat gets through."), box);
+  top = el("div", { class: "actions" });
+  live = el("div", { "aria-live": "polite" });
+  box = el("div", {});
+  section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Attacks"),
+    el("p", {}, "Each one starts a real cheating program on this network. Results come from the server, including when a cheat gets through.")), top), live, box);
 }
 
-// Reports change only when an attack finishes, so ask on arrival and while one is running.
-export async function show({ attack }, id, entered) {
-  if (attack?.state === "running") running[attack.name] ??= { since: Date.now(), before: Infinity };
+const isRunning = () => starting || latest.attack?.state === "running";
+
+// Reports change only when an attack ends, so ask again on arrival and after each one.
+export async function show(state, id, entered) {
+  latest = state;
   draw();
-  if (!entered && !problem && !Object.keys(running).length) return;
+  const { attack } = state;
+  const key = JSON.stringify([attack?.started, attack?.done, attack?.state]);
+  if (!entered && !problem && key === fetched) return;
   try {
-    reports = await api.attacks();
-    problem = "";
+    const next = await api.attacks();
+    [reports, problem] = [next, ""];
+    if (attack?.surprise && attack.state !== "running" && key !== fetched) open.add(attack.name);
+    fetched = key;
   } catch (error) {
     problem = error.message;
   }
-  for (const [name, job] of Object.entries(running)) {
-    const latest = reports?.find((r) => r.name === name)?.ran_at ?? 0;
-    const over = attack?.name === name && attack.state !== "running" && Date.now() - job.since > STARTING_MS;
-    if (latest > job.before || over) delete running[name];
-    if (over && attack.state === "failed") {
-      failed[name] = "This attack stopped before it could report. Look in the server window for the cause.";
-    }
-  }
   draw();
 }
 
-async function run(name) {
-  delete failed[name];
-  running[name] = { since: Date.now(), before: reports?.find((r) => r.name === name)?.ran_at ?? 0 };
+async function run(choice) {
+  if (isRunning()) return;
+  starting = true;
+  problem = "";
   draw();
+  let refused = "";
   try {
-    await api.post(`/api/attacks/${name}`);
-    started();
+    await api.post(`/api/attacks/${choice}`);
+    await started();
   } catch (error) {
-    delete running[name];
-    failed[name] = error.message;
+    refused = error.message;
   }
+  starting = false;
+  problem = refused;
   draw();
+}
+
+function button(id, text, choice, plain) {
+  return el("button", { id, type: "button", class: plain ? "plain" : undefined,
+    "aria-disabled": isRunning() ? "true" : undefined, onclick: () => run(choice) }, text);
 }
 
 function draw() {
-  render(box, [reports, problem, Object.keys(running), failed], () => [
-    problem ? el("p", { class: "error" }, problem) : "",
-    ...ATTACKS.map(([name, title, about]) => {
-      const report = reports?.find((r) => r.name === name);
-      return el("section", { class: "report" },
-        el("div", { class: "head" },
-          el("div", {}, el("h2", {}, title), el("p", {}, about)),
-          el("button", { id: `run-${name}`, type: "button", "aria-disabled": running[name] ? "true" : undefined,
-            onclick: () => running[name] || run(name) },
-          running[name] ? "Running" : report ? "Run again" : "Run attack")),
-        failed[name] ? el("p", { class: "error", role: "alert" }, failed[name]) : null,
-        report ? result(report) : el("p", { class: "empty" }, "Not run yet."));
-    })]);
+  const { attack } = latest;
+  const busy = isRunning();
+  render(top, busy, () => [button("run-all", "Run all six", "all"), button("run-surprise", "Surprise attack", "surprise", true)]);
+  const seen = attack ? together(latest.events.filter((e) => e.time >= attack.started && e.origin === "live" && NOTABLE.has(e.action))).slice(-6) : [];
+  render(live, [attack, problem, starting, busy && seen], () => [
+    problem ? el("p", { class: "error", role: "alert" }, problem) : "", attack ? banner(attack, seen) : ""]);
+  render(box, [reports, busy, attack, [...open]], () => ledger("Attacks", HEADINGS, ATTACKS.map(row), open, toggle));
+}
+
+function banner(attack, seen) {
+  if (attack.state !== "running") {
+    if (attack.total > 1) {
+      const got = attack.failed.length ? ` ${plural(attack.failed.length, "attack")} stopped before reporting.` : "";
+      return el("p", { class: "banner" }, `All six have run.${got} Open a row to see what happened.`);
+    }
+    if (!attack.surprise) return "";
+    return el("p", { class: "banner" }, `The surprise was: ${TITLE[attack.name]}. ${attack.failed.length ? "It stopped before reporting." : "Its report is open below."}`);
+  }
+  const title = attack.surprise ? "A cheat is loose. Which attack is it?"
+    : `Running ${attack.total > 1 ? `${attack.done + 1} of ${attack.total}: ` : ""}${TITLE[attack.name]}`;
+  return el("section", { class: "live panel" }, el("h2", {}, title),
+    seen.length ? el("ol", {}, seen.toReversed().map((e) => el("li", { class: BAD.has(e.action) ? "bad" : undefined },
+      el("time", {}, clock(e.time)), el("a", { href: `#log/${e.seq}` }, describe(e, latest.names)), el("span", { class: "why" }, e.reason))))
+      : el("p", { class: "empty" }, "The network has not noticed anything yet."));
+}
+
+const TONES = { blocked: "ok", "got through": "bad", "partly got through": "part" };
+
+function row([name, title, about]) {
+  const { attack } = latest;
+  const report = reports?.find((r) => r.name === name);
+  const now = attack?.state === "running" && attack.name === name;
+  const failed = attack?.failed.includes(name);
+  const { score_before: before, score_after: after } = report ?? {};
+  return {
+    id: name,
+    cells: [
+      el("span", {}, el("strong", {}, title), el("span", { class: "why" }, about)),
+      now ? badge("busy", "Running") : failed ? badge("bad", "Did not finish")
+        : report ? badge(TONES[report.outcome], sentence(report.outcome)) : badge("off", "Not run"),
+      !report ? "" : before === null || after === null ? "Never got one"
+        : before === after ? `Stayed at ${after}` : el("span", {}, `${before} to `, el("strong", { class: after < before ? "loss" : undefined }, String(after))),
+      report ? clock(report.ran_at) : "",
+      button(`run-${name}`, report ? "Run again" : "Run", name, true),
+    ],
+    detail: () => failed ? el("p", { class: "error" }, "This attack stopped before it could report. Look in the server window for the cause.")
+      : report ? result(report) : el("p", { class: "empty" }, "Run it to see what the cheat tries and how the network responds."),
+  };
 }
 
 function result(r) {
-  const steps = (title, lines) => el("div", {}, el("h3", {}, title), el("ol", {}, lines.map((line) => el("li", {}, line))));
-  const score = r.score_before === null || r.score_after === null ? "It never got a score"
-    : r.score_before === r.score_after ? `Stayed at ${r.score_after}` : `${r.score_before} before, ${r.score_after} after`;
+  const list = (title, lines) => el("div", {}, el("h3", {}, title), el("ol", {}, lines.map((line) => el("li", {}, line))));
   return el("div", { class: "result" },
-    el("p", { class: `verdict ${r.outcome === "blocked" ? "ok" : "through"}` }, sentence(r.outcome)),
-    el("div", { class: "two" }, steps("What the cheat tried", r.tried), steps("What the network did", r.response)),
-    el("dl", { class: "facts" }, el("dt", {}, "Cheat's score"), el("dd", {}, score),
-      el("dt", {}, "Cheat's status"), el("dd", {}, sentence(r.status_after)),
-      el("dt", {}, "Why"), el("dd", {}, r.explanation), el("dt", {}, "Last run"), el("dd", {}, clock(r.ran_at))));
+    el("div", { class: "two" }, list("What the cheat tried", r.tried), list("What the network did", r.response)),
+    facts([["Cheat's status", sentence(r.status_after)], ["Why", r.explanation]]));
 }

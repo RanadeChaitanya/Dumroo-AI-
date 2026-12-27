@@ -28,7 +28,7 @@ from invigilator.contracts import (
 )
 from invigilator.db import Store
 from invigilator.jobs import Network
-from invigilator.views import AttackReport, EvalResult, StateView
+from invigilator.views import AttackReport, EvalResult, LogView, StateView
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_REQUEST_BYTES = 100_000
@@ -214,6 +214,10 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
     def start_attack(name: str, request: Request) -> dict[str, bool]:
         runner.start(name, str(request.base_url).rstrip("/"))
         return {"ok": True}
+
+    @desk.get("/log")
+    def log(after: int = 0, after_call: int = 0) -> LogView:
+        return dashboard.log(store, after, after_call)
 
     @desk.get("/log-check")
     def log_check() -> dict:

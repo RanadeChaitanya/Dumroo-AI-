@@ -38,7 +38,10 @@
    "reliability": 50,
    "honesty": 50,
    "from_seed": false
-  }
+  },
+  "trend": [
+   10
+  ]
  },
  "history": []
 }

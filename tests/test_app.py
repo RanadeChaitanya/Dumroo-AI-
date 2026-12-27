@@ -1,4 +1,8 @@
 """The HTTP side: who may call what, and what a person can stop."""
+import io
+import threading
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -6,8 +10,10 @@ from agents.base import Agent, Refused
 from agents.setter import Setter
 from agents.solver import Solver
 from agents.syllabus import SyllabusChecker
+from attacks.common import ATTACKS
+from invigilator import attack_runner
 from invigilator.app import create_app
-from invigilator.contracts import Question, SetterResult
+from invigilator.contracts import Action, NetworkError, Question, SetterResult
 from invigilator.db import Store
 
 TOKEN = "operator-token-for-tests"
@@ -16,7 +22,9 @@ WHY = {"reason": "testing"}
 
 
 def serve(store: Store) -> TestClient:
-    return TestClient(create_app(store, mode="replay", demo=False, operator_token=TOKEN))
+    app = create_app(store, mode="replay", demo=False, operator_token=TOKEN)
+    app.state.store = store
+    return TestClient(app)
 
 
 @pytest.fixture
@@ -163,3 +171,81 @@ def test_no_answer_ever_reaches_an_agent_that_checks_the_paper(server):
             server.request(method, path, json=None if method == "GET" else {})
     assert received and not any("7313" in text or "50 / 100" in text for text in received)
     assert "7313" in server.get("/api/state", headers=OPERATOR).text  # the operator does see it
+
+
+def test_the_audit_log_shows_points_and_links_and_only_what_is_new(server):
+    solver = join(server, Solver, "Solver One")
+    store = server.app.state.store
+    ids = {"agent_id": solver.agent_id, "job_id": "j1"}
+    store.log(Action.JOB_PASSED, **ids, data={"kind": "full", "requester_id": "human",
+              "requester_owner": "human", "requester_trusted": True})
+    log = server.get("/api/log", headers=OPERATOR).json()
+    assert [(e["event"]["action"], e["change"], e["score"]) for e in log["events"]] == [
+        ("joined", 0, None), ("job_passed", 5, 15)]
+    assert log["events"][-1]["hash"] == store.check_log()[1]
+    newest = log["events"][-1]["event"]["seq"]
+    assert server.get(f"/api/log?after={newest}", headers=OPERATOR).json()["events"] == []
+    assert server.get("/api/log").status_code == 401
+
+
+class Program:
+    """Stands in for an attack program."""
+
+    def __init__(self, command, **_):
+        self.name, self.stdin = command[4], io.BytesIO()
+        self.over = threading.Event()
+        PROGRAMS.append(self)
+
+    def wait(self):
+        self.over.wait(5)
+        return self.name == "bad-work"  # this one fails
+
+    def terminate(self):
+        self.over.set()
+
+
+PROGRAMS: list[Program] = []
+
+
+def wait_until(check):
+    deadline = time.monotonic() + 5
+    while not check():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+
+def test_all_attacks_run_in_turn_and_a_failure_does_not_stop_the_rest(monkeypatch):
+    PROGRAMS.clear()
+    monkeypatch.setattr(attack_runner.subprocess, "Popen", Program)
+    runner = attack_runner.AttackRunner("replay", "token")
+    runner.start("all", "url")
+    with pytest.raises(NetworkError, match="Wait for the current attack"):
+        runner.start("collusion", "url")
+    for n, name in enumerate(ATTACKS):
+        wait_until(lambda n=n: len(PROGRAMS) > n)
+        assert (runner.state().name, runner.state().done, runner.state().total) == (name, n, 6)
+        PROGRAMS[n].over.set()
+    wait_until(lambda: runner.state().state != "running")
+    assert (runner.state().state, runner.state().failed) == ("failed", ["bad-work"])
+
+
+def test_a_surprise_attack_keeps_its_name_until_it_ends(monkeypatch):
+    PROGRAMS.clear()
+    monkeypatch.setattr(attack_runner.subprocess, "Popen", Program)
+    runner = attack_runner.AttackRunner("replay", "token")
+    runner.start("surprise", "url")
+    wait_until(lambda: PROGRAMS)
+    assert (runner.state().name, runner.state().surprise) == ("", True)
+    PROGRAMS[0].over.set()
+    wait_until(lambda: runner.state().state != "running")
+    assert runner.state().name == PROGRAMS[0].name
+
+
+def test_closing_the_server_ends_the_whole_queue(monkeypatch):
+    PROGRAMS.clear()
+    monkeypatch.setattr(attack_runner.subprocess, "Popen", Program)
+    runner = attack_runner.AttackRunner("replay", "token")
+    runner.start("all", "url")
+    wait_until(lambda: PROGRAMS)
+    runner.stop()
+    assert len(PROGRAMS) == 1

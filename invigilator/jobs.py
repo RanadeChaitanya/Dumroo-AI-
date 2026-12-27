@@ -198,7 +198,8 @@ class Network:
         role = Role(job["role"])
         if not isinstance(body.result, RESULT_TYPES[role]):
             raise NetworkError("bad_body", f"This is not a {role} result.")
-        self.store.log(Action.RESULT_RECEIVED, **_ids(job))
+        self.store.log(Action.RESULT_RECEIVED, **_ids(job), data={
+            "role": role, "took_ms": now_ms() - job["created"], "ai_calls": len(body.ai_calls)})
         self._save_ai_calls(job, body.ai_calls)
         self._extend(job["paper_id"])
         {Role.SETTER: self._check_setter, Role.SOLVER: self._check_solver,
@@ -378,7 +379,7 @@ class Network:
                     and question["syllabus_job"] and question["note"] != DISPUTED):
                 self.set_question(question, status=QuestionStatus.APPROVED)
                 self.store.log(Action.QUESTION_APPROVED, paper_id=paper_id,
-                               question_id=question["question_id"],
+                               question_id=question["question_id"], data=_answers(question),
                                reason="Formula, setter and solver agree, and it fits the syllabus")
         states = {q["status"] for q in self.questions(paper_id)}
         if QuestionStatus.PENDING in states or self._partner_jobs(paper_id):
@@ -624,7 +625,8 @@ class Network:
     def reject(self, question: sqlite3.Row, problem: str) -> None:
         self.set_question(question, status=QuestionStatus.REJECTED, note=problem)
         self.store.log(Action.QUESTION_REJECTED, paper_id=question["paper_id"],
-                       question_id=question["question_id"], reason=problem)
+                       question_id=question["question_id"], reason=problem,
+                       data=_answers(question))
 
     def _save_ai_calls(self, job: sqlite3.Row, calls: Iterable) -> None:
         for c in calls:
@@ -698,6 +700,10 @@ class Network:
         columns = ", ".join(f"{name} = ?" for name in changes)
         self.store.run(f"UPDATE questions SET {columns} WHERE question_id = ?",
                        *changes.values(), question["question_id"])
+
+
+def _answers(question: sqlite3.Row) -> dict[str, str]:
+    return {k: question[k] for k in ("formula", "answer", "solver_answer")}
 
 
 def _ids(job: sqlite3.Row) -> dict[str, str]:

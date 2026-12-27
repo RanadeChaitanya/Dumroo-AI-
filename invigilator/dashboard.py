@@ -14,9 +14,19 @@ from invigilator.contracts import (
     Role,
 )
 from invigilator.db import Store, now_ms
-from invigilator.views import AgentView, Counts, PaperSummary, PaperView, QuestionView, StateView
+from invigilator.views import (
+    AgentView,
+    Counts,
+    LogEvent,
+    LogView,
+    PaperSummary,
+    PaperView,
+    QuestionView,
+    StateView,
+)
 
 FIRST_EVENTS = 200
+TREND_POINTS = 30
 
 
 def state(store: Store, mode: str, after: int, paper_id: str = "") -> StateView:
@@ -38,6 +48,23 @@ def agent(store: Store, agent_id: str) -> dict:
             "history": reputation.history(store, agent_id)}
 
 
+def log(store: Store, after: int, after_call: int) -> LogView:
+    """Every event and AI call after the ones the dashboard already has."""
+    # shortcut: the first call returns the whole log; page it once logs pass about 50,000 events
+    events = store.events(after=after)
+    changes = {c.event.seq: c for agent_id in {e.agent_id for e in events} - {""}
+               for c in reputation.history(store, agent_id) if c.change}
+    hashes = {r["seq"]: r["hash"] for r in
+              store.all("SELECT * FROM event_hashes WHERE seq > ?", after)}
+    return LogView(
+        events=[LogEvent(event=e, hash=hashes.get(e.seq, ""),
+                         change=changes[e.seq].change if e.seq in changes else 0,
+                         score=changes[e.seq].score if e.seq in changes else None)
+                for e in events],
+        ai_calls=[dict(r) for r in
+                  store.all("SELECT * FROM ai_calls WHERE id > ? ORDER BY id", after_call)])
+
+
 def trace(store: Store, question_id: str) -> dict:
     """Everything that happened to one question and the jobs that touched it."""
     question = store.one("SELECT * FROM questions WHERE question_id = ?", question_id)
@@ -54,7 +81,9 @@ def trace(store: Store, question_id: str) -> dict:
 def _agent(store: Store, row: sqlite3.Row) -> AgentView:
     working = store.one("SELECT 1 FROM jobs WHERE agent_id = ? AND status IN (?, ?)",
                         row["agent_id"], JobStatus.OFFERED, JobStatus.WORKING)
+    scores = [c.score for c in reputation.history(store, row["agent_id"]) if c.change]
     return AgentView(
+        trend=[reputation.START_SCORE, *scores][-TREND_POINTS:],
         agent_id=row["agent_id"], owner=row["owner"], status=row["status"],
         online=registry.is_online(row, now_ms()), working=working is not None,
         permissions=list(ROLE_PERMISSIONS[Role(row["role"])]),
