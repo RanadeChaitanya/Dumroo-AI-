@@ -65,8 +65,9 @@ All need the `X-Operator-Token` header, including reads, because they reveal ans
 | `POST /api/agents/{id}/stop`, `/resume` | `{reason}` |
 | `POST /api/stop`, `/api/resume` | `{reason}`, the whole network |
 | `GET /api/questions/{id}/trace` | `{question: QuestionView, events: [Event], ai_calls: [...]}` |
+| `POST /api/papers/{id}/spot-check` | Returns `{job_id}` |
 | `GET /api/attacks` | `[AttackReport]`, latest of each |
-| `POST /api/attacks/{name}` | Starts `impersonation`, `fake-reviews`, `bad-work` or `late-cheat` |
+| `POST /api/attacks/{name}` | Starts `impersonation`, `fake-reviews`, `bad-work`, `late-cheat` or `stolen-key` |
 | `GET /api/evals` | `[EvalResult]` |
 
 Errors are `{code, message}`.
@@ -100,7 +101,8 @@ are solver jobs whose `secret.purpose` is `spot` or `confirm`; planted questions
    the checker was wrong. If both checkers agree with each other, the key is proven wrong. Anything
    else is replaced with no penalty. With no second solver, held questions are replaced too.
 3. A proven wrong key recalls the paper (`paper_recalled`, status `recalled`). The setter and the
-   solver who approved it each get `work_wrong`; two or more proven questions suspend both.
+   solver who approved it each get `work_wrong`; two or more proven questions suspend both. One is
+   treated as a slip: the job loses what it earned, with no further penalty.
 4. Every released question that relied on either of them is held, in every paper, and those jobs'
    points are taken back (`work_recalled`). Questions the checkers confirmed are reinstated
    (`question_reinstated`). Other affected papers get their own spot check.
@@ -113,5 +115,5 @@ null if none was started from the dashboard.
 ## Evals
 
 Each module in `evals/` has `run() -> EvalResult` and is listed in `evals/__init__.py`.
-`python -m invigilator eval [names]` runs, prints and saves them. AI-based evals use replay
+Results are saved in `evals/results/`. `python -m invigilator eval [names]` runs, prints and saves them. AI-based evals use replay
 unless `--mode record` is given.

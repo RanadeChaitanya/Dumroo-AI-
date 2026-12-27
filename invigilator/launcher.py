@@ -1,4 +1,5 @@
 """Starts a temporary server and its agents as separate programs, and always stops them."""
+import contextlib
 import os
 import secrets
 import socket
@@ -143,8 +144,19 @@ class Session:
                 raise RuntimeError(f"Gave up waiting for {what}.\n{self.logs()}")
             time.sleep(0.1)
 
+    def _sign_out(self) -> None:
+        """Tell a server that keeps running, so it offers no more work to programs that ended."""
+        mine = {name for name, _ in self._programs}
+        for agent in self.operator.get("/api/state")["agents"]:
+            if agent["claim"]["name"] in mine and agent["status"] == "active":
+                self.operator.post(f"/api/agents/{agent['agent_id']}/stop",
+                                   {"reason": "Its program has ended"})
+
     def close(self) -> None:
         if self.operator:
+            if self.attached:
+                with contextlib.suppress(httpx.HTTPError, RuntimeError):  # still stop the programs
+                    self._sign_out()
             self.operator.close()
         for _, program in reversed(self._programs):
             program.terminate()

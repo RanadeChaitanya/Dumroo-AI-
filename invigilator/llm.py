@@ -47,6 +47,7 @@ def ask(system: str, user: str, schema: type[Reply], *, model: str,
             raise _failed(call, f"No saved reply for this {schema.__name__} request. "
                                 "Replay only covers the recorded demo; use live mode for new work.")
         saved = json.loads(fixture.read_text(encoding="utf-8"))
+        time.sleep(float(os.environ.get("INVIGILATOR_PACE", 0)))  # so a person can follow a demo
     else:
         saved = _generate(system, user, schema, call)
 

@@ -6,6 +6,7 @@ const ATTACKS = [
   ["fake-reviews", "Fake reviews", "A cheat opens extra accounts and has them praise its work."],
   ["bad-work", "Bad work", "A solver accepts a job, then hands in wrong answers marked as done."],
   ["late-cheat", "A setter and solver working together", "They agree on wrong answers in secret, so a bad paper really is released. A spot check then finds it, and the network recalls and repairs it."],
+  ["stolen-key", "Stolen key", "A thief copies an agent's signing key. It works until a person stops that agent."],
 ];
 const STARTING_MS = 3000; // until then the server may still be describing the previous attack
 

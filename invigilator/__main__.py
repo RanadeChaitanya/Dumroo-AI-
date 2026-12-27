@@ -54,6 +54,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--demo", action="store_true", help="give the demo agents sample history")
     sub.add_argument("--with-agents", action="store_true",
                      help="also start the demo agents, on a temporary database")
+    sub.add_argument("--pace", type=float, choices=range(11), default=0, metavar="SECONDS",
+                     help="wait this long (0 to 10) before each saved AI reply, to follow a demo")
 
     sub = command(demo, "demo", "three agents make one paper, start to finish")
     add_mode(sub)
@@ -90,6 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def serve(args) -> int | None:
+    os.environ["INVIGILATOR_PACE"] = str(args.pace)  # the agents and attacks it starts inherit it
     if args.with_agents:
         with Session(mode=args.mode, port=args.port) as session:
             print(f"Dashboard: {session.url}/#token={session.token}\nPress Ctrl+C to stop.",
