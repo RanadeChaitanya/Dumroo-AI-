@@ -1,0 +1,133 @@
+"""Every message passes through here: checked, logged, then delivered to an inbox."""
+import json
+import sqlite3
+
+from invigilator import crypto, registry
+from invigilator.contracts import (
+    ROLE_PERMISSIONS,
+    SERVER,
+    Action,
+    AgentStatus,
+    Envelope,
+    MessageType,
+    NetworkError,
+    Permission,
+    Role,
+)
+from invigilator.db import Store, now_ms
+
+WINDOW_MS = 60_000
+MAX_BODY_BYTES = 32_000
+
+ANY_AGENT = {MessageType.POLL, MessageType.ACCEPT, MessageType.DECLINE, MessageType.REVIEW}
+NEEDS_FIND_PARTNERS = {MessageType.FIND_PARTNER, MessageType.JOB_OFFER}
+RESULT_PERMISSION = {
+    Role.SETTER: Permission.WRITE_QUESTIONS,
+    Role.SOLVER: Permission.SUBMIT_ANSWERS,
+    Role.SYLLABUS: Permission.SUBMIT_SYLLABUS_REVIEW,
+}
+
+
+def receive(store: Store, envelope: Envelope, now: int | None = None) -> sqlite3.Row:
+    """Return the sender's row, or log the refusal and raise.
+
+    Call this outside `store.tx()`, or a rollback would erase the record of a blocked message.
+    """
+    now = now_ms() if now is None else now
+    try:
+        sender = _authenticate(store, envelope)
+    except NetworkError as error:
+        # The named sender did not write this, so it must not appear on their record
+        store.log(Action.MESSAGE_BLOCKED, time=now, reason=error.message, data={
+            "code": error.code, "type": envelope.type, "claimed_sender": envelope.sender})
+        raise
+
+    job = store.one("SELECT * FROM jobs WHERE job_id = ?", envelope.job_id)
+    known = {"agent_id": envelope.sender, "job_id": envelope.job_id,
+             "paper_id": job["paper_id"] if job else ""}
+    is_poll = envelope.type == MessageType.POLL
+    try:
+        _check_fresh(store, envelope, now)
+        registry.touch(store, envelope.sender, now)
+        _check_not_stopped(store, sender)
+        _check_allowed(envelope, sender, job)
+    except NetworkError as error:
+        # Agents keep polling while stopped, and logging that every second would bury the log
+        if not (is_poll and error.code in {"agent_blocked", "network_stopped"}):
+            store.log(Action.MESSAGE_BLOCKED, time=now, reason=error.message,
+                      data={"code": error.code, "type": envelope.type}, **known)
+        raise
+    if not is_poll:
+        store.log(Action.MESSAGE_ACCEPTED, time=now,
+                  data={"type": envelope.type, "recipient": envelope.recipient}, **known)
+    return sender
+
+
+def _authenticate(store: Store, envelope: Envelope) -> sqlite3.Row:
+    try:
+        size = len(crypto.canonical(envelope.body))
+    except (ValueError, RecursionError):
+        raise NetworkError("bad_body", "The message body is not plain JSON.") from None
+    if size > MAX_BODY_BYTES:
+        raise NetworkError("too_large", "The message body is too large.", 413)
+    sender = store.one("SELECT * FROM agents WHERE agent_id = ?", envelope.sender)
+    if sender is None:
+        raise NetworkError("unknown_sender", "The sender has not joined.", 401)
+    if not crypto.envelope_ok(sender["public_key"], envelope):
+        raise NetworkError("bad_signature", "The signature is not the sender's.", 401)
+    return sender
+
+
+def _check_fresh(store: Store, envelope: Envelope, now: int) -> None:
+    if abs(now - envelope.time) > WINDOW_MS:
+        raise NetworkError("expired", "The message time is more than 60 seconds away.", 401)
+    # Safe to forget: a message this old is refused by the check above
+    store.run("DELETE FROM nonces WHERE time < ?", now - WINDOW_MS)
+    if not store.run("INSERT OR IGNORE INTO nonces VALUES (?, ?, ?)",
+                     envelope.sender, envelope.nonce, envelope.time):
+        raise NetworkError("repeated", "This message was already used.", 409)
+
+
+def _check_not_stopped(store: Store, sender: sqlite3.Row) -> None:
+    if sender["status"] != AgentStatus.ACTIVE:
+        raise NetworkError("agent_blocked", f"This agent is {sender['status']}.", 403)
+    if store.setting("paused") == "1":
+        raise NetworkError("network_stopped", "A person has stopped the network.", 423)
+
+
+def _check_allowed(envelope: Envelope, sender: sqlite3.Row, job: sqlite3.Row | None) -> None:
+    kind = envelope.type
+    recipient = envelope.body.get("agent_id") if kind == MessageType.JOB_OFFER else SERVER
+    if envelope.recipient != recipient:
+        raise NetworkError("wrong_recipient", "This message is addressed to the wrong place.")
+    if kind in ANY_AGENT:
+        return
+    if kind in NEEDS_FIND_PARTNERS:
+        needed = Permission.FIND_PARTNERS
+    elif kind == MessageType.RESULT:
+        if job is None or job["agent_id"] != sender["agent_id"]:
+            raise NetworkError("not_your_job", "This job belongs to another agent.", 403)
+        needed = RESULT_PERMISSION[Role(job["role"])]
+    else:
+        raise NetworkError("server_only", "Only the server sends this kind of message.", 403)
+    if needed not in ROLE_PERMISSIONS[Role(sender["role"])]:
+        raise NetworkError("no_permission", f"This agent lacks the {needed} permission.", 403)
+
+
+def send(store: Store, recipient: str, type: MessageType, job_id: str, body: dict,
+         sender: str = SERVER) -> None:
+    store.run("INSERT INTO messages (recipient, sender, type, job_id, body, time)"
+              " VALUES (?, ?, ?, ?, ?, ?)",
+              recipient, sender, type, job_id, json.dumps(body), now_ms())
+
+
+def collect(store: Store, agent_id: str) -> list[dict]:
+    """Hand over waiting messages, each one once."""
+    # shortcut: a reply lost on the way is not resent, add acknowledgements for real networks
+    with store.tx():
+        rows = store.all("SELECT * FROM messages WHERE recipient = ? AND delivered = 0"
+                         " ORDER BY id", agent_id)
+        store.run("UPDATE messages SET delivered = 1 WHERE recipient = ? AND delivered = 0",
+                  agent_id)
+    return [{"sender": r["sender"], "type": r["type"], "job_id": r["job_id"],
+             "body": json.loads(r["body"]), "time": r["time"]} for r in rows]
