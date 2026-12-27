@@ -5,10 +5,19 @@ An opening says what kind of work it is, never what the questions are.
 """
 import json
 import sqlite3
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from invigilator import matcher, registry, skills
-from invigilator.contracts import Action, Application, Envelope, MessageType, NetworkError, Role
+from invigilator.contracts import (
+    Action,
+    Application,
+    Envelope,
+    MessageType,
+    NetworkError,
+    Role,
+    Skill,
+)
 from invigilator.db import now_ms
 from invigilator.postoffice import send
 
@@ -24,22 +33,23 @@ class Board:
     def __init__(self, network: "Network"):
         self.net, self.store = network, network.store
 
-    def post(self, setter_job: sqlite3.Row, role: Role) -> bool:
+    def post(self, setter_job: sqlite3.Row, role: Role, part: Sequence[Skill] = ()) -> bool:
         """Show the opening to everyone able. False if nobody is, so nobody waits for replies."""
         paper = self.net.paper(setter_job["paper_id"])
-        if self._opening(paper["paper_id"], role):
+        if self._opening(paper["paper_id"], role, part):
             return True  # asked twice: the first one is still open
-        able, _ = matcher.consider(*self.net.opening_rules(setter_job, role),
+        able, _ = matcher.consider(*self.net.opening_rules(setter_job, role, part),
                                    newcomers=self.net.newcomers_turn(paper))
         if not (self.on and able):
             return False
         number = self.store.one("SELECT COUNT(*) AS n FROM openings")["n"] + 1
         opening_id = f"opening-{number}"
-        self.store.run("INSERT INTO openings VALUES (?, ?, ?, ?, ?, 1, '{}')", opening_id,
-                       setter_job["job_id"], role, json.dumps([a["agent_id"] for a in able]),
-                       now_ms() + OPEN_MS)
-        body = {"opening_id": opening_id, "role": role, "skills": skills.needed(paper),
-                "school_class": paper["school_class"], "questions": paper["count"]}
+        self.store.run("INSERT INTO openings VALUES (?, ?, ?, ?, ?, ?, 1, '{}')",
+                       opening_id, setter_job["job_id"], role, json.dumps(part),
+                       json.dumps([a["agent_id"] for a in able]), now_ms() + OPEN_MS)
+        body = {"opening_id": opening_id, "role": role, "skills": part or skills.needed(paper),
+                "school_class": paper["school_class"],
+                "questions": len(self.net.waiting(paper["paper_id"], role, part))}
         self.store.log(Action.JOB_POSTED, agent_id=setter_job["agent_id"],
                        paper_id=paper["paper_id"], job_id=setter_job["job_id"],
                        reason=f"Shown to {len(able)} that proved the skills", data=body)
@@ -75,16 +85,16 @@ class Board:
             if opening["closes"] < now or len(json.loads(opening["replies"])) == len(here):
                 self._close(opening["opening_id"])
 
-    def _opening(self, paper_id: str, role: Role) -> sqlite3.Row | None:
+    def _opening(self, paper_id: str, role: Role, part: Sequence[Skill]) -> sqlite3.Row | None:
         return self.store.one("SELECT openings.* FROM openings JOIN jobs ON job_id = setter_job"
-                              " WHERE paper_id = ? AND openings.role = ? AND open = 1",
-                              paper_id, role)
+                              " WHERE paper_id = ? AND openings.role = ? AND part = ? AND open = 1",
+                              paper_id, role, json.dumps(part))
 
     def _close(self, opening_id: str) -> None:
         self.store.run("UPDATE openings SET open = 0 WHERE opening_id = ?", opening_id)
         opening = self.store.one("SELECT * FROM openings WHERE opening_id = ?", opening_id)
         job = self.net.job(opening["setter_job"])
-        role = Role(opening["role"])
-        if self.net.still_hiring(job, role):
-            self.net.send_shortlist(job, role, applied={
+        role, part = Role(opening["role"]), json.loads(opening["part"])
+        if self.net.still_hiring(job, role, part):
+            self.net.send_shortlist(job, role, part, applied={
                 agent for agent, applies in json.loads(opening["replies"]).items() if applies})

@@ -21,8 +21,9 @@ class Collusion(World):
         out = super().questions(count)
         if self.bad and count == 10:
             for n in self.bad:
-                wrong = int(out[n - 1]["answer"]) + 5
-                out[n - 1] |= {"answer": str(wrong), "formula": f"{wrong} * 100 / 100"}
+                whole = int(out[n - 1]["answer"]) * 10  # 90% where the question asks for 10%
+                wrong = whole * 90 // 100
+                out[n - 1] |= {"answer": str(wrong), "formula": f"{whole} * 90 / 100"}
                 self.key[out[n - 1]["text"]] = str(wrong)
         return out
 

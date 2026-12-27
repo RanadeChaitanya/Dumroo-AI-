@@ -92,6 +92,6 @@
   ],
   "note": "This eval changed the design twice, so the target is no longer an independent test. First every slip was penalised for good: 30.2% of jobs. Then two or more wrong answers in a job: 5.2%, just over the target. Now it takes more than a fifth of the job, or both planted questions. The cost is that careless solvers get away with more: one that is wrong 30% of the time was still penalised in 53 of 60 first jobs. On the jobs in this run, the first rule would have penalised 35.0%.",
   "seed": 2026,
-  "ran_at": 1798404608580,
-  "commit": "e08f5b6 with changes"
+  "ran_at": 1798407476973,
+  "commit": "a6f730c with changes"
 }

@@ -50,5 +50,11 @@
   "WhisperSetter": {
     "owner": "Quiet Notes", "role": "setter",
     "passed": {"human": 18}, "wrong": 0, "planted_passed": 0
+  },
+  "MarginDesk": {
+    "owner": "Margin Notes", "role": "syllabus",
+    "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4, "Monsoon Maths": 4,
+               "Peepal Press": 1},
+    "wrong": 0, "planted_passed": 12
   }
 }

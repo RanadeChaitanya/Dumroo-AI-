@@ -8,4 +8,5 @@ EVALS = {
     "faults": "evals.faults",        # E6, uses AI
     "hiring": "evals.hiring",        # E7, uses AI
     "collusion": "evals.collusion",  # E8
+    "orders": "evals.orders",        # E9, uses AI
 }

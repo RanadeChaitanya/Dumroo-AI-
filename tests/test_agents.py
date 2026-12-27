@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from agents.base import Refused
-from agents.setter import MAX_SEARCHES, Pick, Setter
+from agents.setter import LETTERS, MAX_SEARCHES, Pick, Setter
 from agents.solver import Solver
 from agents.syllabus import SyllabusChecker
 from invigilator import crypto, launcher, llm
@@ -280,3 +280,9 @@ def test_a_failed_start_cleans_up_and_shows_the_log(monkeypatch):
     with pytest.raises(RuntimeError, match="broken on purpose"):
         session.__enter__()
     assert session._programs == [] and not session.folder.exists()
+
+
+def test_people_read_names_where_the_ai_wrote_letters():
+    found = [m[0] for m in LETTERS.finditer(
+        "Candidate B has more than A, 1 for B and C, beating agents A, B and C. A test.")]
+    assert found == ["Candidate B", "A", "B and C", "agents A, B and C"]

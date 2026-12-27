@@ -16,8 +16,9 @@ from invigilator.views import AttackReport
 ATTACKS = {"impersonation": "attacks.impersonation", "fake-reviews": "attacks.fake_reviews",
            "fake-skills": "attacks.fake_skills", "bad-work": "attacks.bad_work",
            "good-trial": "attacks.good_trial", "collusion": "attacks.collusion",
-           "late-cheat": "attacks.late_cheat",
+           "split-team": "attacks.split_team", "late-cheat": "attacks.late_cheat",
            "hidden-instructions": "attacks.hidden_instructions",
+           "red-team": "attacks.red_team",
            "stolen-key": "attacks.stolen_key", "stolen-login": "attacks.stolen_login",
            "false-replies": "attacks.false_replies", "rewrite-log": "attacks.rewrite_log",
            "two-accounts": "attacks.two_accounts"}

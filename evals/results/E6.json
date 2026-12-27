@@ -72,6 +72,6 @@
   ],
   "note": "The network caught more. A small sample of made-up questions, each judged once, so a gap of two or three could be chance. The network made two AI calls per batch, not one. Every key matches its formula, so comparing them finds nothing here. It used one solver; the real network asks a second before blaming anybody. The first version caught 19 of 20. We added the whole-number check after seeing the one it missed, 14.4 bus seats, so the last point is not independent evidence.",
   "seed": null,
-  "ran_at": 1798404596593,
-  "commit": "e08f5b6 with changes"
+  "ran_at": 1798407504257,
+  "commit": "a6f730c with changes"
 }

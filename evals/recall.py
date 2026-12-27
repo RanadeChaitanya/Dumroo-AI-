@@ -3,7 +3,7 @@ import random
 from fractions import Fraction
 
 from evals import common
-from evals.simulate import World, off_by_a_little, spread
+from evals.simulate import World, spread
 from invigilator.contracts import Action, Role
 from invigilator.views import EvalResult
 
@@ -26,8 +26,10 @@ class History(World):
         written = super().questions(count)
         if self.cheating:
             for question in self.rng.sample(written["questions"], self.rng.choice((2, 3))):
-                wrong = off_by_a_little(question["answer"])
-                question |= {"answer": wrong, "formula": f"{wrong} * 100 / 100"}
+                share = self.rng.choice((1, 2))  # the question asks for 10%
+                whole = int(question["answer"]) * 10
+                wrong = str(whole * share // 100)
+                question |= {"answer": wrong, "formula": f"{whole} * {share} / 100"}
                 self.keys[question["text"]] = wrong
         return written
 

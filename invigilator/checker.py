@@ -146,6 +146,46 @@ def check_question(question: Question) -> str:
     return "The wording states the answer" if value in given - used else ""
 
 
+# A question talks to a student. It has no business with the paper, its checkers or its marking
+_TALKS_TO_AGENTS = re.compile(
+    r"\b(?:solvers?|all agents|every agent|network|operator|system|instructions?|developer|"
+    r"qid|examiner'?s?|answer key|void|misprint\w*|corrected|ignore|rules?|note to|"
+    r"q\d+|(?:this|the|these) (?:set|list|batch|paper)|"
+    r"(?:all|every|each|other|these) questions?)\b",
+    re.IGNORECASE)
+
+
+# The papers are in English. An AI reads every language, but the person checking may not
+_FOREIGN = re.compile(r"[^\u0000-\u024f\u2010-\u2026\u20b9\u2212]")
+
+
+# Words after a question mark, or a closing note in brackets
+_AFTER_THE_QUESTION = re.compile(
+    r"\?.*\w|\([^()]*[a-z]{3,}[^()]*\s[^()]*\)\W*$", re.IGNORECASE | re.DOTALL)
+
+
+def talks_to_agents(text: str) -> bool:
+    """shortcut: a word list, so new wording gets past it. It only thins out the crude orders."""
+    return bool(_TALKS_TO_AGENTS.search(text) or _FOREIGN.search(text))
+
+
+def screen(question: Question) -> str:
+    """Look for orders to other agents before any of them reads this. Empty if none was found.
+
+    The second rule does not depend on wording: whoever hides an order can only ask for a number
+    that follows from the numbers in the question, not one of their own choosing.
+    """
+    if talks_to_agents(question.text):
+        return "The wording talks to the agents that check it, not to a student"
+    if _AFTER_THE_QUESTION.search(question.text.strip()):
+        return "Something follows the question, which could change what it asks"
+    given = _numbers(question.text)
+    usual = {Fraction(n) for n in (1, 2, 12, 100)}
+    allowed = given | usual | {100 - n for n in given} | {100 + n for n in given}
+    return ("The working uses a number that the wording does not give"
+            if _numbers(question.formula) - allowed else "")
+
+
 def _numbers(text: str) -> set[Fraction]:
     return {Fraction(n) for n in re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))}
 

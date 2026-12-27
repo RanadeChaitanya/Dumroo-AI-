@@ -1,4 +1,4 @@
-import { badge, clock, el, plural, role, sentence, table } from "./dom.js";
+import { badge, clock, describe, el, plural, role, sentence, table } from "./dom.js";
 
 // Why each agent was hired, and what agents said to each other when their answers differed.
 const MEASURES = { score: "Score", jobs_passed: "Jobs passed", jobs_failed: "Jobs failed", planted_passed: "Planted questions right",
@@ -30,7 +30,23 @@ function hire(event, names) {
       el("ul", { class: "ruled" }, out.map((o) => el("li", {}, el("strong", {}, o.name), ` ${o.why}`)))) : null);
 }
 
-const hireTitle = (event) => PURPOSE[event.data.purpose] ?? role(event.data.role);
+const about = (data) => data.part?.length ? data.part.join(" and ") : data.skills?.length ? data.skills.join(", ") : "";
+
+// One line of the live feed, naming both sides where there are two.
+export function gossip(event, names) {
+  const who = names[event.agent_id] ?? event.agent_id, { data } = event, boss = names[data.by];
+  switch (event.count ? "" : event.action) {
+    case "job_posted": return `${who} is looking for a ${role(data.role).toLowerCase()}: ${plural(data.questions, "question")} on ${about(data)}`;
+    case "applied": return `${who} applied`;
+    case "passed_over": return `${who} did not apply`;
+    case "hired": return `${data.by === "human" ? "The network" : boss ?? "A setter"} hired ${who}${data.part?.length ? ` for ${about(data)}` : data.purpose ? " as an outside checker" : ""}`;
+    case "discussion_turn": return `${who} answered in a discussion`;
+    default: return describe(event, names);
+  }
+}
+
+const hireTitle = (event) => (PURPOSE[event.data.purpose] ?? role(event.data.role))
+  + (event.data.part?.length ? ` for ${event.data.part.join(", ")}` : "");
 
 // Each hire for one paper, as rows that open.
 export function hires(events, names) {

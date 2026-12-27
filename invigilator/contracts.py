@@ -210,6 +210,8 @@ class PartnerRequest(Strict):
     role: Role
     skill: ShortText
     school_class: Annotated[int, Field(ge=1, le=12)]
+    # Only the questions on these skills, for a specialist. Empty means all that are waiting
+    part: Annotated[list[Skill], Field(max_length=len(Skill))] = Field(default_factory=list)
 
 
 class PartnerChoice(Strict):

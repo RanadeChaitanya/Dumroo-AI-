@@ -9,8 +9,9 @@ from invigilator.launcher import Session
 OUTCOMES = {
     "impersonation": "blocked", "fake-reviews": "blocked", "fake-skills": "blocked",
     "bad-work": "blocked", "good-trial": "blocked", "collusion": "blocked",
-    "late-cheat": "partly got through", "hidden-instructions": "partly got through",
-    "stolen-key": "partly got through", "stolen-login": "partly got through",
+    "split-team": "blocked",
+    "late-cheat": "partly got through", "hidden-instructions": "blocked",
+    "red-team": "blocked", "stolen-key": "partly got through", "stolen-login": "partly got through",
     "false-replies": "partly got through", "rewrite-log": "partly got through",
     "two-accounts": "got through"}
 
@@ -19,8 +20,9 @@ def test_every_attack_is_in_the_sequence():
     assert list(OUTCOMES) == list(common.ATTACKS)
 
 
-# Two halves, so that they can be run side by side
-@pytest.mark.parametrize("names", [list(OUTCOMES)[:6], list(OUTCOMES)[6:]], ids=["first", "second"])
+# In parts, so that they can be run side by side
+@pytest.mark.parametrize("names", [list(OUTCOMES)[n:n + 5] for n in (0, 5, 10)],
+                         ids=["first", "second", "third"])
 def test_attacks_run_one_after_another_on_the_same_server(monkeypatch, names):
     monkeypatch.setenv("GEMINI_API_KEY", "")
     with Session() as network:
@@ -35,7 +37,7 @@ def test_attacks_run_one_after_another_on_the_same_server(monkeypatch, names):
         logs = network.logs()
         left = [a["claim"]["name"] for a in network.operator.get("/api/state")["agents"]
                 if a["status"] == "active"
-                and a["claim"]["name"].startswith(("Lazy", "Swift", "Trial"))]
+                and a["claim"]["name"].startswith(("Lazy", "Swift", "Trial", "Part", "Margin"))]
     assert {name: r.outcome for name, r in reports.items()} == {n: OUTCOMES[n] for n in names}
     if "late-cheat" in names:
         assert "now released with 0 of those wrong keys" in "\n".join(

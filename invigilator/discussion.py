@@ -150,7 +150,8 @@ class Discussions:
     def _may_reword(self, question: sqlite3.Row, text: str) -> bool:
         taken = {" ".join(q["text"].lower().split()) for q in
                  self.net.questions(question["paper_id"])}
-        return (len(text.strip()) >= 10 and same_numbers(question["text"], text)
+        return (len(text.strip()) >= 10 and not checker.talks_to_agents(text)
+                and same_numbers(question["text"], text)
                 and " ".join(text.lower().split()) not in taken)
 
     def _ask(self, job_id: str, stage: str, topics: dict, waiting) -> None:

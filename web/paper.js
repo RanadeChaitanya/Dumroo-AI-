@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { bar, clock, describe, dot, el, entries, listed, plural, render, role, sentence, svg, together } from "./dom.js";
-import { hires, talks } from "./team.js";
+import { gossip, hires, talks } from "./team.js";
 
 const MARKS = {
   approved: { label: "Correct", path: "M3 13 L9 20 L22 3" },
@@ -83,7 +83,7 @@ export function setup(section, onChoose) {
     register: el("aside", { class: "register", "aria-label": "Agents present" }),
     sheet: el("div", {}),
     team: el("div", {}),
-    side: el("aside", { class: "daybook", "aria-label": "Day book", tabindex: "-1" }),
+    side: el("aside", { class: "daybook", "aria-label": "Live feed", tabindex: "-1" }),
   };
   section.append(el("h1", { class: "sr" }, "Paper"), el("div", { class: "toolbar" }, again, box.pick), form, box.track,
     el("div", { class: "desk" }, box.register, el("div", { class: "middle" }, box.sheet, box.team), box.side));
@@ -111,13 +111,13 @@ export function show(state) {
 
 function showBook() {
   // Sample history never happened here. It is on each agent's own page, labelled.
-  const events = desk.events.filter((e) => e.origin === "live" && (showAll || e.action !== "message_accepted")).slice(-150);
+  const events = desk.events.filter((e) => e.origin === "live" && (showAll || !QUIET.has(e.action))).slice(-150);
   render(box.side, [events, showAll], () => [
-    el("div", { class: "row" }, el("h2", {}, "Day book"), el("a", { href: "#log" }, "Open the full log")),
+    el("div", { class: "row" }, el("h2", {}, "Live feed"), el("a", { href: "#log" }, "Open the full log")),
     el("label", { class: "check" },
       el("input", { id: "show-all", type: "checkbox", checked: showAll,
-        onchange: (e) => { showAll = e.target.checked; showBook(); } }), "Include every message"),
-    events.length ? entries((showAll ? events : together(events)).toReversed(), desk.names)
+        onchange: (e) => { showAll = e.target.checked; showBook(); } }), "Include routine steps"),
+    events.length ? entries((showAll ? events : together(events)).toReversed(), desk.names, showAll ? describe : gossip)
       : el("p", { class: "empty" }, "Nothing has happened yet. Set a paper to begin."),
   ]);
 }
@@ -283,12 +283,16 @@ function stages({ paper, events, names, agents }) {
   const over = paper.status === "failed";
   const out = paper.status === "released";
   const name = (id) => names[id] ?? "";
+  // The latest solver hired for each part. A paper that was not split has one part
+  const parts = Object.values(Object.fromEntries(log.filter((e) => e.action === "hired" && e.data.role === "solver" && !e.data.purpose)
+    .map((e) => [e.data.part?.join() ?? "", name(e.agent_id)])));
+  const split = parts.length > 1 && [...new Set(parts)].join(" and ");
   const cheat = (id) => paper.status === "recalled" && agents.find((a) => a.agent_id === id)?.status === "suspended";
   const partner = (id, done, doing) => done ? "done" : id && doing && !missing ? "busy" : "wait";
   const list = [
     { title: "Setter writes", who: name(paper.team.setter), tone: missing ? "busy" : "done",
       now: missing ? (n ? "Rewriting" : "Writing") : plural(n, "question") },
-    { title: "Solver answers", who: name(paper.team.solver), tone: partner(paper.team.solver, allSolved, true),
+    { title: "Solver answers", who: split || name(paper.team.solver), tone: partner(paper.team.solver, allSolved, true),
       now: allSolved ? `${n} solved, key hidden` : missing || !paper.team.solver ? "Not started" : "Solving" },
     { title: "Syllabus check", who: name(paper.team.syllabus), tone: partner(paper.team.syllabus, suits, true),
       now: suits ? `Suits Class ${paper.school_class}` : missing || !paper.team.syllabus ? "Not started" : "Checking" },
@@ -360,6 +364,9 @@ function closeHistory() {
   show(desk);
   document.getElementById(`q-${last}`)?.focus();
 }
+
+// The feed keeps what agents do with each other. The rest is one tick away.
+const QUIET = new Set(["message_accepted", "job_accepted", "shortlisted", "planted_passed", "job_passed", "discussion_opened"]);
 
 // A question's log, told in the order it happened. Routine messages are left out.
 const ROUTINE = new Set(["message_accepted", "job_accepted", "shortlisted", "job_passed"]);

@@ -19,9 +19,11 @@ from invigilator.llm import LlmError
 
 WAIT_SECONDS = 2
 MAX_SEARCHES = 15
+MAX_PARTS, WORTH_SPLITTING = 3, 4  # a part needs enough questions to be worth a hire
 KEEP = ("topic", "school_class", "count", "skills", "notes")  # notes: a teacher's wishes
 # "candidate A" or "candidates B and C"
-LETTERS = re.compile(r"\b(?:[Cc]andidate|[Aa]gent)s? [ABC]\b(?:(?:, and|,| and| or) [ABC]\b)*")
+LETTERS = re.compile(r"(?:\b(?:[Cc]andidate|[Aa]gent)s? |(?<=\bthan )|(?<=\bfor ))"
+                     r"[ABC]\b(?:(?:, and|,| and| or) [ABC]\b)*")
 ROLE_NAMES = {Role.SOLVER: "solver", Role.SYLLABUS: "syllabus checker"}
 
 log = logging.getLogger("agent")
@@ -44,7 +46,7 @@ class Setter(Agent):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.papers: dict[str, dict] = {}  # open jobs
-        self.searches: dict[tuple[str, str], int] = {}
+        self.searches: dict[tuple, int] = {}  # tries for each job, role and part
         self.grounds: list[Ground] = []  # for the hire being made
 
     def work(self, job_id, body):
@@ -67,8 +69,9 @@ class Setter(Agent):
     def on_verdict(self, job_id, body):
         if body["next"] == "find_partners":
             for role in body["roles"]:
-                self.searches.pop((job_id, role), None)
-                self.find(job_id, role)
+                for part in self.split(body) if role == Role.SOLVER else [()]:
+                    self.searches.pop((job_id, role, part), None)
+                    self.find(job_id, role, part)
         elif body["next"] == "rewrite":
             self.send_result(job_id, *self.rewrite(job_id, body["questions"]))
         else:
@@ -79,25 +82,40 @@ class Setter(Agent):
         self.papers.pop(job_id, None)
         super().give_up(job_id, reason)
 
-    def find(self, job_id: str, role: str) -> None:
-        tries = self.searches[job_id, role] = self.searches.get((job_id, role), 0) + 1
+    def split(self, body: dict) -> list[tuple]:
+        """Decide whether one solver does it all or each skill goes to a specialist."""
+        skills = sorted(body.get("by_skill", {}).items(), key=lambda item: -item[1])
+        if len(skills) < 2 or sum(count for _, count in skills) < WORTH_SPLITTING:
+            return [()]
+        parts = [(skill,) for skill, _ in skills]
+        parts[MAX_PARTS - 1:] = [sum(parts[MAX_PARTS - 1:], ())] if len(parts) >= MAX_PARTS else []
+        log.info("Splitting the solving into %d parts: %s", len(parts), parts)
+        return parts
+
+    def find(self, job_id: str, role: str, part: tuple = ()) -> None:
+        tries = self.searches[job_id, role, part] = self.searches.get((job_id, role, part), 0) + 1
         if tries > MAX_SEARCHES:
             self.give_up(job_id, f"No eligible {role} could be hired")
             return
         if tries > 1:
             self.sleep(WAIT_SECONDS)
         paper = self.papers[job_id]
-        self.send(MessageType.FIND_PARTNER, PartnerRequest(
-            role=role, skill=paper["topic"], school_class=paper["school_class"],
-        ).model_dump(mode="json"), job_id)
+        try:
+            self.send(MessageType.FIND_PARTNER, PartnerRequest(
+                role=role, skill=paper["topic"], school_class=paper["school_class"],
+                part=list(part)).model_dump(mode="json"), job_id)
+        except Refused as error:
+            if error.code != "not_needed":  # someone has taken it meanwhile
+                raise
 
     def on_shortlist(self, job_id, body):
         role, candidates = body["role"], body["candidates"]
+        part = tuple(body.get("part", ()))
         if job_id not in self.papers:
             return
         if not candidates:
             log.info("No eligible %s yet", role)
-            self.find(job_id, role)
+            self.find(job_id, role, part)
             return
         self.grounds = []
         chosen, reason, calls = self.choose(job_id, role, candidates)
@@ -111,7 +129,7 @@ class Setter(Agent):
             if error.code == "agent_blocked":  # this agent was stopped, not the partner
                 raise
             log.warning("Could not hire %s (%s)", chosen["name"], error)
-            self.find(job_id, role)
+            self.find(job_id, role, part)
 
     def choose(self, job_id: str, role: str,
                candidates: list[dict]) -> tuple[dict, str, list[AiCall]]:
@@ -140,7 +158,7 @@ class Setter(Agent):
                 reason = re.sub(LETTERS,
                                 lambda found: re.sub(
                                     r"\b[ABC]\b", lambda m: named.get(m[0], {"name": m[0]})["name"],
-                                    found[0].split(" ", 1)[1]), pick.reason.strip())
+                                    re.sub(r"^\w{3,} ", "", found[0])), pick.reason.strip())
                 self.grounds = pick.grounds[:6]
                 return named[pick.agent_id], reason, [call]
             calls, problem = [call], "my AI model did not name a listed agent"

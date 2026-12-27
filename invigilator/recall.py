@@ -58,7 +58,13 @@ class Recall:
         """
         waiting = self.unchecked(paper_id) if self.automatic else []
         paper = self.net.paper(paper_id)
-        if not waiting or self._hire(paper, SPOT, waiting) is None:
+        parts: dict[str, list[str]] = {}
+        for question_id in waiting:
+            parts.setdefault(self.net.question(question_id)["solver_job"], []).append(question_id)
+        # If nobody is free of the whole paper, whoever solved one part can check another. The rest
+        # comes round again after each check
+        if not waiting or not any(self._hire(paper, SPOT, some)
+                                  for some in (waiting, *parts.values())):
             return False
         if paper["status"] not in REPAIRING:
             self.store.run("UPDATE papers SET status = ? WHERE paper_id = ?",

@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS discussions (
   job_id TEXT PRIMARY KEY, paper_id TEXT NOT NULL, stage TEXT NOT NULL,
   deadline INTEGER NOT NULL, topics TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS openings (
-  opening_id TEXT PRIMARY KEY, setter_job TEXT NOT NULL, role TEXT NOT NULL,
+  opening_id TEXT PRIMARY KEY, setter_job TEXT NOT NULL, role TEXT NOT NULL, part TEXT NOT NULL,
   shown_to TEXT NOT NULL, closes INTEGER NOT NULL, open INTEGER NOT NULL, replies TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS old_keys (public_key TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS key_codes (
