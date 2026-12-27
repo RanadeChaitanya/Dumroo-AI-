@@ -68,8 +68,8 @@ def _question(row: sqlite3.Row) -> QuestionView:
 
 def _paper(store: Store, paper: sqlite3.Row) -> PaperView:
     jobs = store.all("SELECT * FROM jobs WHERE paper_id = ? ORDER BY created", paper["paper_id"])
-    team = {j["role"]: j["agent_id"] for j in jobs
-            if j["status"] in (JobStatus.OFFERED, JobStatus.WORKING, JobStatus.PASSED)}
+    team = {j["role"]: j["agent_id"] for j in jobs if "purpose" not in json.loads(j["secret"])
+            and j["status"] in (JobStatus.OFFERED, JobStatus.WORKING, JobStatus.PASSED)}
     # Replaced versions are kept visible only on recalled papers, where the change matters
     recalled = store.one("SELECT 1 FROM events WHERE paper_id = ? AND action = ?",
                          paper["paper_id"], Action.PAPER_RECALLED)

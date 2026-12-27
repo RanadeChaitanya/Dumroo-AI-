@@ -150,11 +150,17 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
 
     @desk.get("/state")
     def state(after: int = 0, paper: str = "") -> StateView:
-        return dashboard.state(store, mode, after, paper)
+        view = dashboard.state(store, mode, after, paper)
+        view.attack = runner.state()
+        return view
 
     @desk.post("/papers")
     def request_paper(body: PaperRequest) -> dict[str, str]:
         return {"paper_id": network.request_paper(body)}
+
+    @desk.post("/papers/{paper_id}/spot-check")
+    def spot_check(paper_id: str) -> dict[str, str]:
+        return {"job_id": network.recall.spot_check(paper_id)}
 
     @desk.post("/invites")
     def invite(body: InviteRequest) -> dict[str, str]:

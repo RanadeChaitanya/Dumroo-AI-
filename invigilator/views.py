@@ -72,6 +72,11 @@ class Counts(BaseModel):
     blocked: dict[str, int]
 
 
+class AttackState(BaseModel):
+    name: str
+    state: str  # running, finished, failed
+
+
 class StateView(BaseModel):
     paused: bool
     mode: str
@@ -81,6 +86,7 @@ class StateView(BaseModel):
     paper: PaperView | None
     events: list[Event]
     counts: Counts
+    attack: AttackState | None = None  # the last one started from the dashboard
 
 
 class ScoreChange(BaseModel):

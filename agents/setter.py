@@ -42,7 +42,17 @@ class Setter(Agent):
 
     def work(self, job_id, body):
         self.papers[job_id] = {key: body[key] for key in ("topic", "school_class", "count")}
+        if body.get("rewrite"):  # taking over a paper that is partly done
+            return self.rewrite(job_id, body["rewrite"])
         reply, call = self.ask("setter", self.papers[job_id], SetterResult)
+        return reply, [call]
+
+    def rewrite(self, job_id: str, questions: list[dict]) -> tuple[SetterResult, list[AiCall]]:
+        paper = self.papers[job_id]
+        reply, call = self.ask("rewrite", {
+            "topic": paper["topic"], "school_class": paper["school_class"],
+            "questions": [{"text": q["text"], "problem": q["problem"]} for q in questions],
+        }, SetterResult)
         return reply, [call]
 
     def on_verdict(self, job_id, body):
@@ -51,12 +61,7 @@ class Setter(Agent):
                 self.searches.pop((job_id, role), None)
                 self.find(job_id, role)
         elif body["next"] == "rewrite":
-            paper = self.papers[job_id]
-            rejected = [{"text": q["text"], "problem": q["problem"]} for q in body["questions"]]
-            reply, call = self.ask("rewrite", {
-                "topic": paper["topic"], "school_class": paper["school_class"],
-                "questions": rejected}, SetterResult)
-            self.send_result(job_id, reply, [call])
+            self.send_result(job_id, *self.rewrite(job_id, body["questions"]))
         else:
             self.papers.pop(job_id, None)
             super().on_verdict(job_id, body)

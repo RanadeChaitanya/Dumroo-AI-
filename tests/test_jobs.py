@@ -93,7 +93,8 @@ class World:
         if m["type"] == "JOB_OFFER":
             self.say(agent_id, "ACCEPT", job)
             if body["role"] == "setter":
-                result = {"questions": self.questions(body["count"])}
+                need = len(body.get("rewrite", [])) or body["count"]
+                result = {"questions": self.questions(need)}
             elif body["role"] == "solver":
                 self.seen.append(body)
                 result = {"answers": [{"qid": q["qid"], "answer": self.solve(name, q)}
@@ -269,7 +270,8 @@ def test_agent_that_goes_quiet_loses_points_and_is_replaced():
     w.finish()
     [offer] = postoffice.collect(w.store, sleepy)
     w.say(sleepy, "ACCEPT", offer["job_id"])
-    w.net.tick(now_ms() + WORK_MS + 1)
+    w.store.run("UPDATE jobs SET deadline = 0 WHERE job_id = ?", offer["job_id"])
+    w.net.tick()
     w.finish()
     assert w.status(paper) == "released"
     assert reputation.score(w.store, sleepy) == 40  # 45, less 5 for not delivering

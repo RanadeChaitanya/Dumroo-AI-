@@ -33,6 +33,7 @@ from invigilator.contracts import (
 )
 from invigilator.db import Store, now_ms
 from invigilator.postoffice import send
+from invigilator.recall import Recall
 
 OFFER_MS = 15_000  # time to accept
 WORK_MS = 120_000  # time to deliver; one AI call with retries can take about 85 seconds
@@ -50,6 +51,7 @@ ROLE_NAMES = {Role.SETTER: "setter", Role.SOLVER: "solver", Role.SYLLABUS: "syll
 class Network:
     def __init__(self, store: Store, *, mode: str = "replay", seed: str = "invigilator"):
         self.store, self.mode, self.seed = store, mode, seed
+        self.recall = Recall(self)
 
     # ---- requests from people ----
 
@@ -64,7 +66,7 @@ class Network:
                 " VALUES (?, ?, ?, ?, ?, ?)", paper_id, request.topic, request.school_class,
                 request.count, PaperStatus.WRITING, now_ms())
             self.store.log(Action.PAPER_REQUESTED, paper_id=paper_id, data=request.model_dump())
-            if not self._hire_setter(paper_id):
+            if not self.hire_setter(paper_id):
                 raise NetworkError("no_setter", "No setter is available for this paper.", 409)
         return paper_id
 
@@ -89,7 +91,7 @@ class Network:
 
     def _accept(self, envelope: Envelope, sender: sqlite3.Row) -> None:
         job = self._job_of(envelope, sender, JobStatus.OFFERED)
-        self._set_job(job, JobStatus.WORKING)
+        self.set_job(job, JobStatus.WORKING)
         self._extend(job["paper_id"])
         self.store.log(Action.JOB_ACCEPTED, **_ids(job))
 
@@ -102,7 +104,7 @@ class Network:
         elif job["status"] == JobStatus.WORKING:
             self._abandon(job, reason or "Gave up after accepting")
         else:
-            self._set_job(job, JobStatus.CANCELLED)
+            self.set_job(job, JobStatus.CANCELLED)
             self.store.log(Action.JOB_DECLINED, reason=reason, **_ids(job))
             self._refill(job)
 
@@ -118,7 +120,7 @@ class Network:
 
     def _check_review(self, job_id: str, sender_id: str, about_id: str) -> None:
         """Only the two sides of a finished job may review each other, once each."""
-        job = self._job(job_id)
+        job = self.job(job_id)
         if (job is None or job["status"] not in (JobStatus.PASSED, JobStatus.FAILED)
                 or sender_id == about_id
                 or {sender_id, about_id} != {job["requester_id"], job["agent_id"]}):
@@ -131,11 +133,11 @@ class Network:
     def _find_partner(self, envelope: Envelope, sender: sqlite3.Row) -> None:
         setter_job = self._job_of(envelope, sender, JobStatus.WORKING)
         request = PartnerRequest.model_validate(envelope.body)
-        paper = self._paper(setter_job["paper_id"])
+        paper = self.paper(setter_job["paper_id"])
         if request.role not in self._open_roles(paper["paper_id"]):
             raise NetworkError("not_needed", f"This paper does not need a {request.role} now.", 409)
         candidates = matcher.shortlist(
-            self.store, request.role, request.skill, paper["school_class"], _kind(paper),
+            self.store, request.role, request.skill, paper["school_class"], self.kind(paper),
             sender["owner"], self._excluded(paper["paper_id"], request.role),
             rng=self._rng("shortlist", paper["paper_id"], request.role))
         number = self.store.one("SELECT COUNT(*) AS n FROM partner_requests")["n"] + 1
@@ -158,7 +160,7 @@ class Network:
     def _offer_partner(self, envelope: Envelope, sender: sqlite3.Row) -> None:
         setter_job = self._job_of(envelope, sender, JobStatus.WORKING)
         choice = PartnerChoice.model_validate(envelope.body)
-        paper = self._paper(setter_job["paper_id"])
+        paper = self.paper(setter_job["paper_id"])
         request = self.store.one(
             "SELECT * FROM partner_requests WHERE request_id = ? AND setter_id = ?"
             " AND paper_id = ? AND used = 0",
@@ -170,7 +172,7 @@ class Network:
         role = Role(request["role"])
         # Checked again: they may have been stopped or hired since the shortlist was made
         still_free = matcher.eligible(
-            self.store, role, "", paper["school_class"], _kind(paper), sender["owner"],
+            self.store, role, "", paper["school_class"], self.kind(paper), sender["owner"],
             self._excluded(paper["paper_id"], role))
         if (role not in self._open_roles(paper["paper_id"])
                 or choice.agent_id not in {row["agent_id"] for row in still_free}):
@@ -179,7 +181,7 @@ class Network:
                        choice.request_id)
         self._save_ai_calls(setter_job, choice.ai_calls)
         payload, secret = self._batch(paper, role)
-        job_id = self._new_job(paper, role, sender["agent_id"], choice.agent_id, payload, secret)
+        job_id = self.new_job(paper, role, sender["agent_id"], choice.agent_id, payload, secret)
         self._extend(paper["paper_id"])
         self.store.log(Action.HIRED, agent_id=choice.agent_id, paper_id=paper["paper_id"],
                        job_id=job_id, reason=choice.reason,
@@ -201,7 +203,7 @@ class Network:
 
     def _check_setter(self, job: sqlite3.Row, result: SetterResult) -> None:
         paper_id = job["paper_id"]
-        paper, current = self._paper(paper_id), self._questions(paper_id)
+        paper, current = self.paper(paper_id), self.questions(paper_id)
         rejected = [q for q in current if q["status"] == QuestionStatus.REJECTED]
         if current and not rejected:
             raise NetworkError("not_needed", "No questions are needed from the setter now.", 409)
@@ -210,7 +212,7 @@ class Network:
         if len(result.questions) != len(slots):
             raise NetworkError("wrong_count", f"Send exactly {len(slots)} questions.")
         for old in rejected:
-            self._set_question(old, status=QuestionStatus.REPLACED)
+            self.set_question(old, status=QuestionStatus.REPLACED)
             self.store.log(Action.QUESTION_REPLACED, question_id=old["question_id"], **_ids(job))
         seen = {_plain(q["text"]) for q in current if q not in rejected}
         faulty = False
@@ -222,10 +224,10 @@ class Network:
             seen.add(_plain(question.text))
             row = self._add_question(job, position, version, question)
             if problem:
-                self._reject(row, problem)
+                self.reject(row, problem)
         if faulty:
-            self._mark_wrong(job, "The setter's own answer or formula was wrong")
-        if any(q["status"] == QuestionStatus.REJECTED for q in self._questions(paper_id)):
+            self.mark_wrong(job, "The setter's own answer or formula was wrong")
+        if any(q["status"] == QuestionStatus.REJECTED for q in self.questions(paper_id)):
             self._ask_rewrite(paper_id)
         else:
             self._set_paper(paper_id, PaperStatus.CHECKING)
@@ -239,25 +241,28 @@ class Network:
                   if not checker.same(answers[qid].answer, expected)]
         if self._failed_planted(job, secret, failed):
             return
+        if "purpose" in secret:
+            self.recall.check(job, result)
+            return
         for qid, question_id in secret["real"].items():
-            question, answer = self._question(question_id), checker.tidy(answers[qid].answer)
+            question, answer = self.question(question_id), checker.tidy(answers[qid].answer)
             if question["status"] != QuestionStatus.PENDING:
                 continue  # the syllabus checker has already turned it down
             agrees = checker.same(answer, question["answer"])
             first_job = question["solver_job"]
             if agrees:
-                self._set_question(question, solver_job=job["job_id"], solver_answer=answer,
+                self.set_question(question, solver_job=job["job_id"], solver_answer=answer,
                                    note="")
                 if first_job:  # a second solver confirmed the setter, so the first was wrong
                     self._settle(first_job, wrong=checker.parses(question["solver_answer"]))
             elif first_job:
-                self._reject(question, "Two solvers disagreed with the answer, so the wording"
+                self.reject(question, "Two solvers disagreed with the answer, so the wording"
                                        " may be unclear")
                 self._settle(first_job)
             else:
-                self._set_question(question, solver_job=job["job_id"], solver_answer=answer,
+                self.set_question(question, solver_job=job["job_id"], solver_answer=answer,
                                    note=DISPUTED)
-        self._set_job(job, JobStatus.PASSED)
+        self.set_job(job, JobStatus.PASSED)
         self._settle(job["job_id"])
         self._second_opinion(job["paper_id"])
         self._finish(job["paper_id"])
@@ -269,14 +274,14 @@ class Network:
         if self._failed_planted(job, secret, failed):
             return
         for qid, question_id in secret["real"].items():
-            question = self._question(question_id)
+            question = self.question(question_id)
             if question["status"] != QuestionStatus.PENDING:
                 continue
-            self._set_question(question, syllabus_job=job["job_id"])
+            self.set_question(question, syllabus_job=job["job_id"])
             if not reviews[qid].suitable:
-                self._reject(question, f"Syllabus checker: {reviews[qid].reason}")
-        self._set_job(job, JobStatus.PASSED)
-        self._pay(job)
+                self.reject(question, f"Syllabus checker: {reviews[qid].reason}")
+        self.set_job(job, JobStatus.PASSED)
+        self.pay(job)
         self._settle_rejected(job["paper_id"])
         self._finish(job["paper_id"])
 
@@ -288,7 +293,7 @@ class Network:
                            data={"text": secret["texts"][qid]}, **_ids(job))
         if not failed:
             return False
-        self._set_job(job, JobStatus.FAILED)
+        self.set_job(job, JobStatus.FAILED)
         self._tell(job, outcome="failed", reason="A planted question was answered wrongly.")
         recent = [e.action for e in self.store.events(agent_id=job["agent_id"])
                   if e.action in (Action.PLANTED_PASSED, Action.PLANTED_FAILED)][-RECENT_PLANTED:]
@@ -306,104 +311,117 @@ class Network:
 
         Returns whether there was any dispute.
         """
-        disputed = [q for q in self._questions(paper_id) if q["note"] == DISPUTED
+        disputed = [q for q in self.questions(paper_id) if q["note"] == DISPUTED
                     and q["status"] == QuestionStatus.PENDING]
         if not disputed:
             return False
-        paper, setter = self._paper(paper_id), self._setter_job(paper_id)
+        paper, setter = self.paper(paper_id), self._setter_job(paper_id)
         owner = registry.get(self.store, setter["agent_id"])["owner"]
-        others = matcher.eligible(self.store, Role.SOLVER, "", paper["school_class"], _kind(paper),
-                                  owner, self._excluded(paper_id, Role.SOLVER))
+        others = matcher.eligible(self.store, Role.SOLVER, "", paper["school_class"],
+                                  self.kind(paper), owner, self._excluded(paper_id, Role.SOLVER))
         if others:
             self._tell_setter(paper_id, next="find_partners", roles=[Role.SOLVER])
             return True
         for question in disputed:
-            self._reject(question, "The solver disagreed and no second solver was available")
+            self.reject(question, "The solver disagreed and no second solver was available")
         self._settle_rejected(paper_id)
         return True
 
     def _settle(self, job_id: str, *, wrong: bool = False) -> None:
         """Pay or penalise a solver once every dispute about its answers is over."""
-        job = self._job(job_id)
+        job = self.job(job_id)
         secret = json.loads(job["secret"])
         if wrong:
             secret["wrong"] = True
-            self._set_secret(job_id, secret)
+            self.set_secret(job_id, secret)
         still_open = self.store.one(
             "SELECT 1 FROM questions WHERE solver_job = ? AND note = ? AND status = ?",
             job_id, DISPUTED, QuestionStatus.PENDING)
         if still_open or secret.get("settled"):
             return
         secret["settled"] = True
-        self._set_secret(job_id, secret)
+        self.set_secret(job_id, secret)
         if secret.get("wrong"):
-            self._set_job(job, JobStatus.FAILED)
-            self._mark_wrong(job, "A second solver and the formula both showed it was wrong")
+            self.set_job(job, JobStatus.FAILED)
+            self.mark_wrong(job, "A second solver and the formula both showed it was wrong")
             self._tell(job, outcome="failed", reason="Some answers were wrong.")
         else:
-            self._pay(job)
+            self.pay(job)
 
     def _settle_rejected(self, paper_id: str) -> None:
         """A rejected question ends any dispute about it, which may settle its solver."""
-        for job in self._jobs(paper_id, Role.SOLVER, JobStatus.PASSED):
+        for job in self.jobs(paper_id, Role.SOLVER, JobStatus.PASSED):
             self._settle(job["job_id"])
 
     # ---- moving the paper forward ----
 
     def _finish(self, paper_id: str) -> None:
         """Approve what passed both checks, then release, rewrite or keep waiting."""
-        for question in self._questions(paper_id):
+        if self._setter_job(paper_id)["status"] != JobStatus.WORKING:
+            return
+        for question in self.questions(paper_id):
             if (question["status"] == QuestionStatus.PENDING and question["solver_job"]
                     and question["syllabus_job"] and question["note"] != DISPUTED):
-                self._set_question(question, status=QuestionStatus.APPROVED)
+                self.set_question(question, status=QuestionStatus.APPROVED)
                 self.store.log(Action.QUESTION_APPROVED, paper_id=paper_id,
                                question_id=question["question_id"],
                                reason="Formula, setter and solver agree, and it fits the syllabus")
-        states = {q["status"] for q in self._questions(paper_id)}
+        states = {q["status"] for q in self.questions(paper_id)}
         if QuestionStatus.PENDING in states or self._partner_jobs(paper_id):
             return
         if QuestionStatus.REJECTED in states:
             self._ask_rewrite(paper_id)
             return
+        job = self._setter_job(paper_id)
+        self.set_job(job, JobStatus.PASSED)
+        self.pay(job)
+        self.release(paper_id, "Every question passed every check")
+
+    def release(self, paper_id: str, reason: str) -> None:
         self.store.run("UPDATE papers SET status = ?, released = ? WHERE paper_id = ?",
                        PaperStatus.RELEASED, now_ms(), paper_id)
-        job = self._setter_job(paper_id)
-        self._set_job(job, JobStatus.PASSED)
-        self._pay(job)
-        self.store.log(Action.PAPER_RELEASED, reason="Every question passed every check",
-                       **_ids(job))
+        self.store.log(Action.PAPER_RELEASED, paper_id=paper_id, reason=reason)
 
     def _ask_rewrite(self, paper_id: str) -> None:
-        if self._paper(paper_id)["rounds"] >= MAX_REWRITES:
+        if self.paper(paper_id)["rounds"] >= MAX_REWRITES:
             self._fail_paper(paper_id, f"Still not right after {MAX_REWRITES} rewrites")
             return
-        self.store.run("UPDATE papers SET rounds = rounds + 1, status = ? WHERE paper_id = ?",
-                       PaperStatus.WRITING, paper_id)
-        self._tell_setter(paper_id, next="rewrite", questions=[
-            {"position": q["position"], "text": q["text"], "problem": q["note"]}
-            for q in self._questions(paper_id) if q["status"] == QuestionStatus.REJECTED])
+        self.store.run("UPDATE papers SET rounds = rounds + 1 WHERE paper_id = ?", paper_id)
+        self._set_paper(paper_id, PaperStatus.WRITING)
+        self._tell_setter(paper_id, next="rewrite", questions=self._to_rewrite(paper_id))
+
+    def _to_rewrite(self, paper_id: str) -> list[dict]:
+        return [{"position": q["position"], "text": q["text"], "problem": q["note"]}
+                for q in self.questions(paper_id) if q["status"] == QuestionStatus.REJECTED]
 
     def _fail_paper(self, paper_id: str, reason: str) -> None:
-        self._set_paper(paper_id, PaperStatus.FAILED)
-        for job in self._jobs(paper_id, None, *ACTIVE):
-            self._set_job(job, JobStatus.CANCELLED)
+        self.store.run("UPDATE papers SET status = ? WHERE paper_id = ?", PaperStatus.FAILED,
+                       paper_id)
+        for job in self.jobs(paper_id, None, *ACTIVE):
+            self.set_job(job, JobStatus.CANCELLED)
             self._tell(job, outcome="cancelled", reason=reason)
         self.store.log(Action.PAPER_FAILED, paper_id=paper_id, reason=reason)
 
     def _refill(self, job: sqlite3.Row) -> None:
         """Someone left a job. Find a replacement."""
         paper_id = job["paper_id"]
+        if "purpose" in json.loads(job["secret"]):
+            self.recall.refill(job)
+            return
         if job["role"] != Role.SETTER:
             if Role(job["role"]) in self._open_roles(paper_id):
                 self._tell_setter(paper_id, next="find_partners", roles=[job["role"]])
             return
         for partner in self._partner_jobs(paper_id):
-            self._set_job(partner, JobStatus.CANCELLED)
+            self.set_job(partner, JobStatus.CANCELLED)
             self._tell(partner, outcome="cancelled", reason="The setter left the paper.")
-        for question in self._questions(paper_id):
-            self._set_question(question, status=QuestionStatus.REPLACED)
+        for question in self.questions(paper_id):  # approved work stays, a new setter does the rest
+            if question["status"] == QuestionStatus.PENDING:
+                self.reject(question, "Its setter left before it was checked")
+        self._settle_rejected(paper_id)
         self._set_paper(paper_id, PaperStatus.WRITING)
-        if not self._hire_setter(paper_id):
+        if not self.hire_setter(paper_id) and (
+                self.paper(paper_id)["status"] != PaperStatus.RECALLED):
             self._fail_paper(paper_id, "The setter left and no other setter is available")
 
     def tick(self, now: int | None = None) -> None:
@@ -416,22 +434,23 @@ class Network:
             for row in self.store.all(
                     "SELECT * FROM jobs WHERE status IN (?, ?) ORDER BY role = ?",
                     *ACTIVE, Role.SETTER):
-                job = self._job(row["job_id"])
+                job = self.job(row["job_id"])
                 if job["status"] not in ACTIVE:
                     continue
                 agent = registry.get(self.store, job["agent_id"])
                 if agent["status"] != AgentStatus.ACTIVE:
-                    self._set_job(job, JobStatus.CANCELLED)
+                    self.set_job(job, JobStatus.CANCELLED)
                     self._refill(job)
                 elif now <= job["deadline"] or (
                         job["role"] == Role.SETTER and self._partner_jobs(job["paper_id"])):
                     continue
                 elif job["status"] == JobStatus.OFFERED:
-                    self._set_job(job, JobStatus.CANCELLED)
+                    self.set_job(job, JobStatus.CANCELLED)
                     self.store.log(Action.JOB_DECLINED, reason="Did not reply in time", **_ids(job))
                     self._refill(job)
                 else:
                     self._abandon(job, "Ran out of time")
+            self.recall.tick()
 
     def give_more_time(self) -> None:
         """After a stop, nobody should lose points for the time they were stopped."""
@@ -440,29 +459,39 @@ class Network:
 
     # ---- hiring ----
 
-    def _hire_setter(self, paper_id: str) -> bool:
-        paper = self._paper(paper_id)
+    def hire_setter(self, paper_id: str) -> bool:
+        paper = self.paper(paper_id)
         free = matcher.eligible(self.store, Role.SETTER, paper["topic"], paper["school_class"],
-                                _kind(paper), HUMAN, self._excluded(paper_id, Role.SETTER))
+                                self.kind(paper), HUMAN, self._excluded(paper_id, Role.SETTER))
         if not free:
             return False
-        best = max(free, key=lambda row: reputation.score(self.store, row["agent_id"]))
+        best = self.best(free)
         payload = {"role": Role.SETTER, "topic": paper["topic"],
-                   "school_class": paper["school_class"], "count": paper["count"]}
-        job_id = self._new_job(paper, Role.SETTER, HUMAN, best["agent_id"], payload, {})
+                   "school_class": paper["school_class"], "count": paper["count"],
+                   "rewrite": self._to_rewrite(paper_id)}
+        job_id = self.new_job(paper, Role.SETTER, HUMAN, best["agent_id"], payload, {})
         self.store.log(Action.HIRED, agent_id=best["agent_id"], paper_id=paper_id, job_id=job_id,
                        reason="Best score among the setters who are free",
                        data={"by": HUMAN, "role": Role.SETTER})
         return True
 
+    @staticmethod
+    def kind(paper: sqlite3.Row) -> JobKind:
+        return JobKind.FULL if paper["count"] >= FULL_PAPER else JobKind.SMALL
+
+    def best(self, agents: list[sqlite3.Row]) -> sqlite3.Row:
+        return max(agents, key=lambda row: reputation.score(self.store, row["agent_id"]))
+
     def _batch(self, paper: sqlite3.Row, role: Role) -> tuple[dict, dict]:
-        """Mix planted questions into the real ones. Returns (what the agent sees, what we keep)."""
+        return self.mix(paper, role, [(q["text"], q["marks"], q["question_id"], None)
+                                      for q in self._waiting(paper["paper_id"], role)])
+
+    def mix(self, paper: sqlite3.Row, role: Role, todo: list[tuple]) -> tuple[dict, dict]:
+        """Add planted questions to the real ones. Returns (what the agent sees, what we keep)."""
         rng = self._rng("batch", paper["paper_id"], role)
-        todo = [(q["text"], q["marks"], q["question_id"], None)
-                for q in self._waiting(paper["paper_id"], role)]
         if role == Role.SOLVER:
             todo += [(text, 1, None, answer)
-                     for text, answer in checker.planted_solver(rng, PLANTED[_kind(paper)])]
+                     for text, answer in checker.planted_solver(rng, PLANTED[self.kind(paper)])]
         else:
             todo.append((checker.planted_syllabus(rng), 2, None, "unsuitable"))
         rng.shuffle(todo)
@@ -482,7 +511,7 @@ class Network:
         return payload, secret
 
     def _waiting(self, paper_id: str, role: Role) -> list[sqlite3.Row]:
-        pending = [q for q in self._questions(paper_id) if q["status"] == QuestionStatus.PENDING]
+        pending = [q for q in self.questions(paper_id) if q["status"] == QuestionStatus.PENDING]
         if role == Role.SOLVER:
             return [q for q in pending if not q["solver_job"] or q["note"] == DISPUTED]
         return [q for q in pending if not q["syllabus_job"]]
@@ -495,17 +524,17 @@ class Network:
 
     def _excluded(self, paper_id: str, role: Role) -> set[str]:
         """Agents that already failed or left this job, or whose answers are in dispute."""
-        out = {j["agent_id"] for j in self._jobs(
+        out = {j["agent_id"] for j in self.jobs(
             paper_id, role, JobStatus.FAILED, JobStatus.ABANDONED, JobStatus.CANCELLED)}
         if role == Role.SOLVER:
-            out |= {self._job(q["solver_job"])["agent_id"] for q in self._questions(paper_id)
+            out |= {self.job(q["solver_job"])["agent_id"] for q in self.questions(paper_id)
                     if q["note"] == DISPUTED and q["status"] == QuestionStatus.PENDING}
         return out
 
     # ---- points ----
 
-    def _pay(self, job: sqlite3.Row) -> None:
-        if json.loads(self._job(job["job_id"])["secret"]).get("wrong"):
+    def pay(self, job: sqlite3.Row) -> None:
+        if json.loads(self.job(job["job_id"])["secret"]).get("wrong"):
             self._tell(job, outcome="passed", reason="Done, but earlier mistakes earn no points.")
             return
         requester = job["requester_id"]
@@ -517,17 +546,17 @@ class Network:
         }, **_ids(job))
         self._tell(job, outcome="passed", reason="The work passed every check.")
 
-    def _mark_wrong(self, job: sqlite3.Row, reason: str) -> None:
+    def mark_wrong(self, job: sqlite3.Row, reason: str) -> None:
         """Penalise a job once, however many of its answers were wrong."""
         logged = self.store.one("SELECT 1 FROM events WHERE job_id = ? AND action = ?",
                                 job["job_id"], Action.WORK_WRONG)
         if not logged:
             self.store.log(Action.WORK_WRONG, reason=reason, **_ids(job))
-        self._set_secret(job["job_id"], json.loads(self._job(job["job_id"])["secret"])
+        self.set_secret(job["job_id"], json.loads(self.job(job["job_id"])["secret"])
                          | {"wrong": True})
 
     def _abandon(self, job: sqlite3.Row, reason: str) -> None:
-        self._set_job(job, JobStatus.ABANDONED)
+        self.set_job(job, JobStatus.ABANDONED)
         self.store.log(Action.JOB_ABANDONED, reason=reason, **_ids(job))
         self._refill(job)
 
@@ -537,17 +566,17 @@ class Network:
         """Unpredictable when live. Record and replay repeat themselves so saved prompts match."""
         if self.mode == "live":
             return random.SystemRandom()
-        attempt = len(self._jobs(paper_id, role))
+        attempt = len(self.jobs(paper_id, role))
         return random.Random(f"{self.seed}:{purpose}:{role}:{attempt}")
 
-    def _new_job(self, paper: sqlite3.Row, role: Role, requester_id: str, agent_id: str,
+    def new_job(self, paper: sqlite3.Row, role: Role, requester_id: str, agent_id: str,
                  payload: dict, secret: dict) -> str:
-        job_id = f"{paper['paper_id']}-{role}-{len(self._jobs(paper['paper_id'], role)) + 1}"
+        job_id = f"{paper['paper_id']}-{role}-{len(self.jobs(paper['paper_id'], role)) + 1}"
         now = now_ms()
         self.store.run(
             "INSERT INTO jobs (job_id, paper_id, role, kind, requester_id, agent_id, status,"
             " payload, secret, created, deadline) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            job_id, paper["paper_id"], role, _kind(paper), requester_id, agent_id,
+            job_id, paper["paper_id"], role, self.kind(paper), requester_id, agent_id,
             JobStatus.OFFERED, json.dumps(payload), json.dumps(secret), now, now + OFFER_MS)
         send(self.store, agent_id, MessageType.JOB_OFFER, job_id, payload)
         return job_id
@@ -561,10 +590,10 @@ class Network:
             question_id, job["paper_id"], position, version, question.text,
             checker.tidy(question.answer),
             question.formula, question.topic, question.marks, QuestionStatus.PENDING, job["job_id"])
-        return self._question(question_id)
+        return self.question(question_id)
 
-    def _reject(self, question: sqlite3.Row, problem: str) -> None:
-        self._set_question(question, status=QuestionStatus.REJECTED, note=problem)
+    def reject(self, question: sqlite3.Row, problem: str) -> None:
+        self.set_question(question, status=QuestionStatus.REJECTED, note=problem)
         self.store.log(Action.QUESTION_REJECTED, paper_id=question["paper_id"],
                        question_id=question["question_id"], reason=problem)
 
@@ -599,49 +628,47 @@ class Network:
             raise NetworkError("wrong_time", f"This job is already {job['status']}.", 409)
         return job
 
-    def _job(self, job_id: str) -> sqlite3.Row:
+    def job(self, job_id: str) -> sqlite3.Row:
         return self.store.one("SELECT * FROM jobs WHERE job_id = ?", job_id)
 
-    def _jobs(self, paper_id: str, role: Role | None, *states: JobStatus) -> list[sqlite3.Row]:
+    def jobs(self, paper_id: str, role: Role | None, *states: JobStatus) -> list[sqlite3.Row]:
         return [j for j in self.store.all(
                     "SELECT * FROM jobs WHERE paper_id = ? ORDER BY created, job_id", paper_id)
                 if (role is None or j["role"] == role) and (not states or j["status"] in states)]
 
     def _partner_jobs(self, paper_id: str) -> list[sqlite3.Row]:
-        return [j for j in self._jobs(paper_id, None, *ACTIVE) if j["role"] != Role.SETTER]
+        return [j for j in self.jobs(paper_id, None, *ACTIVE) if j["role"] != Role.SETTER]
 
     def _setter_job(self, paper_id: str) -> sqlite3.Row:
-        return self._jobs(paper_id, Role.SETTER)[-1]
+        return self.jobs(paper_id, Role.SETTER)[-1]
 
-    def _set_job(self, job: sqlite3.Row, status: JobStatus) -> None:
+    def set_job(self, job: sqlite3.Row, status: JobStatus) -> None:
         self.store.run("UPDATE jobs SET status = ? WHERE job_id = ?", status, job["job_id"])
 
-    def _set_secret(self, job_id: str, secret: dict) -> None:
+    def set_secret(self, job_id: str, secret: dict) -> None:
         self.store.run("UPDATE jobs SET secret = ? WHERE job_id = ?", json.dumps(secret), job_id)
 
-    def _paper(self, paper_id: str) -> sqlite3.Row:
+    def paper(self, paper_id: str) -> sqlite3.Row:
         return self.store.one("SELECT * FROM papers WHERE paper_id = ?", paper_id)
 
     def _set_paper(self, paper_id: str, status: PaperStatus) -> None:
-        self.store.run("UPDATE papers SET status = ? WHERE paper_id = ?", status, paper_id)
+        """A recalled paper stays recalled until it is released again."""
+        self.store.run("UPDATE papers SET status = ? WHERE paper_id = ? AND status != ?",
+                       status, paper_id, PaperStatus.RECALLED)
 
-    def _question(self, question_id: str) -> sqlite3.Row:
+    def question(self, question_id: str) -> sqlite3.Row:
         return self.store.one("SELECT * FROM questions WHERE question_id = ?", question_id)
 
-    def _questions(self, paper_id: str) -> list[sqlite3.Row]:
+    def questions(self, paper_id: str) -> list[sqlite3.Row]:
         """The current version of each question."""
         return self.store.all("SELECT * FROM questions WHERE paper_id = ? AND status != ?"
                               " ORDER BY position", paper_id, QuestionStatus.REPLACED)
 
-    def _set_question(self, question: sqlite3.Row, **changes: str) -> None:
+    def set_question(self, question: sqlite3.Row, **changes: str) -> None:
         # Column names come only from this file, never from a message
         columns = ", ".join(f"{name} = ?" for name in changes)
         self.store.run(f"UPDATE questions SET {columns} WHERE question_id = ?",
                        *changes.values(), question["question_id"])
-
-
-def _kind(paper: sqlite3.Row) -> JobKind:
-    return JobKind.FULL if paper["count"] >= FULL_PAPER else JobKind.SMALL
 
 
 def _ids(job: sqlite3.Row) -> dict[str, str]:

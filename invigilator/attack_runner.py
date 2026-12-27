@@ -8,6 +8,7 @@ from pathlib import Path
 from attacks.common import ATTACKS
 from invigilator.contracts import NetworkError
 from invigilator.launcher import CHILD_FLAG
+from invigilator.views import AttackState
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class AttackRunner:
     def __init__(self, mode: str, token: str):
         self.mode, self.token = mode, token
+        self._name = ""
         self._program: subprocess.Popen | None = None
         self._lock = threading.Lock()
 
@@ -25,12 +27,20 @@ class AttackRunner:
             if self._program and self._program.poll() is None:
                 raise NetworkError("attack_running", "Wait for the current attack to finish.", 409)
             self.stop()
+            self._name = name
             self._program = subprocess.Popen(
                 [sys.executable, "-m", "invigilator", "attack", name, "--server", url,
                  "--mode", self.mode],
                 cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                 env=os.environ | {"INVIGILATOR_TOKEN": self.token, CHILD_FLAG: "1",
                                   "PYTHONIOENCODING": "utf-8"})
+
+    def state(self) -> AttackState | None:
+        if not self._program:
+            return None
+        code = self._program.poll()
+        return AttackState(name=self._name, state="running" if code is None else
+                           "failed" if code else "finished")
 
     def stop(self) -> None:
         if self._program:
