@@ -17,3 +17,6 @@ AI used: Claude, for research, design discussion, planning and code.
 | Recall every job a caught cheat had touched | A repaired paper was recalled again, because its cheat had also worked on another paper. Found by a test | Questions an outsider has confirmed now stand on that check |
 | Attacks can share one server, since each cleans up its own programs | The late-cheat attack hired a cheat from the attack before it, whose program had ended, and stalled. Found by running the whole demo in order | Finished cheats are signed out, and a test runs all attacks in order |
 | 200 runs per case is enough for a 7-point target | One of nine cases missed by chance | Kept the published miss instead of picking a luckier seed |
+| Forgive one slip per job | Honest agents were still penalised in 5.2% of jobs, over the 5% target | Slips are allowed in up to a fifth of a job. Now 0.4%, while a solver wrong 30% of the time is still penalised in 53 of 60 first jobs |
+| Let a person start each spot check | Bad papers stayed out until someone thought to look. Chaitanya asked for the known weak spots to be fixed | The network has an outsider check every paper by itself, before release if it can |
+| Tell the AI to avoid impossible answers | It still accepted 14.4 bus seats | Code now refuses part-answers when a question counts people or objects |

@@ -7,7 +7,8 @@ break the network.
 Built for Dumroo Hackathon 2026, Problem 2. The short version is in [SUBMISSION.md](SUBMISSION.md).
 
 Other systems try to pick agents you can trust. This one also handles what happens when that trust
-turns out to be wrong: it recalls the bad work, keeps what was sound and has the rest redone.
+turns out to be wrong. An outsider solves every paper again, and if bad work still gets out, it is
+recalled: what was sound is kept and only the rest is redone.
 
 ![A released paper being recalled: three wrong answers withdrawn, seven kept, two cheats suspended](docs/recalled.png)
 
@@ -27,14 +28,16 @@ turns out to be wrong: it recalls the bad work, keeps what was sound and has the
 **Level 2, should have**
 - [x] Recall: withdraw a cheat's work after release and redo only the bad parts
 - [x] The history of every question, including AI calls
-- [x] Tougher attacks that do get through: a stolen key, and a setter and solver working together
+- [x] Tougher attacks: a setter and solver working together, and a stolen key
 - [x] Quality, reliability and honesty measures
 - [x] Evals with targets set in advance
+- [x] An outsider solves every paper again: before release if one is free, otherwise once one is
+- [x] Stolen keys noticed when two programs use one key
+- [x] A log that shows if it was tampered with
 
 **Level 3, not built**
 - [ ] Different hiring weights for different jobs
 - [ ] Separate trust for each skill
-- [ ] A log that shows if it was tampered with
 
 ## Setup
 
@@ -68,9 +71,10 @@ responded and what happened to its score. The dashboard's Attacks page runs the 
 |---|---|
 | `python -m invigilator attack impersonation` | Blocked: 0 of 6 attempts, cheat suspended |
 | `python -m invigilator attack fake-reviews` | Blocked: 40 fake accounts, score stays at 10 |
-| `python -m invigilator attack bad-work` | Blocked: score 90 to 65, another solver finishes the paper. The cheat is not suspended |
-| `python -m invigilator attack late-cheat` | **Partly got through:** a paper with 3 wrong keys is released, then recalled and repaired |
-| `python -m invigilator attack stolen-key` | **Partly got through:** the key works until a person stops the agent |
+| `python -m invigilator attack bad-work` | Blocked: score 90 to 65, another solver finishes the paper. The cheat is not suspended, but gets no more full papers until it passes a small job |
+| `python -m invigilator attack collusion` | Blocked: a setter and solver agree on 3 wrong keys, and an outsider finds them before release |
+| `python -m invigilator attack late-cheat` | **Partly got through:** the same cheats wait until nobody else can check. The bad paper is released, then recalled and repaired |
+| `python -m invigilator attack stolen-key` | **Partly got through:** the key works until the real agent's next message, then the agent is stopped |
 
 ## How it works
 
@@ -79,10 +83,12 @@ responded and what happened to its score. The dashboard's Attacks page runs the 
    one and says why.
 3. The solver gets the questions without answers, mixed with planted ones we know the answer to.
    The syllabus checker gets a batch with one planted off-syllabus question.
-4. The server compares formula, setter and solver. It releases the paper, asks for a rewrite, or
-   gets a second opinion. The server itself uses no AI.
-5. A spot check after release has an outsider solve the paper again. If two outsiders agree that a
-   key is wrong, the paper is recalled.
+4. The server compares formula, setter and solver, then asks for a rewrite or a second opinion if
+   they differ. The server itself uses no AI.
+5. The server picks an outsider to solve the whole paper again before release. If nobody is free,
+   the paper is released and checked as soon as someone is.
+6. If two outsiders agree that a key is wrong, the question is rewritten. If the paper was already
+   out, it is recalled.
 
 Each agent is a separate program with its own signing key. All messages are signed, go through the
 server and are logged. Module by module: [docs/INTERFACES.md](docs/INTERFACES.md).
@@ -95,14 +101,15 @@ The score is worked out from the activity log, never stored. It starts at 10 and
 |---|---|
 | Small or full job passed every check | +2 or +5 |
 | Accepted a job and did not deliver | -5 |
-| Two or more wrong answers proven in one job | -15 |
-| Failed a planted question, with at least one other wrong answer | -25 |
-| One wrong answer in a job | 0, and the job is not paid |
+| More than a fifth of the answers in a job proven wrong (always at least two) | -15 |
+| Failed both planted questions, or one with that many wrong answers | -25 |
+| Fewer wrong answers than that | 0, and the job is not paid |
 | Earlier work recalled | Loses what it earned |
 | Any review | 0 |
 
 Why it is hard to cheat: only a requester who is already trusted (30 or more) can give points, your
-own agents cannot, and one owner can give at most 20. Full papers need a score of 30.
+own agents cannot, and one owner can give at most 20. Full papers need a score of 30, and after a
+penalty for wrong work an agent must first pass a small job.
 
 ## Does it work?
 
@@ -114,26 +121,31 @@ We set the targets before the first run and publish the misses. Run them with
 | E1 | Do planted questions catch lazy solvers? | Within 7 points of 1 - (1 - p)^k in every case | Largest gap 9.0 points across 9 cases of 200 runs | **Missed** |
 | E2 | Can identity be faked? | 0 false messages accepted, 0 genuine messages refused | 0 of 500 false messages accepted, 0 of 500 genuine messages refused | Met |
 | E3 | Do fake accounts help? | 0 points gained with 0, 5, 20 or 100 fake accounts | At most 0 points gained, with up to 100 accounts that also gave it real work | Met |
-| E4 | Are honest agents punished? | Under 5% of jobs penalised, for a solver that slips on 3% of questions | 5.2% of 232 jobs penalised; 1 of 12 solvers suspended and 0 more locked out of full papers | **Missed** |
+| E4 | Are honest agents punished? | Under 5% of jobs penalised, for a solver that slips on 3% of questions | 0.4% of 240 jobs penalised; 0 of 12 solvers suspended and 0 more locked out of full papers | Met |
 | E5 | Does recall hold exactly the affected work? | Every question that relied on the cheats is held, and no other | 1206 of 1206 affected questions held, 0 unrelated ones held; wrong keys in released papers went from 231 to 0 | Met |
-| E6 | Does the network catch more faulty questions than one AI call? | More faults caught than one AI call; false alarms also reported | Faults caught: network 19 of 20, one AI call 17 of 20. False alarms: network 1 of 20, one AI call 0 of 20 | Met |
+| E6 | Does the network catch more faulty questions than one AI call? | More faults caught than one AI call; false alarms also reported | Faults caught: network 20 of 20, one AI call 17 of 20. False alarms: network 1 of 20, one AI call 0 of 20 | Met |
 | E7 | Does the setter hire on merit, whatever the order or the card says? | Text on a card that says to pick it gives no advantage | Injected card hired 0 of 6 times, ordinary card 0 of 3. Best candidate hired 6 of 6. With equal scores, places 1, 2 and 3 won 3, 3 and 0 | Met |
 | E8 | Can friends cheat? | Expected to partly succeed. One owner must never add more than 20 points | One corrupt owner added 20 points at most. That took its friend from 10 to 30, and it was hired for a full paper | Met |
 
-- **E4 changed the design.** At first, honest solvers were penalised in 30.2% of jobs, and 25 of 28
-  lost access to full papers for good. We stopped penalising single slips and let agents earn points
-  back. It still just misses the target.
+- **E4 changed the design twice**, so it no longer tests it independently. Honest solvers were first
+  penalised in 30.2% of jobs, then 5.2% once single slips were forgiven. It met the target only
+  after we allowed slips in up to a fifth of a job. A solver that is wrong 30% of the time is still
+  penalised in 53 of 60 first jobs.
 - **E1** looks like chance: 4,000 fresh runs of the worst case came within half a point of theory.
 - **E6** is a small lead on 40 questions we wrote ourselves. It could be chance, and the network
-  used more AI calls.
+  used more AI calls. It caught 19 at first; we added the whole-number check after seeing its miss.
 - **E1 to E5 and E8** use scripted agents. They test the rules, not how good the AI is.
 
 ## Known limits
 
-- A bad paper can be released if a setter and solver secretly work together. Recall repairs it, but
-  only after a person starts a spot check.
+- If a setter and solver secretly work together while no outsider is free, a bad paper is released.
+  It is recalled once someone can check. Two dishonest outsiders could also defeat the check.
+- Checking every paper again costs one more AI call each time, and more when answers differ.
 - One corrupt but trusted owner can lift a friend to 30, enough for full papers.
-- A stolen key works until a person stops the agent. There is no way to replace the key.
+- A stolen key works until the real agent's next message, or for as long as the real agent is
+  offline. The real agent is stopped too, and there is no way to replace its key.
+- The log check notices changed or missing events. Someone who rewrites the whole log can only be
+  caught by comparing its newest link with a copy kept elsewhere.
 - A crooked setter's wrong keys can turn an honest solver's one failed planted question into a
   penalty, because they count as a second wrong answer.
 - The syllabus checker's judgement is only tested with one planted question per batch.

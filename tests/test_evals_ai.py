@@ -32,11 +32,14 @@ def test_dataset_is_what_it_says():
     for n, right in WRONG_KEY.items():
         assert checker.parse_answer(rows[f"wrong-{n}"]["answer"]) != right
         assert str(right) in rows[f"wrong-{n}"]["label"]
-    # Every fault gets past the formula check, so the AI checks have to find it
+    # All but one fault gets past the checks in code, so the AI checks have to find it
+    caught = []
     for q in rows.values():
         fields = {k: q[k] for k in ("text", "answer", "formula", "marks")}
-        assert checker.check_question(Question(topic="percentages", **fields)) == ""
+        if checker.check_question(Question(topic="percentages", **fields)):
+            caught.append(q["text"])
         assert bool(q["fault"]) == bool(q["label"])
+    assert len(caught) == 1 and "48" in caught[0]  # 30% of 48 bus seats
 
 
 def test_saved_replies_reproduce_the_published_results():

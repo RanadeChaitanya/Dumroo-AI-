@@ -67,7 +67,7 @@ All need the `X-Operator-Token` header, including reads, because they reveal ans
 | `GET /api/questions/{id}/trace` | `{question: QuestionView, events: [Event], ai_calls: [...]}` |
 | `POST /api/papers/{id}/spot-check` | Returns `{job_id}` |
 | `GET /api/attacks` | `[AttackReport]`, latest of each |
-| `POST /api/attacks/{name}` | Starts `impersonation`, `fake-reviews`, `bad-work`, `late-cheat` or `stolen-key` |
+| `POST /api/attacks/{name}` | Starts `impersonation`, `fake-reviews`, `bad-work`, `collusion`, `late-cheat` or `stolen-key` |
 | `GET /api/evals` | `[EvalResult]` |
 
 Errors are `{code, message}`.
@@ -90,27 +90,34 @@ prompt calls candidates `A`, `B` and `C`, and its code turns the choice back int
 In record and replay the server's randomness is seeded by purpose and attempt, so the prompts
 match; in live runs it is secure.
 
-## Recall
+## Outside checks and recall
 
-A spot check has a released paper solved again by an agent that never worked on it.
-`POST /api/papers/{id}/spot-check` (operator) starts one and returns `{job_id}`. Spot-check jobs
-are solver jobs whose `secret.purpose` is `spot` or `confirm`; planted questions are mixed in.
+Every finished paper is solved again by an agent whose owner had no part in it. The server chooses
+who. `POST /api/papers/{id}/spot-check` starts another check of a released paper. These are solver
+jobs whose `secret.purpose` is `spot` or `confirm`; planted questions are mixed in.
 
-1. Questions where the checker disagrees with the key become `held` (`question_held`).
-2. A second independent solver confirms. If it agrees with the key, the question is reinstated and
-   the checker was wrong. If both checkers agree with each other, the key is proven wrong. Anything
-   else is replaced with no penalty. With no second solver, held questions are replaced too.
-3. A proven wrong key recalls the paper (`paper_recalled`, status `recalled`). The setter and the
-   solver who approved it each get `work_wrong`; two or more proven questions suspend both. One is
-   treated as a slip: the job loses what it earned, with no further penalty.
-4. Every released question that relied on either of them is held, in every paper, and those jobs'
-   points are taken back (`work_recalled`). Questions the checkers confirmed are reinstated
-   (`question_reinstated`). Other affected papers get their own spot check.
-5. Bad questions become `replaced`, a new setter is hired and the paper is released again.
-   The status stays `recalled` until then.
+1. When all questions are approved, the paper becomes `verifying` and an outsider solves it. If
+   nobody is free it is released, and `Recall.tick` checks it as soon as someone is.
+2. Questions where the outsider disagrees with the key become `held`. A second outsider confirms. If
+   it agrees with the key, the first was wrong. If both outsiders agree, the key is proven wrong.
+   Anything else is replaced with no penalty, as it is when there is no second outsider.
+3. If the paper was already released, it is recalled (`paper_recalled`, status `recalled`). The
+   setter and solver behind a proven wrong key get `work_wrong`; two or more suspend both.
+4. Every question that relied on a suspended agent is held, in every paper, and its points are taken
+   back (`work_recalled`). Questions the outsiders confirm are reinstated.
+5. Bad questions are rewritten by a new setter, checked by an outsider and released. A paper is given
+   up after four setters.
 
 `GET /api/state` has `attack`: `{name, state}` with state `running`, `finished` or `failed`, or
 null if none was started from the dashboard.
+
+## Stolen keys and the log
+
+`Envelope.run` is picked at random when an agent's program starts. If an earlier run comes back after
+a newer one, two programs share the key, so the agent is stopped (`key_in_two_places`).
+
+Each event has a hash that also covers the hash before it, in `event_hashes`. `GET /api/log-check`
+returns `{events, first_bad, newest}`; `first_bad` is 0 if nothing was changed.
 
 ## Evals
 

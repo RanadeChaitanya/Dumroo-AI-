@@ -29,5 +29,5 @@ def test_caught_and_replaced_in_replay(monkeypatch):
     assert report.outcome == common.BLOCKED
     # One of its guesses matched a planted question, so it is penalised but not suspended
     assert (report.score_before, report.score_after, report.status_after) == (90, 65, "active")
-    assert "could be hired again" in report.explanation
+    assert "until it has passed a small job" in report.explanation
     assert "hired LazySolver" in said and "The paper is released" in said

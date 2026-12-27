@@ -106,8 +106,8 @@ def run(mode: str = "replay") -> EvalResult:
                  f" one AI call {len(alone & sound)} of {len(sound)}",
         met=caught > caught_alone, details=details,
         note=f"{verdict} A small sample of made-up questions, each judged once, so a gap of"
-             " two or three could be chance. The network made two AI calls per batch, not one. Its"
-             " formula check has nothing to find here, because every key matches its formula. It"
+             " two or three could be chance. The network made two AI calls per batch, not one. Every"
+             " key matches its formula, so comparing them finds nothing here. It"
              " used one solver; the real network asks a second before blaming anybody. The first"
              " version caught 19 of 20. We added the whole-number check after seeing the one it"
              " missed, 14.4 bus seats, so the last point is not independent evidence.")

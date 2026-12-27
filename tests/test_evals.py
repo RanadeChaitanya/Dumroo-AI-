@@ -57,11 +57,9 @@ def test_fake_accounts_earn_nothing_until_the_trust_rule_is_removed(monkeypatch)
 
 def test_a_solver_that_never_slips_is_never_punished(monkeypatch):
     monkeypatch.setattr(honest, "CAREER", 3)
-    monkeypatch.setattr(honest, "SLIP", 0)
-    perfect = honest.career(0)
+    perfect = honest.career(0, slip=0)
     assert perfect["penalised"] == 0 and len(perfect["slips"]) == 3
-    monkeypatch.setattr(honest, "SLIP", 1)
-    hopeless = honest.career(0)
+    hopeless = honest.career(0, slip=1)
     assert hopeless["penalised"] == 1 and hopeless["suspended"]
 
 

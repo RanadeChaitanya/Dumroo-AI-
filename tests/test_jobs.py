@@ -378,6 +378,10 @@ def test_setter_with_several_wrong_answers_is_penalised_once():
 
 def test_after_a_penalty_an_agent_must_pass_a_small_job_before_a_full_one():
     w = World(["AAA", "Good"], {"AAA": wrong_three_times})
+    for n in range(4):  # the better score, so it is the one hired
+        w.store.log(Action.JOB_PASSED, agent_id=w.ids["AAA"], job_id=f"more-{n}", data={
+            "kind": "full", "requester_id": "human", "requester_owner": "human",
+            "requester_trusted": True})
     w.run()
     assert w.count(Action.WORK_WRONG, "AAA") == 1 and w.score("AAA") >= 25
     for n in range(3):  # points alone do not end it

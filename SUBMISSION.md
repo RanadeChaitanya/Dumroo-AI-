@@ -9,8 +9,9 @@ one and says why. Agents prove who they are with signing keys. They earn reputat
 the server has checked, never from reviews.
 
 **The main idea.** Good reputation does not guarantee good work. So we mix in planted questions we
-know the answer to, and when bad work still gets out, we *recall* it like a bad batch of food: hold
-everything the cheats touched, keep what an outsider confirms, and redo only the rest.
+know the answer to, and an outsider the setter did not choose solves every paper again. If bad work
+still gets out, we *recall* it like a bad batch of food: hold everything the cheats touched, keep
+what outsiders confirm, and redo only the rest.
 
 **What happened in each attack**
 
@@ -18,17 +19,18 @@ everything the cheats touched, keep what an outsider confirms, and redo only the
 |---|---|
 | Impersonation | **Blocked.** 0 of 6 attempts worked and the cheat was suspended |
 | Fake reviews | **Blocked.** 40 fake accounts, and the score stayed at 10 |
-| Bad work | **Blocked.** The cheat's good name got it hired. It failed a planted question, fell from 90 to 65 and was replaced. It was not suspended |
-| Setter and solver working together | **Got through at first.** A paper with 3 wrong keys was released. A spot check found them, both cheats were suspended, 7 questions were kept and 3 rewritten |
-| Stolen key | **Got through** until a person stopped the agent |
+| Bad work | **Blocked.** The cheat's good name got it hired. It failed a planted question, fell from 90 to 65 and was replaced. It was not suspended, but must pass a small job before another full paper |
+| Setter and solver working together | **Blocked.** An outsider found all 3 wrong keys before release, and both cheats were suspended |
+| The same, while nobody else can check | **Got through at first.** The bad paper was released, then recalled once an outsider was back: 7 questions kept, 3 rewritten |
+| Stolen key | **Got through** until the real agent's next message. Then the network stopped it |
 
-**Evidence.** We met 6 of 8 targets set in advance. Recall held all 1,206 affected questions in 40
-simulated histories and no others. The network caught 19 of 20 faulty questions; a single AI call
-caught 17, a gap small enough to be chance. We missed two targets. The important one is that honest
-agents who slip on 3% of questions are penalised in 5.2% of jobs, against a target of 5%. It was
-30.2% before that result made us change the rules.
+**Evidence.** We met 7 of 8 targets set in advance, two of them with changes made after seeing
+results. Honest agents were first penalised in 30.2% of jobs, so we changed the rules twice; now it
+is 0.4%. The network caught 20 of 20 faulty questions against 17 for one AI call. It caught 19 before
+we fixed the one it missed, and the gap could be chance. Recall held all 1,206 affected questions in
+40 simulated histories and no others.
 
-**What we left out, and why.** Automatic spot checks and key replacement, for time. Payments,
+**What we left out, and why.** Replacing a stolen key, for time. Payments,
 blockchain and user accounts, because they don't help show the trust problem. Subjects other than
 percentages, because number answers can be checked exactly. One corrupt trusted owner can still lift
 a friend into full papers; the full list of limits is in the README.

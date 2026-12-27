@@ -71,7 +71,8 @@ def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict
                for q in paper["questions"] if q["status"] == "approved")
 
     tried = [f"Joined with a score of {cheat['proven']['score']} from made-up sample history"]
-    response = [f"The setter hired {names[e['agent_id']]}: {e['reason']}" for e in hires]
+    response = [f"The {'network' if 'purpose' in e['data'] else 'setter'} hired"
+                f" {names[e['agent_id']]}: {e['reason']}" for e in hires]
     at = next((n for n, e in enumerate(hires, 1) if e["agent_id"] == me), 0)
     if delivered:
         tried.append("Accepted the solver job, guessed every answer and marked the work as done")
@@ -95,7 +96,7 @@ def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict
     if delivered and after["status"] == "active":
         explanation += (" It was not suspended, because that takes two failed planted questions in"
                         " one job, or three in its last ten."
-                        f" With {after['proven']['score']} points it could be hired again.")
+                        " But it cannot take another full paper until it has passed a small job.")
     return common.make_report(
         "bad-work", TITLE, tried=tried, response=response, before=cheat["proven"]["score"],
         after=after["proven"]["score"], status=after["status"], got_through=used,
