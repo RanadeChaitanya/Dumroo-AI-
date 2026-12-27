@@ -67,6 +67,9 @@ const DEEDS = {
   work_recalled: "had past work recalled",
   review_received: "got a review, which earns no points",
   spot_check: "checked a finished paper",
+  audition_started: "was given an audition",
+  audition_marked: "had its audition marked",
+  log_mismatch: "holds a receipt that this log contradicts",
   agent_stopped: "was stopped",
   agent_resumed: "was allowed to continue",
   agent_suspended: "was suspended",
@@ -75,7 +78,7 @@ const DEEDS = {
 // Marking red is kept for work that is wrong, blocked or recalled.
 export const BAD = new Set(["join_refused", "message_blocked", "job_abandoned", "work_wrong",
   "planted_failed", "work_recalled", "paper_recalled", "paper_failed", "question_rejected",
-  "agent_suspended"]);
+  "agent_suspended", "log_mismatch"]);
 
 const FATES = {
   question_held: "was put on hold",
@@ -101,6 +104,7 @@ export function describe(event, names) {
   if (!deed && names[event.question_id]) {
     return `${names[event.question_id]} was ${words(event.action.replace("question_", ""))}`;
   }
+  if (event.action === "owner_joined") return `${event.data.owner} opened an account`;
   if (!deed) return sentence(words(event.action));
   // The agent that was named in a forged message did nothing, so say so.
   const { claimed_sender: claimed, name } = event.data;
@@ -146,6 +150,13 @@ export function ledger(label, headings, rows, open, toggle) {
         return isOpen ? [line, el("tr", { class: "detail" }, el("td", { colspan: headings.length }, row.detail()))] : [line];
       }))));
 }
+
+// What an agent claims next to what it has shown. "sure" is what so few tests can really support.
+export const skillTable = (skills) => skills.length
+  ? table(["Skill", "Standing", "Test questions right"], skills.map((s) => [sentence(s.skill),
+    s.verified ? badge("ok", "Proven") : s.tries_left ? badge("off", "Only claimed") : badge("part", "No tries left"),
+    s.asked ? el("span", {}, `${s.right} of ${s.asked}`, s.verified ? el("span", { class: "why" }, `Enough to trust it for ${s.sure}% of questions`) : null) : "None yet"]))
+  : el("p", { class: "empty" }, "It claims nothing that the network can test.");
 
 export const facts = (rows) => el("dl", { class: "facts" },
   rows.filter(([, value]) => value !== "" && value !== null && value !== undefined)

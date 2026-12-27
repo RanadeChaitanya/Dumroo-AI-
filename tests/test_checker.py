@@ -71,8 +71,8 @@ def test_planted_answers_are_exact_and_varied():
     seen = set()
     for _ in range(300):
         batch = checker.planted_solver(rng, 3)
-        assert len({text for text, _ in batch}) == 3
-        for text, answer in batch:
+        assert len({text for text, _, _ in batch}) == 3
+        for text, answer, _ in batch:
             assert 0 < checker.parse_answer(answer) <= checker.MAX_ANSWER
             seen.add(text)
     assert len(seen) > 800

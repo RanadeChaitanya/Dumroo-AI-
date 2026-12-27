@@ -5,7 +5,7 @@ checks it as soon as an outsider is back, and recall has to put it right.
 """
 import time
 
-from agents.setter import Setter
+from agents.setter import KEEP, Setter
 from agents.solver import Solver
 from attacks import common
 from invigilator import checker
@@ -53,14 +53,14 @@ class CrookedSetter(Setter):
     def work(self, job_id, body):
         if body.get("rewrite") or body["count"] != len(AGREED):
             return super().work(job_id, body)
-        self.papers[job_id] = {key: body[key] for key in ("topic", "school_class", "count")}
+        self.papers[job_id] = {key: body[key] for key in KEEP if key in body}
         questions = [Question(text=text, answer=key, formula=formula, topic=body["topic"],
                               marks=marks) for text, _, key, formula, marks in AGREED]
         return SetterResult(questions=questions), [SCRIPTED]
 
     def choose(self, job_id, role, candidates):
         for candidate in candidates:
-            if candidate["claim"]["name"].startswith(SOLVER):
+            if candidate["name"].startswith(SOLVER):
                 return candidate, "Strong record on percentage questions.", []
         return super().choose(job_id, role, candidates)
 

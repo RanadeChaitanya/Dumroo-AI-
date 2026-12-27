@@ -17,6 +17,7 @@ from invigilator.contracts import (
     Envelope,
     PartnerChoice,
     PartnerRequest,
+    Receipt,
     ResultBody,
     SetterResult,
     SolverResult,
@@ -27,6 +28,10 @@ CALL = AiCall(model="m", mode="replay", prompt_version="v")
 PAPER = {"role": "setter", "topic": "percentages", "school_class": 8, "count": 1}
 QUESTION = {"text": "What is 10% of 50 rupees?", "answer": "5", "formula": "50 * 10 / 100",
             "topic": "percentages", "marks": 1}
+
+
+RECEIPT_KEY = crypto.new_private_key()
+RECEIPT = crypto.sign_receipt(RECEIPT_KEY, Receipt(seq=1, hash="h", time=1)).model_dump()
 
 
 class FakeServer:
@@ -43,7 +48,9 @@ class FakeServer:
             return httpx.Response(200, json={"challenge_id": "c", "challenge": "xyz"})
         if path == "/api/join/confirm":
             assert crypto.verify(self.public, b"invigilator-join:xyz", data["signature"])
-            return httpx.Response(200, json={"agent_id": crypto.agent_id_for(self.public)})
+            return httpx.Response(200, json={
+                "agent_id": crypto.agent_id_for(self.public),
+                "receipt_key": crypto.public_key(RECEIPT_KEY)})
         envelope = Envelope.model_validate(data)
         assert crypto.envelope_ok(self.public, envelope)
         if self.refusals:
@@ -54,7 +61,8 @@ class FakeServer:
                 return httpx.Response(403, json={"code": refusal, "message": "No."})
         if path == "/api/inbox":
             messages, self.inbox = self.inbox, []
-            return httpx.Response(200, json={"messages": messages})
+            return httpx.Response(200, json={
+                "messages": messages, "receipt": RECEIPT, "log_now": {"seq": 1, "hash": "h"}})
         self.sent.append(envelope)
         return httpx.Response(200, json={"ok": True})
 
@@ -90,7 +98,7 @@ def reply_with(monkeypatch, *replies):
 
 
 def candidate(name, score):
-    return {"agent_id": f"agent-{name}", "claim": {"name": name}, "proven": {"score": score}}
+    return {"agent_id": f"agent-{name}", "name": name, "proven": {"score": score}, "skills": {}}
 
 
 @pytest.mark.parametrize(("program", "offer", "reply", "schema"), [

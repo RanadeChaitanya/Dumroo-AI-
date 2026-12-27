@@ -13,7 +13,7 @@ from agents.syllabus import SyllabusChecker
 from attacks.common import ATTACKS
 from invigilator import attack_runner
 from invigilator.app import create_app
-from invigilator.contracts import Action, NetworkError, Question, SetterResult
+from invigilator.contracts import Action, NetworkError, Question, SetterResult, Skill
 from invigilator.db import Store
 
 TOKEN = "operator-token-for-tests"
@@ -36,6 +36,8 @@ def join(server: TestClient, program: type[Agent], name: str) -> Agent:
     code = server.post("/api/invites", json={"owner": f"{name} Ltd"}, headers=OPERATOR)
     agent = program(name, server)
     agent.join(code.json()["code"])
+    server.app.state.store.log(Action.AUDITION_MARKED, agent_id=agent.agent_id,
+                               data={"skills": {skill: [5, 5] for skill in Skill}})
     return agent
 
 
@@ -52,9 +54,11 @@ def refused(call, *args) -> str:
 def operator_routes() -> list[tuple[str, str]]:
     """Read from the app itself, so a new route cannot be forgotten here."""
     app = create_app(Store(), mode="replay", demo=False, operator_token=TOKEN)
-    for_agents = {"/api/join", "/api/join/confirm", "/api/messages", "/api/inbox"}
+    for_agents = {"/api/join", "/api/join/confirm", "/api/join/waiting", "/api/messages",
+                  "/api/inbox"}
     return [(method, path) for path, methods in _api_paths(app.routes) for method in methods
-            if path not in for_agents]
+            if path not in for_agents and not path.startswith(("/api/me/", "/api/account/"))
+            and path != "/api/me"]  # those are for owners: see test_accounts
 
 
 def _api_paths(routes):
@@ -181,7 +185,7 @@ def test_the_audit_log_shows_points_and_links_and_only_what_is_new(server):
               "requester_owner": "human", "requester_trusted": True})
     log = server.get("/api/log", headers=OPERATOR).json()
     assert [(e["event"]["action"], e["change"], e["score"]) for e in log["events"]] == [
-        ("joined", 0, None), ("job_passed", 5, 15)]
+        ("joined", 0, None), ("audition_marked", 0, None), ("job_passed", 5, 15)]
     assert log["events"][-1]["hash"] == store.check_log()[1]
     newest = log["events"][-1]["event"]["seq"]
     assert server.get(f"/api/log?after={newest}", headers=OPERATOR).json()["events"] == []
@@ -223,7 +227,8 @@ def test_all_attacks_run_in_turn_and_a_failure_does_not_stop_the_rest(monkeypatc
         runner.start("collusion", "url")
     for n, name in enumerate(ATTACKS):
         wait_until(lambda n=n: len(PROGRAMS) > n)
-        assert (runner.state().name, runner.state().done, runner.state().total) == (name, n, 6)
+        assert (runner.state().name, runner.state().done, runner.state().total) == (
+            name, n, len(ATTACKS))
         PROGRAMS[n].over.set()
     wait_until(lambda: runner.state().state != "running")
     assert (runner.state().state, runner.state().failed) == ("failed", ["bad-work"])

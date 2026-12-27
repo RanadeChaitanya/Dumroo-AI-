@@ -1,13 +1,13 @@
 """Checks that questions suit the class and topic."""
 from agents.base import Agent
-from invigilator.contracts import Role, SyllabusResult
+from invigilator.contracts import Role, Skill, SyllabusResult
 
 
 class SyllabusChecker(Agent):
     role = Role.SYLLABUS
     model = "gemini-3.5-flash-lite"
     description = "Checks that maths questions fit the class, topic and marks."
-    skills = ["percentages", "school syllabus"]
+    skills = [*Skill, "school syllabus"]
     best_for = "Spotting questions that are off the topic or too advanced"
     not_for = "Checking whether answers are correct"
 

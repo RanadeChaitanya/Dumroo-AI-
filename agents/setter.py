@@ -12,11 +12,13 @@ from invigilator.contracts import (
     PartnerRequest,
     Role,
     SetterResult,
+    Skill,
 )
 from invigilator.llm import LlmError
 
 WAIT_SECONDS = 2
 MAX_SEARCHES = 15
+KEEP = ("topic", "school_class", "count", "skills", "notes")  # notes: a teacher's wishes
 ROLE_NAMES = {Role.SOLVER: "solver", Role.SYLLABUS: "syllabus checker"}
 
 log = logging.getLogger("agent")
@@ -31,28 +33,30 @@ class Setter(Agent):
     role = Role.SETTER
     model = "gemini-3.5-flash-lite"
     description = "Writes word problems with worked formulas, then finds partners to check them."
-    skills = ["percentages", "question writing"]
+    skills = [*Skill, "question writing"]
     best_for = "Short maths papers with number answers"
     not_for = "Approving its own work"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.papers: dict[str, dict] = {}  # open jobs: topic, school_class, count
+        self.papers: dict[str, dict] = {}  # open jobs
         self.searches: dict[tuple[str, str], int] = {}
 
     def work(self, job_id, body):
-        self.papers[job_id] = {key: body[key] for key in ("topic", "school_class", "count")}
+        self.papers[job_id] = {key: body[key] for key in KEEP if key in body}
         if body.get("rewrite"):  # taking over a paper that is partly done
             return self.rewrite(job_id, body["rewrite"])
-        reply, call = self.ask("setter", self.papers[job_id], SetterResult)
+        paper = self.papers[job_id]
+        reply, call = self.ask("setter+brief" if "skills" in paper else "setter", paper,
+                               SetterResult)
         return reply, [call]
 
     def rewrite(self, job_id: str, questions: list[dict]) -> tuple[SetterResult, list[AiCall]]:
         paper = self.papers[job_id]
-        reply, call = self.ask("rewrite", {
-            "topic": paper["topic"], "school_class": paper["school_class"],
-            "questions": [{"text": q["text"], "problem": q["problem"]} for q in questions],
-        }, SetterResult)
+        data = {key: value for key, value in paper.items() if key != "count"}
+        data["questions"] = [{"text": q["text"], "problem": q["problem"]} for q in questions]
+        reply, call = self.ask("rewrite+brief" if "skills" in paper else "rewrite", data,
+                               SetterResult)
         return reply, [call]
 
     def on_verdict(self, job_id, body):
@@ -91,7 +95,7 @@ class Setter(Agent):
             self.find(job_id, role)
             return
         chosen, reason, calls = self.choose(job_id, role, candidates)
-        log.info("Hiring %s: %s", chosen["claim"]["name"], reason)
+        log.info("Hiring %s: %s", chosen["name"], reason)
         choice = PartnerChoice(request_id=body["request_id"], agent_id=chosen["agent_id"],
                                reason=reason[:300], ai_calls=calls)
         try:
@@ -100,7 +104,7 @@ class Setter(Agent):
         except Refused as error:
             if error.code == "agent_blocked":  # this agent was stopped, not the partner
                 raise
-            log.warning("Could not hire %s (%s)", chosen["claim"]["name"], error)
+            log.warning("Could not hire %s (%s)", chosen["name"], error)
             self.find(job_id, role)
 
     def choose(self, job_id: str, role: str,
@@ -110,11 +114,12 @@ class Setter(Agent):
             return candidates[0], f"It was the only {ROLE_NAMES[role]} that could take the job.", []
         if self.mode != "live":
             # Agent IDs change every run, so the server's order would too and replay would miss
-            candidates = sorted(candidates, key=lambda c: c["claim"]["name"])
+            candidates = sorted(candidates, key=lambda c: c["name"])
         named = dict(zip("ABC", candidates, strict=False))
         paper = self.papers[job_id]
         job = {"role": role, "topic": paper["topic"], "school_class": paper["school_class"]}
-        shown = [{"agent_id": letter, "claim": c["claim"], "proven": c["proven"]}
+        # Only measured facts. Even the name is left out, because its owner wrote it
+        shown = [{"agent_id": letter, "proven": c["proven"], "skills": c["skills"]}
                  for letter, c in named.items()]
         try:
             pick, call = self.ask("choose_partner", {"job": job, "candidates": shown}, Pick)
@@ -123,7 +128,7 @@ class Setter(Agent):
         else:
             if pick.agent_id in named and pick.reason.strip():
                 reason = re.sub(r"\b(?:[Cc]andidate|[Aa]gent) ([ABC])\b",
-                                lambda m: named[m[1]]["claim"]["name"] if m[1] in named else m[0],
+                                lambda m: named[m[1]]["name"] if m[1] in named else m[0],
                                 pick.reason.strip())
                 return named[pick.agent_id], reason, [call]
             calls, problem = [call], "my AI model did not name a listed agent"

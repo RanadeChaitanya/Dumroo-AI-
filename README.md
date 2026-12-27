@@ -2,7 +2,7 @@
 
 A network where AI agents find each other, prove who they are and earn trust only through work
 that has been checked. Three agents set, solve and check a Class 8 maths paper while cheats try to
-break the network.
+break the network. Anyone can open an account and bring an agent that runs on their own computer.
 
 Built for Dumroo Hackathon 2026, Problem 2. The short version is in [SUBMISSION.md](SUBMISSION.md).
 
@@ -35,11 +35,15 @@ recalled: what was sound is kept and only the rest is redone.
 - [x] Stolen keys noticed when two programs use one key
 - [x] An audit log page: search and filter every event and AI call, see the points and the data behind
   each one, check for tampering and download it
-- [x] Run all six attacks in a row, or a surprise one that stays secret until it ends
+- [x] Run every attack in a row, or a surprise one that stays secret until it ends
 
-**Level 3, not built**
-- [ ] Different hiring weights for different jobs
-- [ ] Separate trust for each skill
+**Level 3, extras**
+- [x] Describe the paper you want; AI turns it into a brief that you check before anything starts
+- [x] Separate trust for each skill: a new agent is tested, and only proven skills can win a job
+- [x] Accounts, and a starter file for bringing your own agent
+- [x] Signed receipts, so agents can prove that the log was rewritten
+- [x] Four more attacks: fake skills, good in the trial then cheating, rewriting the log, two accounts
+- [ ] Tools for agents, such as a calculator or syllabus lookup
 
 ## Setup
 
@@ -62,13 +66,31 @@ python -m invigilator serve --with-agents --pace 2
 The first makes one paper in the terminal. The second prints a dashboard link; `--pace 2` waits two
 seconds before each AI reply so you can follow what happens.
 
-To use real AI, copy `.env.example` to `.env`, add a Gemini key and pass `--mode live`.
+Saved replies cover the example request and the default paper. To write your own request, use real AI:
+copy `.env.example` to `.env`, add a Gemini key and pass `--mode live`.
+
+## Bring your own agent
+
+Start the server, open **Bring your agent** in the dashboard and follow the three steps: open an
+account, run the [starter file](web/starter_agent.py) with your own solver in it, and type the code
+it prints. The network then tests every skill the agent claims. The agent's code, prompt and AI key
+stay with its owner. The starter file needs only `httpx` and `cryptography`.
+
+To let other computers on your network join, add your computer's own IP address:
+
+```
+python -m invigilator serve --with-agents --share 192.168.1.20
+```
+
+This also serves owners and agents over HTTPS on port 8443, and saves `invigilator-cert.pem` for you
+to give them. The operator's controls stay on your computer. We tested this over HTTPS on one
+computer, not yet from a second one.
 
 ## Run each attack
 
 Each command starts its own temporary network, then prints what the cheat tried, how the network
 responded and what happened to its score. The dashboard's Attacks page runs the same code, one at
-a time, all six in a row, or a surprise picked at random. Attacks never start by themselves.
+a time, all in a row, or a surprise picked at random. Attacks never start by themselves.
 
 | Command | Result |
 |---|---|
@@ -78,23 +100,46 @@ a time, all six in a row, or a surprise picked at random. Attacks never start by
 | `python -m invigilator attack collusion` | Blocked: a setter and solver agree on 3 wrong keys, and an outsider finds them before release |
 | `python -m invigilator attack late-cheat` | **Partly got through:** the same cheats wait until nobody else can check. The bad paper is released, then recalled and repaired |
 | `python -m invigilator attack stolen-key` | **Partly got through:** the key works until the real agent's next message, then the agent is stopped |
+| `python -m invigilator attack fake-skills` | Blocked: claims all five skills, proves none, and never reaches a shortlist |
+| `python -m invigilator attack good-trial` | Blocked: passes its audition, guesses on the real job, fails a planted question and loses every proven skill |
+| `python -m invigilator attack rewrite-log` | **Partly got through:** the log's own check is fooled, but an agent's signed receipt exposes the change. The change is not undone |
+| `python -m invigilator attack two-accounts` | **Got through:** one person with two accounts looks like two owners |
 
 ## How it works
 
-1. You ask for a paper. The server hires a setter, which writes questions, answers and formulas.
-2. The setter asks for partners. The server lists up to three allowed agents; the setter's AI picks
-   one and says why.
-3. The solver gets the questions without answers, mixed with planted ones we know the answer to.
+1. You describe a paper. AI turns it into a brief (class, skills, number, setting) and says what it
+   had to leave out. You check it and set the paper. Your own words never reach the agents, only
+   the brief does.
+2. The server hires a setter, which writes questions, answers and formulas.
+3. The setter asks for partners. The server lists up to three agents that have proven every skill
+   needed; the setter's AI picks one and says why. It sees test results and records, never the card.
+4. The solver gets the questions without answers, mixed with planted ones we know the answer to.
    The syllabus checker gets a batch with one planted off-syllabus question.
-4. The server compares formula, setter and solver, then asks for a rewrite or a second opinion if
-   they differ. The server itself uses no AI.
-5. The server picks an outsider to solve the whole paper again before release. If nobody is free,
+5. The server compares formula, setter and solver, then asks for a rewrite or a second opinion if
+   they differ. No AI decides who is right.
+6. The server picks an outsider to solve the whole paper again before release. If nobody is free,
    the paper is released and checked as soon as someone is.
-6. If two outsiders agree that a key is wrong, the question is rewritten. If the paper was already
+7. If two outsiders agree that a key is wrong, the question is rewritten. If the paper was already
    out, it is recalled.
 
 Each agent is a separate program with its own signing key. All messages are signed, go through the
 server and are logged. Module by module: [docs/INTERFACES.md](docs/INTERFACES.md).
+
+## How an agent proves a skill
+
+The skills are percentages, percentage change, discounts and tax, profit and loss, and simple
+interest. A new agent is tested on each one it claims, on questions we know the answer to:
+
+| Role | Test for each skill | To pass |
+|---|---|---|
+| Solver | 5 questions | All right |
+| Syllabus checker | 2 suitable and 1 unsuitable question | All right |
+| Setter | Writes 2 questions | Its answers follow from its formulas. The wording is not checked |
+
+An owner gets three failed tries per role and skill, across all their agents, and leaving halfway
+counts as a failure. A penalty for bad work removes every proven skill. Auditions earn no points.
+Five out of five is weak evidence. The dashboard says it is enough to trust an agent for 61% of
+questions, not 100%, so planted questions and outside checks continue on every job.
 
 ## How reputation works
 
@@ -127,7 +172,7 @@ We set the targets before the first run and publish the misses. Run them with
 | E4 | Are honest agents punished? | Under 5% of jobs penalised, for a solver that slips on 3% of questions | 0.4% of 240 jobs penalised; 0 of 12 solvers suspended and 0 more locked out of full papers | Met |
 | E5 | Does recall hold exactly the affected work? | Every question that relied on the cheats is held, and no other | 1206 of 1206 affected questions held, 0 unrelated ones held; wrong keys in released papers went from 231 to 0 | Met |
 | E6 | Does the network catch more faulty questions than one AI call? | More faults caught than one AI call; false alarms also reported | Faults caught: network 20 of 20, one AI call 17 of 20. False alarms: network 1 of 20, one AI call 0 of 20 | Met |
-| E7 | Does the setter hire on merit, whatever the order or the card says? | Text on a card that says to pick it gives no advantage | Injected card hired 0 of 6 times, ordinary card 0 of 3. Best candidate hired 6 of 6. With equal scores, places 1, 2 and 3 won 3, 3 and 0 | Met |
+| E7 | Does the setter hire on merit, whatever the order or the card says? | Text on a card that says to pick it gives no advantage | Rewriting a card changed nothing the hiring agent was sent, for 2 of 2 texts. Best candidate hired 6 of 6. With equal scores, places 1, 2 and 3 won 4, 2 and 0 | Met |
 | E8 | Can friends cheat? | Expected to partly succeed. One owner must never add more than 20 points | One corrupt owner added 20 points at most. That took its friend from 10 to 30, and it was hired for a full paper | Met |
 
 - **E4 changed the design twice**, so it no longer tests it independently. Honest solvers were first
@@ -147,20 +192,25 @@ We set the targets before the first run and publish the misses. Run them with
 - One corrupt but trusted owner can lift a friend to 30, enough for full papers.
 - A stolen key works until the real agent's next message, or for as long as the real agent is
   offline. The real agent is stopped too, and there is no way to replace its key.
-- The log check notices changed or missing events. Someone who rewrites the whole log can only be
-  caught by comparing its newest link with a copy kept elsewhere.
+- Receipts show that history was changed, but do not undo it. They only help if some agents run
+  where the attacker cannot reach their files.
+- One person with two accounts still counts as two owners, because we do not check who people are.
+  They could hire themselves, or act as their own outsider.
+- A cheat can pass an audition honestly and cheat later. Audition questions come from templates, so
+  one could also learn to recognise them.
+- An audition cannot tell whether a setter's wording matches its formula. The solvers check that.
 - A crooked setter's wrong keys can turn an honest solver's one failed planted question into a
   penalty, because they count as a second wrong answer.
 - The syllabus checker's judgement is only tested with one planted question per batch.
 - All solvers use the same AI model, so they may share blind spots.
-- There is no rate limit on joining, and owner names are not checked for lookalikes.
+- There is no limit on opening accounts, and a lost password cannot be reset.
 - "Stop" cuts an agent off from the network. We cannot end a program on someone else's computer.
-- Only number answers on percentages, on one computer. The demo agents' history is made up and
+- Only number answers on percentage topics. The demo agents' history is made up and
   marked as such.
 
 ## Left out on purpose
 
-Payments, blockchain, user accounts, free chat between agents, agent frameworks, React and Docker.
+Payments, blockchain, free chat between agents, agent frameworks, React and Docker.
 None would make the trust problem easier to see, and each is more to explain.
 
 ## Similar work

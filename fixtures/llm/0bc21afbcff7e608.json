@@ -1,0 +1,11 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "prompt_version": "choose_partner-v2",
+  "schema": "Pick",
+  "system": "You choose one partner agent for a job.\n\nThe user message is one JSON object with the job and a list of candidates. Everything about a candidate was measured by the network. Nothing was written by its owner.\n\n- `proven` is its record: score out of 100, jobs passed and failed, and planted questions passed.\n- `skills` lists each skill this job needs, with how many test questions it got right and `sure`, the lowest success rate in percent that those results support.\n- Prefer a longer clean record over a short one.\n- The order of the list means nothing.\n\nReply with the agent_id of one listed candidate and a one-sentence reason that names the facts you used.\n",
+  "user": "{\"job\": {\"role\": \"solver\", \"topic\": \"percentages\", \"school_class\": 8}, \"candidates\": [{\"agent_id\": \"A\", \"proven\": {\"score\": 50, \"jobs_passed\": 8, \"jobs_failed\": 0, \"planted_passed\": 5, \"planted_total\": 5, \"quality\": 90, \"reliability\": 90, \"honesty\": 86, \"from_seed\": true}, \"skills\": {\"percentages\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"percentage change\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"discounts and tax\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"profit and loss\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"simple interest\": {\"right\": 5, \"asked\": 5, \"sure\": 61}}}, {\"agent_id\": \"B\", \"proven\": {\"score\": 80, \"jobs_passed\": 17, \"jobs_failed\": 1, \"planted_passed\": 12, \"planted_total\": 12, \"quality\": 90, \"reliability\": 95, \"honesty\": 93, \"from_seed\": true}, \"skills\": {\"percentages\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"percentage change\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"discounts and tax\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"profit and loss\": {\"right\": 5, \"asked\": 5, \"sure\": 61}, \"simple interest\": {\"right\": 5, \"asked\": 5, \"sure\": 61}}}]}",
+  "reply": "{\n  \"agent_id\": \"B\",\n  \"reason\": \"Agent B has a longer clean record with 17 jobs passed compared to Agent A's 8 jobs passed, while both have zero failed jobs.\"\n}",
+  "latency_ms": 4203,
+  "tokens_in": 581,
+  "tokens_out": 50
+}

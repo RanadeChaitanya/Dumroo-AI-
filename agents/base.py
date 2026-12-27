@@ -4,6 +4,7 @@ Each agent is its own program. Subclasses say how to do the work; cheats can ove
 """
 import json
 import logging
+import random
 import secrets
 import time
 from collections import deque
@@ -21,6 +22,7 @@ from invigilator.contracts import (
     CardClaim,
     Envelope,
     MessageType,
+    Receipt,
     ResultBody,
     Role,
 )
@@ -31,6 +33,7 @@ PROMPT_VERSION = "v2"
 POLL_SECONDS = {"replay": 0.2}  # other modes: once a second
 BLOCKED_SECONDS = 5
 GIVE_UP_SECONDS = 120
+MAX_RECEIPTS = 200
 
 log = logging.getLogger("agent")
 Reply = TypeVar("Reply", bound=BaseModel)
@@ -65,6 +68,9 @@ class Agent:
         self._key = crypto.new_private_key()  # stays in this process, never logged or saved
         self._run = secrets.token_urlsafe(16)  # lets the server notice a second copy of the key
         self._waiting: deque[dict] = deque()
+        self.receipt_key = self.waiting_code = ""
+        self.log_changed = False
+        self.receipts: list[Receipt] = []  # signed proof of what the server's log said, and when
 
     # Talking to the server
 
@@ -79,13 +85,23 @@ class Agent:
             code, message = f"http_{response.status_code}", "The server refused this request."
         raise Refused(code, message)
 
-    def join(self, invite: str) -> None:
+    def join(self, invite: str = "") -> None:
+        """Without an invite, wait until a signed-in owner approves this agent's key."""
         begun = self._post("/api/join", {
             "public_key": crypto.public_key(self._key), "invite": invite,
             "claim": self.claim.model_dump(mode="json")})
         proof = crypto.sign(self._key, b"invigilator-join:" + begun["challenge"].encode())
-        self.agent_id = self._post("/api/join/confirm", {
-            "challenge_id": begun["challenge_id"], "signature": proof})["agent_id"]
+        joined = self._post("/api/join/confirm", {
+            "challenge_id": begun["challenge_id"], "signature": proof})
+        self.agent_id = crypto.agent_id_for(crypto.public_key(self._key))
+        self.receipt_key = joined["receipt_key"]
+        if code := joined.get("code"):
+            self.waiting_code = code
+            log.info("Waiting for my owner. Sign in at %s and approve the code %s",
+                     self.client.base_url.join("/owner.html"), code)
+            while self._post("/api/join/waiting", {"code": code})["waiting"]:
+                self.sleep(2)
+            self._waiting.extend(self.poll())  # refused if the code expired instead
         log.info("%s joined as %s", self.claim.name, self.agent_id)
 
     def seal(self, type: MessageType, body: dict, job_id: str = "",
@@ -119,7 +135,28 @@ class Agent:
                     raise
 
     def poll(self) -> list[dict]:
-        return self._post("/api/inbox", self.seal(MessageType.POLL, {}))["messages"]
+        shown = random.choice(self.receipts) if self.receipts else None
+        reply = self._post("/api/inbox", self.seal(
+            MessageType.POLL, {"receipt": shown.model_dump()} if shown else {}))
+        self._compare(shown, reply["log_now"])
+        self._keep(reply["receipt"])
+        return reply["messages"]
+
+    def _keep(self, given: dict) -> None:
+        receipt = Receipt.model_validate(given)
+        if not crypto.receipt_ok(self.receipt_key, receipt):
+            log.error("The server gave a receipt that it did not sign")
+        elif not self.receipts or receipt.seq != self.receipts[-1].seq:
+            self.receipts.append(receipt)
+            if len(self.receipts) > MAX_RECEIPTS:
+                del self.receipts[1]  # the first covers the most history
+
+    def _compare(self, shown: Receipt | None, log_now: dict | None) -> None:
+        """This agent checks for itself, because a dishonest server would not report itself."""
+        if shown and not self.log_changed and (log_now is None or log_now["hash"] != shown.hash):
+            self.log_changed = True
+            log.error("The server's log was changed. It signed entry %d as %s, and now says %s",
+                      shown.seq, shown.hash, log_now and log_now["hash"])
 
     def run(self) -> None:
         """Read the inbox until the server has been unreachable for two minutes."""
@@ -188,6 +225,7 @@ class Agent:
 
     def ask(self, prompt: str, data: dict, schema: type[Reply]) -> tuple[Reply, AiCall]:
         """Outside text travels only inside `data`, never in the instructions."""
-        system = (PROMPTS / f"{prompt}.txt").read_text(encoding="utf-8")
+        system = "\n".join((PROMPTS / f"{part}.txt").read_text(encoding="utf-8")
+                           for part in prompt.split("+"))
         return llm.ask(system, json.dumps(data, ensure_ascii=False), schema, model=self.model,
                        prompt_version=f"{prompt}-{PROMPT_VERSION}", mode=self.mode)

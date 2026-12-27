@@ -6,10 +6,11 @@ import json
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from invigilator.contracts import Envelope
+from invigilator.contracts import Envelope, Receipt
 
 # Keeps a message signature from ever being valid as a join signature, and the reverse
 MESSAGE_PREFIX = b"invigilator-message:"
+RECEIPT_PREFIX = b"invigilator-receipt:"
 
 
 def _encode(raw: bytes) -> str:
@@ -66,3 +67,15 @@ def seal(private: str, envelope: Envelope) -> Envelope:
 
 def envelope_ok(public: str, envelope: Envelope) -> bool:
     return verify(public, _signed_bytes(envelope), envelope.signature)
+
+
+def _receipt_bytes(receipt: Receipt) -> bytes:
+    return RECEIPT_PREFIX + canonical(receipt.model_dump(exclude={"signature"}))
+
+
+def sign_receipt(private: str, receipt: Receipt) -> Receipt:
+    return receipt.model_copy(update={"signature": sign(private, _receipt_bytes(receipt))})
+
+
+def receipt_ok(public: str, receipt: Receipt) -> bool:
+    return verify(public, _receipt_bytes(receipt), receipt.signature)

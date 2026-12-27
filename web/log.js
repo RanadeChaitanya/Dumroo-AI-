@@ -5,8 +5,8 @@ import { BAD, badge, clock, describe, el, facts, ledger, plural, render, role, s
 const HEADINGS = [{ text: "What happened" }, { text: "Why" , minor: true }, { text: "Points" }, { text: "Time" }];
 const KINDS = {
   hiring: ["Hiring", ["paper_requested", "shortlisted", "hired", "job_accepted", "job_declined"]],
-  checks: ["Work and checks", ["result_received", "question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "planted_passed", "planted_failed", "spot_check", "job_passed", "work_wrong", "job_abandoned", "work_recalled", "paper_released", "paper_failed", "paper_recalled"]],
-  identity: ["Identity and messages", ["joined", "join_refused", "message_accepted", "message_blocked", "review_received", "agent_suspended"]],
+  checks: ["Work and checks", ["audition_started", "audition_marked", "result_received", "question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "planted_passed", "planted_failed", "spot_check", "job_passed", "work_wrong", "job_abandoned", "work_recalled", "paper_released", "paper_failed", "paper_recalled"]],
+  identity: ["Identity and messages", ["joined", "join_refused", "message_accepted", "message_blocked", "review_received", "agent_suspended", "owner_joined", "log_mismatch"]],
   people: ["Stops and resumes", ["agent_stopped", "agent_resumed", "agent_suspended", "network_stopped", "network_resumed"]],
   ai: ["AI calls", []],
 };
@@ -71,12 +71,17 @@ async function check() {
   } catch (error) {
     return render(health, error.message, () => el("p", { class: "error" }, error.message));
   }
+  const holders = Object.values(found.holders);
+  const against = holders.filter((h) => !h.fits).length;
   render(health, found, () => [
-    found.first_bad ? badge("bad", "Tampered with") : badge("ok", "Not tampered with"),
+    found.first_bad || against ? badge("bad", "Tampered with") : badge("ok", "Not tampered with"),
     el("p", {}, found.first_bad ? `Entry ${found.first_bad} was changed or removed after it was written.`
+      : against ? `${plural(against, "agent")} ${against === 1 ? "holds a signed receipt" : "hold signed receipts"} that this log contradicts.`
       : `All ${plural(found.events, "entry").replace("entrys", "entries")} are as they were written.`),
     el("button", { id: "log-check", type: "button", class: "quiet", onclick: check }, "Check again"),
-    found.newest ? el("p", { class: "hint" }, `Newest link ${found.newest.slice(0, 16)}. Keep a copy elsewhere, because rewriting the whole log would change it.`) : ""]);
+    el("p", { class: "hint" }, holders.length && !against
+      ? `${plural(holders.length, "agent")} ${holders.length === 1 ? "keeps" : "keep"} signed receipts of this log, and they all match. Rewriting it would contradict them.`
+      : holders.length ? "" : "No agent holds a receipt yet, so a complete rewrite would go unnoticed.")]);
 }
 
 const what = (row) => row.call ? `${state.names[row.call.agent_id] ?? row.call.agent_id} ${row.call.mode === "scripted" ? "followed a script, no AI" : "asked the AI"}`
@@ -171,6 +176,10 @@ function detail(row) {
 function value_(value) {
   if (Array.isArray(value)) return value.map((v) => v?.name ? `${v.name} (${v.score})` : value_(v)).join(", ") || "None";
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  // Audition results: skill, then right and asked
+  if (value && typeof value === "object" && Object.values(value).every((v) => Array.isArray(v) && v.length === 2)) {
+    return Object.entries(value).map(([skill, [right, asked]]) => `${skill} ${right} of ${asked}`).join(", ");
+  }
   if (value && typeof value === "object") return JSON.stringify(value);
   return state.names[value] ?? (["setter", "solver", "syllabus"].includes(value) ? role(value) : String(value));
 }

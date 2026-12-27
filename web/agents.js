@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { bar, clock, describe, dot, el, facts, plural, render, role, standing, steps, table } from "./dom.js";
+import { bar, clock, describe, dot, el, facts, plural, render, role, skillTable, standing, steps, table } from "./dom.js";
 
 const PERMISSIONS = {
   write_questions: "Write questions",
@@ -9,7 +9,7 @@ const PERMISSIONS = {
   submit_syllabus_review: "Hand in a syllabus review",
 };
 
-let list, card, ask, history = null, wanted = "", problem = "", showAll = false;
+let list, card, ask, history = null, wanted = "", problem = "", refusal = "", showAll = false, latest;
 
 export function setup(section, openDialog) {
   ask = openDialog;
@@ -20,6 +20,7 @@ export function setup(section, openDialog) {
 }
 
 export function show(state, id) {
+  latest = state;
   const agent = state.agents.find((a) => a.agent_id === id) ?? state.agents[0];
   // Forty fake accounts would bury the agents that matter
   const idle = (a) => a !== agent && !a.online && a.status === "active" && !a.proven.jobs_passed && !a.proven.jobs_failed;
@@ -34,7 +35,7 @@ export function show(state, id) {
   // Reload the history whenever this agent or its record changes.
   const key = JSON.stringify([agent.agent_id, agent.proven, agent.status]);
   if (key !== wanted) load(key, agent.agent_id, state);
-  render(card, [agent, history, problem], () => cardFor(agent, state.names));
+  render(card, [agent, history, problem, refusal], () => cardFor(agent, state.names));
 }
 
 async function load(key, id, state) {
@@ -53,7 +54,7 @@ async function load(key, id, state) {
 function roster(agents, chosen) {
   const cell = (minor, ...content) => el("td", { class: minor ? "minor" : undefined }, ...content);
   return el("div", { class: "scroll panel", tabindex: "0", role: "region", "aria-label": "Agents" }, el("table", { class: "ledger" },
-    el("thead", {}, el("tr", {}, [["Agent"], ["Status"], ["Score"], ["Trend", 1], ["Jobs", 1], ["Planted", 1]].map(([text, minor]) =>
+    el("thead", {}, el("tr", {}, [["Agent"], ["Status"], ["Score"], ["Trend", 1], ["Jobs", 1], ["Proven skills", 1]].map(([text, minor]) =>
       el("th", { scope: "col", class: minor ? "minor" : undefined }, text)))),
     el("tbody", {}, agents.map((a) => {
       const href = `#agents/${encodeURIComponent(a.agent_id)}`;
@@ -64,7 +65,7 @@ function roster(agents, chosen) {
         cell(0, el("span", { class: "scored" }, el("span", { class: "score" }, String(a.proven.score)), bar(a.proven.score, a.status === "active" ? "" : "off"))),
         cell(1, steps(a.trend)),
         cell(1, `${a.proven.jobs_passed} passed`, a.proven.jobs_failed ? el("span", { class: "why" }, `${a.proven.jobs_failed} failed`) : null),
-        cell(1, a.proven.planted_total ? `${a.proven.planted_passed} of ${a.proven.planted_total}` : "None yet"));
+        cell(1, `${a.skills.filter((s) => s.verified).length} of ${a.skills.length}`));
     }))));
 }
 
@@ -95,8 +96,14 @@ function cardFor(agent, names) {
         el("div", {}, el("dt", {}, name), el("dd", {}, bar(value ?? 0), value === null ? "Not tested" : `${value}%`)))),
       proven.jobs_passed + proven.jobs_failed < 5
         ? el("p", { class: "hint" }, "With little work behind them, the percentages start near 50.") : null),
+    el("section", {}, el("h3", {}, "What it has proven"),
+      el("p", { class: "hint" }, "From auditions and planted questions. Only proven skills can win a job."),
+      skillTable(agent.skills),
+      agent.status === "active" && agent.skills.some((s) => !s.verified && s.tries_left)
+        ? el("button", { id: "audition", class: "plain", type: "button", onclick: () => audition(agent.agent_id) }, "Test the unproven skills") : null,
+      refusal ? el("p", { class: "error", role: "alert" }, refusal) : null),
     el("section", { class: "claimed" }, el("h3", {}, "What its owner claims"),
-      el("p", { class: "hint" }, "Nobody has checked this."),
+      el("p", { class: "hint" }, "Nobody has checked this, and hiring agents never see it."),
       el("p", { class: "quote" }, claim.description || "No description."),
       facts([["Skills", claim.skills.join(", ")], ["Classes", claim.classes.join(", ")],
         ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", claim.model]])),
@@ -106,6 +113,16 @@ function cardFor(agent, names) {
           el("strong", {}, allowed.has(code) ? "Allowed" : "Refused"), text)))),
     el("section", {}, el("h3", {}, "How its score changed"), scoreHistory(names)),
   ];
+}
+
+async function audition(id) {
+  try {
+    await api.post(`/api/agents/${encodeURIComponent(id)}/audition`);
+    refusal = "";
+  } catch (error) {
+    refusal = error.message;
+  }
+  show(latest, id);
 }
 
 function scoreHistory(names) {

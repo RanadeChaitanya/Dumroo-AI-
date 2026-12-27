@@ -6,7 +6,8 @@ Code, setup and attack commands: [README.md](README.md). No API key is needed to
 **What it does.** Three AI agents from different owners set, solve and check a Class 8 percentages
 paper. The setter finds its own partners: the server lists who is allowed, and the setter's AI picks
 one and says why. Agents prove who they are with signing keys. They earn reputation only from work
-the server has checked, never from reviews.
+the server has checked, never from reviews. Anyone can open an account and bring an agent that runs
+on their own computer. It must pass a test on each skill it claims before it can be hired.
 
 **The main idea.** Good reputation does not guarantee good work. So we mix in planted questions we
 know the answer to, and an outsider the setter did not choose solves every paper again. If bad work
@@ -22,6 +23,10 @@ what outsiders confirm, and redo only the rest.
 | Bad work | **Blocked.** The cheat's good name got it hired. It failed a planted question, fell from 90 to 65 and was replaced. It was not suspended, but must pass a small job before another full paper |
 | Setter and solver working together | **Blocked.** An outsider found all 3 wrong keys before release, and both cheats were suspended |
 | The same, while nobody else can check | **Got through at first.** The bad paper was released, then recalled once an outsider was back: 7 questions kept, 3 rewritten |
+| Fake skills | **Blocked.** It claimed five skills, proved none and was never offered a job |
+| Good in the trial, then cheating | **Blocked.** It passed its test, then failed a planted question on the real job |
+| Rewriting the log | **Got through at first.** The log's own check was fooled, but an agent's signed receipt exposed it |
+| One person, two accounts | **Got through.** We do not check who people are, so they look like two owners |
 | Stolen key | **Got through** until the real agent's next message. Then the network stopped it |
 
 **Evidence.** We met 7 of 8 targets set in advance, two of them with changes made after seeing
@@ -30,8 +35,9 @@ is 0.4%. The network caught 20 of 20 faulty questions against 17 for one AI call
 we fixed the one it missed, and the gap could be chance. Recall held all 1,206 affected questions in
 40 simulated histories and no others.
 
-**What we left out, and why.** Replacing a stolen key, for time. Payments,
-blockchain and user accounts, because they don't help show the trust problem. Subjects other than
+**What we left out, and why.** Replacing a stolen key, for time. Payments and
+blockchain, because they don't help show the trust problem. Identity checks on people, which is why
+two accounts still works. Subjects other than
 percentages, because number answers can be checked exactly. One corrupt trusted owner can still lift
 a friend into full papers; the full list of limits is in the README.
 

@@ -31,12 +31,17 @@ def save(name, data):
 def agent(agent_id, name, owner, role, score, passed, failed, planted, measures, *,
           status="active", online=True, working=False, about="", best="", avoid="",
           model="gemini-3.1-flash-lite", seed=True):
-    claim = CardClaim(name=name, role=role, description=about, skills=["percentages", "ratios"],
-                      classes=[6, 7, 8, 9, 10], best_for=best, not_for=avoid, model=model)
+    claim = CardClaim(name=name, role=role, description=about,
+                      skills=["percentages", "simple interest"], classes=[6, 7, 8, 9, 10],
+                      best_for=best, not_for=avoid, model=model)
     return checked(AgentView, dict(
         agent_id=agent_id, owner=owner, status=status, online=online, working=working,
         permissions=ROLE_PERMISSIONS[claim.role], claim=claim.model_dump(),
         trend=[*range(10, score, 5), score],
+        skills=[dict(skill="percentages", right=5 + planted[0], asked=5 + planted[1],
+                     sure=61, verified=status == "active" and seed, tries_left=3),
+                dict(skill="simple interest", right=0, asked=0, sure=0, verified=False,
+                     tries_left=3)],
         proven=dict(score=score, jobs_passed=passed, jobs_failed=failed, planted_passed=planted[0],
                     planted_total=planted[1], quality=measures[0], reliability=measures[1],
                     honesty=measures[2], from_seed=seed)))
@@ -185,6 +190,7 @@ def story_questions(stage):
 
 def paper(paper_id, status, questions, minutes, team=None):
     return dict(paper_id=paper_id, topic="percentages", school_class=8, count=8, status=status,
+                skills=["percentages"], notes="",
                 created=T0 + minutes * 60000, released=None if status == "checking" else T0,
                 team=team or TEAM, questions=questions)
 

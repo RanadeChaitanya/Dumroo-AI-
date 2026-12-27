@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from invigilator import registry
-from invigilator.contracts import HUMAN, Action, JobKind
+from invigilator.contracts import HUMAN, Action, JobKind, Skill
 from invigilator.db import Store
 
 PROFILES: dict[str, dict] = json.loads(
@@ -46,3 +46,6 @@ def add_history(store: Store, agent_id: str) -> None:
                     "requester_id": HUMAN if owner == HUMAN else f"sample-{owner}"})
             else:
                 store.log(Action.WORK_WRONG, **job)
+        store.log(Action.AUDITION_MARKED, agent_id=agent_id, origin="seed",
+                  job_id=f"sample-{agent_id}-audition", time=agent["joined"],
+                  reason="Sample history", data={"skills": {skill: [5, 5] for skill in Skill}})

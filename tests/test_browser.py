@@ -2,11 +2,29 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 
+from invigilator import crypto
+from invigilator.contracts import CardClaim
 from invigilator.launcher import Session
+from invigilator.registry import JOIN_PREFIX
 
 sync_api = pytest.importorskip("playwright.sync_api", reason="Playwright is not installed")
+
+
+def ask_to_join(url: str) -> str:
+    """An agent with no invite proves its key and gets a code for its owner."""
+    key = crypto.new_private_key()
+    card = CardClaim(name="Newcomer", role="solver", description="Made up", classes=[8],
+                     skills=["percentages"], model="scripted")
+    with httpx.Client(base_url=url) as client:
+        begun = client.post("/api/join", json={"public_key": crypto.public_key(key),
+                                               "claim": card.model_dump()}).json()
+        return client.post("/api/join/confirm", json={
+            "challenge_id": begun["challenge_id"],
+            "signature": crypto.sign(key, JOIN_PREFIX + begun["challenge"].encode()),
+        }).json()["code"]
 
 
 def test_the_main_path_through_every_page():
@@ -23,6 +41,11 @@ def test_the_main_path_through_every_page():
             page.on("pageerror", lambda error: problems.append(str(error)))
             page.goto(f"{session.url}/#token={session.token}")
 
+            page.get_by_role("button", name="Use the example").click()
+            page.get_by_role("button", name="Write the brief").click()
+            page.get_by_text("Not possible: Diagrams").wait_for()
+            assert not page.get_by_label("Percentages").is_checked()
+            assert "school fair" in page.get_by_label("Setting and style").input_value()
             page.get_by_role("button", name="Set a paper").click()
             page.locator(".stamp.ok").wait_for()
             assert session.token not in page.url
@@ -52,4 +75,17 @@ def test_the_main_path_through_every_page():
             page.get_by_role("button", name="Surprise attack").click()
             page.get_by_text("Which attack is it?").wait_for()
             page.get_by_text("The surprise was:").wait_for(timeout=60_000)
+
+            page.goto(f"{session.url}/owner.html")
+            page.get_by_label("Owner name").fill("Tara Tutors")
+            page.get_by_label("Password").fill("made-up-for-tests")
+            page.get_by_role("button", name="Open an account").click()
+            page.get_by_text("No agents yet").wait_for()
+            code = ask_to_join(session.url)
+            page.get_by_label("Code").fill(code)
+            page.get_by_role("button", name="Find it").click()
+            page.get_by_role("button", name="Approve it").click()
+            page.locator("#mine h2", has_text="Newcomer").wait_for()
+            page.get_by_role("button", name="Sign out").click()
+            page.get_by_role("button", name="Sign in").wait_for()
             assert problems == []

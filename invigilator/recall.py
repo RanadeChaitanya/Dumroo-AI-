@@ -9,7 +9,7 @@ import sqlite3
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from invigilator import checker, matcher, registry
+from invigilator import checker, matcher, registry, skills
 from invigilator.contracts import (
     HUMAN,
     Action,
@@ -89,7 +89,7 @@ class Recall:
                         "purpose" in json.loads(job["secret"])
                         and job["status"] != JobStatus.PASSED)}
         free = [row for row in matcher.eligible(
-                    self.store, Role.SOLVER, paper["topic"], paper["school_class"],
+                    self.store, Role.SOLVER, skills.needed(paper), paper["school_class"],
                     self.net.kind(paper), HUMAN) if row["owner"] not in involved]
         if not free:
             return None

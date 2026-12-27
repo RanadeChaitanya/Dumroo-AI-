@@ -18,7 +18,7 @@ export class ApiError extends Error {
 async function request(path, options = {}) {
   let reply;
   try {
-    reply = await fetch(path, { ...options, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    reply = await fetch(path, { ...options, cache: "no-store", signal: AbortSignal.timeout(options.wait ?? 10000) });
   } catch {
     throw new ApiError("offline", "The server is not answering.");
   }
@@ -30,11 +30,11 @@ async function request(path, options = {}) {
   return body;
 }
 
-function call(path, body) {
+function call(path, body, wait) {
   const headers = { "X-Operator-Token": sessionStorage.getItem("token") ?? "" };
   if (body === undefined) return request(path, { headers });
   headers["Content-Type"] = "application/json";
-  return request(path, { method: "POST", headers, body: JSON.stringify(body) });
+  return request(path, { method: "POST", headers, body: JSON.stringify(body), wait });
 }
 
 const id = encodeURIComponent;
@@ -49,9 +49,9 @@ export const api = {
   attacks: () => sample ? request("sample/attacks.json") : call("/api/attacks"),
   evals: () => sample ? request("sample/evals.json") : call("/api/evals"),
   log: (after, afterCall) => sample ? request("sample/log.json") : call(`/api/log?after=${after}&after_call=${afterCall}`),
-  logCheck: async () => sample ? { events: 0, first_bad: 0, newest: "" } : call("/api/log-check"),
-  async post(path, body = {}) {
+  logCheck: async () => sample ? { events: 0, first_bad: 0, newest: "", holders: {} } : call("/api/log-check"),
+  async post(path, body = {}, wait) {
     if (sample) throw new ApiError("sample", "This is sample data, so nothing was changed.");
-    return call(path, body);
+    return call(path, body, wait);
   },
 };

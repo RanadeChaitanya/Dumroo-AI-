@@ -8,6 +8,7 @@ from invigilator.contracts import (
     PaperStatus,
     Permission,
     QuestionStatus,
+    Skill,
 )
 
 
@@ -23,6 +24,15 @@ class ProvenRecord(BaseModel):
     from_seed: bool  # True if any of it is made-up sample history
 
 
+class SkillView(BaseModel):
+    skill: Skill
+    right: int
+    asked: int
+    sure: int  # the lowest success rate these results support, in percent
+    verified: bool
+    tries_left: int  # failed auditions this owner may still have for it
+
+
 class AgentView(BaseModel):
     agent_id: str
     owner: str
@@ -32,6 +42,7 @@ class AgentView(BaseModel):
     permissions: list[Permission]
     claim: CardClaim
     proven: ProvenRecord
+    skills: list[SkillView]
     trend: list[int]  # the latest scores, oldest first
 
 
@@ -53,6 +64,8 @@ class PaperView(BaseModel):
     topic: str
     school_class: int
     count: int
+    skills: list[Skill]
+    notes: str
     status: PaperStatus
     created: int
     released: int | None

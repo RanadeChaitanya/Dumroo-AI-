@@ -23,6 +23,16 @@ class Role(StrEnum):
     SYLLABUS = "syllabus"
 
 
+class Skill(StrEnum):
+    """What the network can test, because it can make such questions and work out the answers."""
+
+    PERCENTAGES = "percentages"
+    CHANGE = "percentage change"
+    DISCOUNTS = "discounts and tax"
+    PROFIT = "profit and loss"
+    INTEREST = "simple interest"
+
+
 class Permission(StrEnum):
     WRITE_QUESTIONS = "write_questions"
     FIND_PARTNERS = "find_partners"
@@ -170,6 +180,10 @@ class PaperRequest(Strict):
     topic: Literal["percentages"] = "percentages"
     school_class: Annotated[int, Field(ge=6, le=10)] = 8
     count: Annotated[int, Field(ge=1, le=15)] = 10
+    skills: Annotated[list[Skill], Field(min_length=1, max_length=len(Skill))] = Field(
+        default_factory=lambda: list(Skill))
+    notes: Annotated[str, Field(max_length=300)] = ""  # wishes about setting and style
+    prompt: Annotated[str, Field(max_length=600)] = ""  # the person's own words, for the log
 
 
 class PaperStatus(StrEnum):
@@ -192,6 +206,7 @@ class QuestionStatus(StrEnum):
 class JobKind(StrEnum):
     SMALL = "small"
     FULL = "full"
+    AUDITION = "audition"
 
 
 class JobStatus(StrEnum):
@@ -228,6 +243,8 @@ class Action(StrEnum):
     WORK_RECALLED = "work_recalled"
     # These do not
     PLANTED_PASSED = "planted_passed"
+    AUDITION_STARTED = "audition_started"
+    AUDITION_MARKED = "audition_marked"
     REVIEW_RECEIVED = "review_received"
     SPOT_CHECK = "spot_check"
     QUESTION_HELD = "question_held"
@@ -239,6 +256,17 @@ class Action(StrEnum):
     AGENT_SUSPENDED = "agent_suspended"
     NETWORK_STOPPED = "network_stopped"
     NETWORK_RESUMED = "network_resumed"
+    OWNER_JOINED = "owner_joined"
+    LOG_MISMATCH = "log_mismatch"
+
+
+class Receipt(Strict):
+    """The server's signed word that entry `seq` of the log had this link."""
+
+    seq: Annotated[int, Field(ge=1)]
+    hash: Annotated[str, Field(max_length=64)]
+    time: int
+    signature: Annotated[str, Field(max_length=128)] = ""
 
 
 class Event(Strict):

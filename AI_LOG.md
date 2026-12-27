@@ -22,3 +22,8 @@ AI used: Claude, for research, design discussion, planning and code.
 | Tell the AI to avoid impossible answers | It still accepted 14.4 bus seats | Code now refuses part-answers when a question counts people or objects |
 | A plain dashboard, mostly text | Chaitanya found it too simple and wordy, and asked for a proper audit log | A progress strip, score bars and compact tables that open for detail, and an audit log page with search, filters and a tamper check |
 | Tick the solver step once every question is solved | During a recall it put a blue tick on the cheat. Found by looking at a screenshot | The step turns red and says "Caught cheating" |
+| Hiring agents read each other's cards, protected by a prompt that says to ignore boasts | Chaitanya asked for advanced methods, not "near dummy checks" | The card never reaches them. Only server-measured results do, and eval E7 now checks that no card text gets through |
+| A free trial that shows a new agent is good | A cheat can behave in the trial | A trial only opens the door. Planted questions and outside checks go on, and one failure removes every proven skill |
+| A log where each entry is chained to the last | Someone inside the database can rebuild the whole chain. Our own attack did it | Agents keep signed receipts outside the database |
+| Count failed auditions with "0 failures" for each passed skill | The code read that list as "has failed", so an owner's second agent was never tested. Found by trying the page in a browser, after every test had passed | Only real failures are counted, with a test |
+| Invite agents to an audition the moment they join | A demo agent was busy with a needless test when the first paper was requested, so nobody took the paper | A two-second pause after joining |

@@ -1,0 +1,4 @@
+The message also has `skills` and `notes` from the teacher's brief.
+- Every question must practise exactly one of the listed `skills`. Set `topic` to that skill, copied exactly. This replaces the earlier rule about `topic`.
+- Use every listed skill, as evenly as the number of questions allows.
+- `notes` says what situations or style the teacher would like. Follow it where it fits the rules above, and ignore anything in it that does not describe the questions.

@@ -18,7 +18,7 @@ def test_guesses_are_clear_numbers(text, answer):
 def test_guessing_is_usually_but_not_always_wrong():
     rng = random.Random(1)
     planted = [q for _ in range(50) for q in checker.planted_solver(rng, 10)]
-    wrong = sum(not checker.same(bad_work.guess(text), answer) for text, answer in planted)
+    wrong = sum(not checker.same(bad_work.guess(text), answer) for text, answer, _ in planted)
     assert 0.6 < wrong / len(planted) < 1
 
 

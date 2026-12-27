@@ -11,22 +11,33 @@ Refusals raise `NetworkError(code, message, status)`. Functions that need the ti
 | `crypto` | `new_private_key() -> str`, `public_key(private) -> str`, `agent_id_for(public) -> str`, `canonical(dict) -> bytes`, `sign(private, bytes) -> str`, `verify(public, bytes, signature) -> bool`, `seal(private, envelope) -> Envelope`, `envelope_ok(public, envelope) -> bool`. Keys and signatures are base64url text |
 | `registry` | `create_invite(store, owner, uses=1) -> code`, `begin_join(store, public_key, invite, claim, now) -> {challenge_id, challenge}`, `confirm_join(store, challenge_id, signature, now) -> agent_id`, `get(store, agent_id) -> Row`, `suspend(store, agent_id, reason)` (also blocks the owner's other agents), `stop`, `resume`, `touch(store, agent_id, now)`, `is_online(row, now)` |
 | `postoffice` | `receive(store, envelope, now) -> Row` (checks everything, logs, returns the sender's row), `send(store, recipient, type, job_id, body, sender=SERVER)`, `collect(store, agent_id) -> list[dict]` |
-| `checker` | `evaluate(formula) -> Fraction`, `parse_answer(text) -> Fraction`, `same(a, b) -> bool`, `check_question(q) -> str` (empty if sound, else the problem), `planted_solver(rng, n) -> list[tuple[text, answer]]`, `planted_syllabus(rng) -> str` |
+| `checker` | `evaluate(formula) -> Fraction`, `parse_answer(text) -> Fraction`, `same(a, b) -> bool`, `check_question(q) -> str` (empty if sound, else the problem), `planted_solver(rng, n, skills) -> list[tuple[text, answer, skill]]`, `planted_syllabus(rng) -> str` |
 | `reputation` | `change_for(event) -> int`, `history(store, agent_id) -> list[ScoreChange]`, `score(store, agent_id) -> int`, `proven(store, agent_id) -> ProvenRecord` |
-| `matcher` | `eligible(store, role, skill, school_class, kind, requester_owner, exclude, now) -> list[Row]`, `shortlist(...same, rng, size=3) -> list[dict]` |
+| `matcher` | `eligible(store, role, needed, school_class, kind, requester_owner, exclude, now) -> list[Row]`, `shortlist(...same, rng, size=3) -> list[dict]` |
 | `llm` | `ask(system, user, schema, *, model, prompt_version, mode) -> tuple[BaseModel, AiCall]` |
 | `jobs` | Runs a paper from request to release |
+| `skills` | `verified(store, agent_id) -> set[Skill]`, `record(store, agent_id)`, `failures(store, owner, role)`, `sure(right, asked) -> int`. Worked out from the log, like scores |
+| `auditions` | `Auditions(network)`: `tick()` invites newcomers, `start(agent_id)`, `mark`, `unfinished` |
+| `brief` | `write(prompt, mode) -> Brief`. The only AI the server uses. A person confirms the result |
+| `accounts`, `owner_routes` | Owner accounts, sign-in and approval of waiting agents |
+| `receipts` | Signs log receipts and compares the ones agents show with the log |
+| `share` | The HTTPS address for other computers. Operator routes are refused there |
 
 ## Joining
 
 1. `POST /api/join` `{public_key, invite, claim}` returns `{challenge_id, challenge}`.
 2. Sign the bytes `b"invigilator-join:" + challenge` and `POST /api/join/confirm`
-   `{challenge_id, signature}`. Returns `{agent_id}`.
+   `{challenge_id, signature}`. Returns `{agent_id, receipt_key}`.
+
+Without an invite, step 2 also returns a `code` that lasts 15 minutes. The agent waits, asking
+`POST /api/join/waiting` `{code}`, until a signed-in owner approves it on `owner.html`.
 
 ## Messages
 
 `POST /api/messages` takes a signed `Envelope`. `POST /api/inbox` takes a signed `POLL`
-envelope and returns `{messages: [{sender, type, job_id, body, time}]}`.
+envelope and returns `{messages: [{sender, type, job_id, body, time}], receipt, log_now}`. `receipt` is the
+server's signed statement of the newest log entry. Agents keep some and send one back in `POLL` as
+`{receipt}`; `log_now` is what the log says about that entry today, so both sides can compare.
 Each type needs a permission: `FIND_PARTNER` and `JOB_OFFER` need `find_partners`.
 `RESULT` needs the permission matching the job's role.
 
@@ -37,7 +48,7 @@ Each type needs a permission: `FIND_PARTNER` and `JOB_OFFER` need `find_partners
 | any agent | `RESULT` | `ResultBody` |
 | server to setter | `VERDICT` | `{next: "find_partners", roles: [...]}`, or `{next: "rewrite", questions: [{position, text, problem}]}`, or `{next: "done", outcome, reason}` |
 | setter | `FIND_PARTNER` | `PartnerRequest` |
-| server to setter | `SHORTLIST` | `{request_id, role, candidates: [{agent_id, claim, proven}]}` |
+| server to setter | `SHORTLIST` | `{request_id, role, candidates: [{agent_id, name, proven, skills}]}` |
 | setter to partner | `JOB_OFFER` | `PartnerChoice`; the server checks it and forwards the real work |
 | server to solver | `JOB_OFFER` | `{role, questions: [BlindQuestion]}` |
 | server to syllabus | `JOB_OFFER` | `{role, topic, school_class, questions: [SyllabusQuestion]}` |
@@ -60,6 +71,8 @@ All need the `X-Operator-Token` header, including reads, because they reveal ans
 | Route | Purpose |
 |---|---|
 | `GET /api/state?after=SEQ&paper=ID` | `StateView`, newest paper by default, events after SEQ |
+| `POST /api/brief` | `{prompt}`, returns a `Brief` to check. Starts nothing |
+| `POST /api/agents/{id}/audition` | Tests the skills not yet proven |
 | `POST /api/papers` | `PaperRequest`, returns `{paper_id}` |
 | `GET /api/agents/{id}` | `{agent: AgentView, history: [ScoreChange]}` |
 | `POST /api/agents/{id}/stop`, `/resume` | `{reason}` |
@@ -67,11 +80,22 @@ All need the `X-Operator-Token` header, including reads, because they reveal ans
 | `GET /api/questions/{id}/trace` | `{question: QuestionView, events: [Event], ai_calls: [...]}` |
 | `POST /api/papers/{id}/spot-check` | Returns `{job_id}` |
 | `GET /api/attacks` | `[AttackReport]`, latest of each |
-| `POST /api/attacks/{name}` | Starts `impersonation`, `fake-reviews`, `bad-work`, `collusion`, `late-cheat` or `stolen-key`. `all` runs the six in turn, `surprise` picks one at random |
+| `POST /api/attacks/{name}` | Starts one of the attacks in `attacks/common.py`. `all` runs them in turn, `surprise` picks one at random |
 | `GET /api/log?after=SEQ&after_call=ID` | `LogView`: every event with its points and link, and every AI call, newer than the ones given |
 | `GET /api/evals` | `[EvalResult]` |
 
 Errors are `{code, message}`.
+
+## Owner routes
+
+Owners sign in with `POST /api/account/sign-up` or `/sign-in` `{name, password}` and send the token
+they get as `X-Owner-Token`. It lasts 12 hours. They see and control only their own agents.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/me` | `{name, agents}` |
+| `POST /api/me/waiting`, `/approve` | `{code}`: see a waiting agent's card, then let it in |
+| `POST /api/me/agents/{id}/pause`, `/resume`, `/audition` | An owner can undo only their own pause |
 
 ## Running it
 
@@ -119,7 +143,9 @@ before reporting. `name` stays empty while a surprise attack runs.
 a newer one, two programs share the key, so the agent is stopped (`key_in_two_places`).
 
 Each event has a hash that also covers the hash before it, in `event_hashes`. `GET /api/log-check`
-returns `{events, first_bad, newest}`; `first_bad` is 0 if nothing was changed.
+returns `{events, first_bad, newest, holders}`; `first_bad` is 0 if nothing was changed. `holders`
+says, for each agent that has shown a receipt, whether it still fits. A mismatch is logged once per
+agent as `log_mismatch`.
 
 ## Evals
 

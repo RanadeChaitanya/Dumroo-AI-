@@ -3,6 +3,7 @@
 Each attack module has TITLE, TEAM and `attack(session) -> AttackReport`.
 """
 import importlib
+import time
 from collections.abc import Iterable
 
 import httpx
@@ -13,19 +14,25 @@ from invigilator.launcher import Session
 from invigilator.views import AttackReport
 
 ATTACKS = {"impersonation": "attacks.impersonation", "fake-reviews": "attacks.fake_reviews",
-           "bad-work": "attacks.bad_work", "collusion": "attacks.collusion",
+           "fake-skills": "attacks.fake_skills", "bad-work": "attacks.bad_work",
+           "good-trial": "attacks.good_trial", "collusion": "attacks.collusion",
            "late-cheat": "attacks.late_cheat",
-           "stolen-key": "attacks.stolen_key"}
+           "stolen-key": "attacks.stolen_key", "rewrite-log": "attacks.rewrite_log",
+           "two-accounts": "attacks.two_accounts"}
 BLOCKED, PARTLY, THROUGH = "blocked", "partly got through", "got through"
 
 
 def run(name: str, *, mode: str, url: str = "", token: str = "") -> AttackReport:
     """Run one attack on its own temporary network, or on a running one, and save the report."""
     module = importlib.import_module(ATTACKS[name])
-    team = () if url else module.TEAM
-    with Session(team, mode=mode, url=url, token=token) as session:
-        report = module.attack(session)
-        session.operator.post("/api/attack-reports", report.model_dump(mode="json"))
+    own = getattr(module, "OWN_NETWORK", False)
+    if own or not url:
+        with Session(module.TEAM, mode=mode) as session:
+            report = module.attack(session)
+    if url:
+        with Session((), mode=mode, url=url, token=token) as session:
+            report = report if own else module.attack(session)
+            session.operator.post("/api/attack-reports", report.model_dump(mode="json"))
     return report
 
 
@@ -51,6 +58,24 @@ def events(session: Session, after: int) -> list[dict]:
     return found
 
 
+def wait_for(session: Session, start: int, ready, seconds: float) -> list[dict]:
+    """Everything logged since `start`, once `ready(log)` is true or time has run out."""
+    deadline = time.monotonic() + seconds
+    while True:
+        log = events(session, start)
+        if ready(log) or time.monotonic() > deadline:
+            return log
+        time.sleep(0.3)
+
+
+def audition(session: Session, name: str, start: int) -> list[str]:
+    """Wait for an agent's first audition to be marked. Returns the skills it proved."""
+    me = view(session, name)["agent_id"]
+    wait_for(session, start, lambda log: any(
+        e["action"] == "audition_marked" and e["agent_id"] == me for e in log), 120)
+    return [s["skill"] for s in view(session, name)["skills"] if s["verified"]]
+
+
 def free_name(session: Session, base: str) -> str:
     """`base`, or `base 2` and so on, so an attack can run again on the same server."""
     taken = {a["claim"]["name"] for a in session.operator.get("/api/state")["agents"]}
@@ -63,6 +88,18 @@ def join(session: Session, program: type[Agent], name: str, invite: str,
     """Join from inside the attack, without starting another program."""
     cheat = program(name, client, mode=session.mode)
     cheat.join(invite)
+    return cheat
+
+
+def join_as_owner(session: Session, program: type[Agent], name: str, client: httpx.Client,
+                  signed_in: dict[str, str]) -> Agent:
+    """Join without an invite, and approve the code as the signed-in owner."""
+    def approve(_: float) -> None:
+        code = cheat.waiting_code
+        client.post("/api/me/approve", json={"code": code}, headers=signed_in).raise_for_status()
+
+    cheat = program(name, client, mode=session.mode, sleep=approve)
+    cheat.join()
     return cheat
 
 

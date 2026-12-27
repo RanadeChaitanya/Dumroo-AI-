@@ -54,6 +54,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--demo", action="store_true", help="give the demo agents sample history")
     sub.add_argument("--with-agents", action="store_true",
                      help="also start the demo agents, on a temporary database")
+    sub.add_argument("--share", default="", metavar="ADDRESS",
+                     help="also serve agents and owners over HTTPS at this computer's IP address")
     sub.add_argument("--pace", type=float, choices=range(11), default=0, metavar="SECONDS",
                      help="wait this long (0 to 10) before each saved AI reply, to follow a demo")
 
@@ -94,9 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
 def serve(args) -> int | None:
     os.environ["INVIGILATOR_PACE"] = str(args.pace)  # the agents and attacks it starts inherit it
     if args.with_agents:
-        with Session(mode=args.mode, port=args.port) as session:
+        with Session(mode=args.mode, port=args.port, share=args.share) as session:
             print(f"Dashboard: {session.url}/#token={session.token}\nPress Ctrl+C to stop.",
                   flush=True)
+            if args.share:
+                _say_shared(args.share)
             while True:
                 time.sleep(1)
 
@@ -110,7 +114,19 @@ def serve(args) -> int | None:
         token = secrets.token_urlsafe(24)
         print(f"Dashboard: http://127.0.0.1:{args.port}/#token={token}", flush=True)
     app = create_app(Store(args.db), mode=args.mode, demo=args.demo, operator_token=token)
+    if args.share:
+        from invigilator import share
+
+        share.serve(app, args.share, Path.cwd())
+        _say_shared(args.share)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+def _say_shared(address: str) -> None:
+    from invigilator.share import PORT
+
+    print(f"For other computers: https://{address}:{PORT}/owner.html\n"
+          f"Give them {Path.cwd() / 'invigilator-cert.pem'} as well.", flush=True)
 
 
 def agent(args) -> int:

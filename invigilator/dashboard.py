@@ -2,7 +2,7 @@
 import json
 import sqlite3
 
-from invigilator import registry, reputation
+from invigilator import registry, reputation, skills
 from invigilator.contracts import (
     ROLE_PERMISSIONS,
     Action,
@@ -88,7 +88,8 @@ def _agent(store: Store, row: sqlite3.Row) -> AgentView:
         online=registry.is_online(row, now_ms()), working=working is not None,
         permissions=list(ROLE_PERMISSIONS[Role(row["role"])]),
         claim=CardClaim.model_validate_json(row["claim"]),
-        proven=reputation.proven(store, row["agent_id"]))
+        proven=reputation.proven(store, row["agent_id"]),
+        skills=skills.record(store, row["agent_id"]))
 
 
 def _question(row: sqlite3.Row) -> QuestionView:
@@ -106,7 +107,8 @@ def _paper(store: Store, paper: sqlite3.Row) -> PaperView:
     questions = store.all("SELECT * FROM questions WHERE paper_id = ? AND status != ?"
                           " ORDER BY position, version", paper["paper_id"], hidden)
     return PaperView(**{k: paper[k] for k in ("paper_id", "topic", "school_class", "count",
-                                             "created", "released")},
+                                             "created", "released", "notes")},
+                     skills=json.loads(paper["skills"]),
                      status=PaperStatus(paper["status"]), team=team,
                      questions=[_question(q) for q in questions])
 

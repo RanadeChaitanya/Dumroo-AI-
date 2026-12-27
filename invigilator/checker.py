@@ -3,9 +3,10 @@ import ast
 import operator
 import random
 import re
+from collections.abc import Collection
 from fractions import Fraction
 
-from invigilator.contracts import Question
+from invigilator.contracts import Question, Skill
 
 MAX_LENGTH = 120
 MAX_DEPTH = 30
@@ -206,8 +207,10 @@ def _interest(r):
             f"{years} years.", Fraction(money * rate * years, 100))
 
 
-_PLANTED = (_discount, _rise, _what_percent, _part, _remaining, _whole, _profit, _tax, _drop,
-            _interest)
+_PLANTED = {_discount: Skill.DISCOUNTS, _rise: Skill.CHANGE, _what_percent: Skill.PERCENTAGES,
+            _part: Skill.PERCENTAGES, _remaining: Skill.PERCENTAGES, _whole: Skill.PERCENTAGES,
+            _profit: Skill.PROFIT, _tax: Skill.DISCOUNTS, _drop: Skill.CHANGE,
+            _interest: Skill.INTEREST}
 
 
 def _plain(value: Fraction) -> str:
@@ -215,12 +218,15 @@ def _plain(value: Fraction) -> str:
     return f"{float(value):.2f}".rstrip("0").rstrip(".")
 
 
-def planted_solver(rng: random.Random, n: int) -> list[tuple[str, str]]:
-    """Make n questions, each of a different kind, with known answers."""
+def planted_solver(rng: random.Random, n: int, skills: Collection[Skill] = tuple(Skill),
+                   ) -> list[tuple[str, str, Skill]]:
+    """Make n questions on these skills with known answers, of different kinds if possible."""
     if not 0 <= n <= len(_PLANTED):
         raise ValueError(f"Can plant at most {len(_PLANTED)} questions")
-    return [(text, _plain(answer))
-            for text, answer in (make(rng) for make in rng.sample(_PLANTED, n))]
+    kinds = [make for make, skill in _PLANTED.items() if skill in skills]
+    chosen = rng.sample(kinds, n) if n <= len(kinds) else rng.choices(kinds, k=n)
+    made = [(make(rng), _PLANTED[make]) for make in chosen]
+    return [(text, _plain(answer), skill) for (text, answer), skill in made]
 
 
 def planted_syllabus(rng: random.Random) -> str:

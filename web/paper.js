@@ -8,46 +8,90 @@ const MARKS = {
   held: { label: "On hold", path: "M8 4 V20 M16 4 V20" },
   pending: { label: "Not checked yet", path: "M12 7 a5 5 0 1 0 .01 0" },
 };
+const SKILLS = ["percentages", "percentage change", "discounts and tax", "profit and loss", "simple interest"];
+const EXAMPLE = "5 questions for Class 7 on profit and loss and simple interest, all set at a school fair. Add a diagram to each one.";
 let box, desk, choosePaper, open = "", showAll = false, lastStatus = {};
+let asking = false;
 let spot = {}; // the spot check asked for here: paper, seq when it began, error
 
 export function setup(section, onChoose) {
   choosePaper = onChoose;
   const error = el("p", { class: "error", role: "alert" });
+  const prompt = el("textarea", { id: "ask-prompt", rows: 4, maxlength: 600, placeholder: EXAMPLE });
+  const left = el("p", { class: "left", "aria-live": "polite" });
+  const writeIt = el("button", { id: "write-brief", type: "button", class: "plain", onclick: write }, "Write the brief");
+  const notes = el("textarea", { id: "ask-notes", rows: 2, maxlength: 300 });
+  const skills = SKILLS.map((name) => el("input", { type: "checkbox", value: name, checked: true }));
   const schoolClass = el("select", { id: "ask-class" },
     [6, 7, 8, 9, 10].map((n) => el("option", { value: n, selected: n === 8 }, `Class ${n}`)));
   const count = el("input", { id: "ask-count", type: "number", min: 1, max: 15, value: 10, required: true });
-  const form = el("form", { class: "order", onsubmit: order },
-    el("label", { for: "ask-class" }, "Percentages paper for"), schoolClass,
-    el("label", { for: "ask-count" }, "Questions"), count,
-    el("button", { type: "submit" }, "Set a paper"), error);
+  const form = el("form", { class: "order panel", onsubmit: order },
+    el("div", { class: "wish" },
+      el("label", { for: "ask-prompt" }, "Describe the paper you need"), prompt,
+      el("div", { class: "actions" }, writeIt,
+        el("button", { type: "button", class: "quiet", onclick: () => { prompt.value = EXAMPLE; prompt.focus(); } }, "Use the example")), left),
+    el("fieldset", {}, el("legend", {}, "The brief agents will get"),
+      el("div", { class: "pair" }, el("label", { for: "ask-class" }, "Class"), schoolClass,
+        el("label", { for: "ask-count" }, "Questions"), count),
+      el("div", { class: "skills", role: "group", "aria-label": "Skills" }, skills.map((box, i) => el("label", { class: "check" }, box, sentence(SKILLS[i])))),
+      el("label", { for: "ask-notes" }, "Setting and style"), notes,
+      el("div", { class: "actions" }, el("button", { type: "submit" }, "Set a paper"),
+        el("p", { class: "hint" }, "Only agents that have proven every ticked skill can be hired."))), error);
+
+  // The AI only fills in the form. Nothing starts until a person sets the paper.
+  async function write() {
+    if (writeIt.hasAttribute("aria-disabled") || !prompt.value.trim()) return prompt.focus();
+    writeIt.setAttribute("aria-disabled", "true");
+    writeIt.textContent = "Writing";
+    error.textContent = left.textContent = "";
+    try {
+      const made = await api.post("/api/brief", { prompt: prompt.value }, 90000);
+      schoolClass.value = made.school_class;
+      count.value = made.count;
+      notes.value = made.notes;
+      for (const box of skills) box.checked = made.skills.includes(box.value);
+      left.textContent = made.left_out ? `Not possible: ${made.left_out}` : "Check the brief, then set the paper.";
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+    writeIt.removeAttribute("aria-disabled");
+    writeIt.textContent = "Write the brief";
+  }
 
   async function order(submit) {
     submit.preventDefault();
-    error.textContent = "";
+    const wanted = skills.filter((box) => box.checked).map((box) => box.value);
+    error.textContent = wanted.length ? "" : "Tick at least one skill.";
+    if (!wanted.length) return;
     try {
-      const made = await api.post("/api/papers",
-        { topic: "percentages", school_class: Number(schoolClass.value), count: Number(count.value) });
+      const made = await api.post("/api/papers", { school_class: Number(schoolClass.value), count: Number(count.value),
+        skills: wanted, notes: notes.value.trim(), prompt: prompt.value.trim() });
       open = "";
+      asking = false;
       choosePaper(made.paper_id);
     } catch (problem) {
       error.textContent = problem.message;
     }
   }
 
+  const again = el("button", { id: "new-paper", type: "button", onclick: () => { asking = !asking; show(desk); if (asking) prompt.focus(); } }, "New paper");
   box = {
+    form, again,
     pick: el("div", { class: "pick" }),
     track: el("section", { class: "track panel", "aria-label": "Progress of this paper" }),
     register: el("aside", { class: "register", "aria-label": "Agents present" }),
     sheet: el("div", { class: "middle" }),
     side: el("aside", { class: "daybook", "aria-label": "Day book", tabindex: "-1" }),
   };
-  section.append(el("h1", { class: "sr" }, "Paper"), el("div", { class: "toolbar" }, form, box.pick), box.track,
+  section.append(el("h1", { class: "sr" }, "Paper"), el("div", { class: "toolbar" }, again, box.pick), form, box.track,
     el("div", { class: "desk" }, box.register, box.sheet, box.side));
 }
 
 export function show(state) {
   desk = state;
+  box.form.hidden = Boolean(state.paper) && !asking;
+  box.again.parentNode.hidden = !state.paper;
+  box.again.textContent = asking ? "Close" : "New paper";
   render(box.register, state.agents, () => register(state.agents));
   render(box.pick, state.papers, () => picker(state));
   box.track.hidden = !state.paper;
@@ -263,7 +307,7 @@ function sheet(state) {
   const { paper } = state;
   if (!paper) {
     return el("div", { class: "sheet blank" }, el("h2", {}, "No paper yet"),
-      el("p", {}, "Choose a class and a number of questions above, then set a paper. The agents will find each other and start work."));
+      el("p", {}, "Describe a paper above, or fill in the brief yourself. The agents will find each other and start work."));
   }
   const live = paper.questions.filter((q) => q.status !== "replaced");
   const total = live.reduce((sum, q) => sum + q.marks, 0);
@@ -276,7 +320,8 @@ function sheet(state) {
       stamp(paper),
       el("header", {},
         el("h2", {}, `Class ${paper.school_class} Mathematics`),
-        el("p", {}, live.length ? `${sentence(paper.topic)}, ${total} marks` : sentence(paper.topic))),
+        el("p", {}, `${paper.skills.length === SKILLS.length ? sentence(paper.topic) : sentence(listed(paper.skills))}${live.length ? `, ${total} marks` : ""}`),
+        paper.notes ? el("p", { class: "asked" }, `Asked for: ${paper.notes}`) : null),
       live.length ? null : el("p", { class: "waiting" }, paper.status === "failed"
         ? "This paper could not be finished, so it was not released." : `The setter is writing ${plural(paper.count, "question")}.`),
       slip(state),

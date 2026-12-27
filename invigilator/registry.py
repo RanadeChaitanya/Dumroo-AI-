@@ -9,6 +9,9 @@ from invigilator.db import Store, now_ms
 JOIN_PREFIX = b"invigilator-join:"
 CHALLENGE_MS = 60_000
 OFFLINE_MS = 15_000
+WAITING_MS = 15 * 60_000
+MAX_WAITING = 200  # agents waiting for their owner
+CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # none that look alike
 
 
 def name_key(name: str) -> str:
@@ -29,12 +32,18 @@ def create_invite(store: Store, owner: str, uses: int = 1) -> str:
     return code
 
 
-def _check_join(store: Store, public_key: str, invite: str, claim: CardClaim) -> tuple[str, str]:
-    """Return (agent_id, owner), or raise with the reason this agent may not join."""
+def _owner_of(store: Store, invite: str) -> str:
     row = store.one("SELECT owner FROM invites WHERE code = ? AND uses_left > 0", invite)
     if row is None:
         raise NetworkError("bad_invite", "This invite code is not valid.", 403)
-    owner = row["owner"]
+    return row["owner"]
+
+
+def _check_join(store: Store, public_key: str, owner: str, claim: CardClaim) -> str:
+    """Return the agent_id, or raise with the reason this agent may not join.
+
+    The owner is empty while an agent waits for one to approve it.
+    """
     if store.one("SELECT 1 FROM agents WHERE owner = ? AND status = ?",
                  owner, AgentStatus.SUSPENDED):
         raise NetworkError("owner_suspended", "This owner has a suspended agent.", 403)
@@ -51,7 +60,7 @@ def _check_join(store: Store, public_key: str, invite: str, claim: CardClaim) ->
     if store.one("SELECT 1 FROM agents WHERE name_key = ?", key):
         raise NetworkError("name_taken", "This name is the same as, or looks like, an existing"
                            " agent's name.", 409)
-    return agent_id, owner
+    return agent_id
 
 
 def _log_refusal(store: Store, error: NetworkError, name: str, now: int) -> None:
@@ -61,12 +70,17 @@ def _log_refusal(store: Store, error: NetworkError, name: str, now: int) -> None
 
 def begin_join(store: Store, public_key: str, invite: str, claim: CardClaim,
                now: int | None = None) -> dict[str, str]:
+    """Without an invite, the agent will wait for a signed-in owner to approve it."""
     now = now_ms() if now is None else now
     try:
-        _check_join(store, public_key, invite, claim)
+        _check_join(store, public_key, _owner_of(store, invite) if invite else "", claim)
     except NetworkError as error:
         _log_refusal(store, error, claim.name, now)
         raise
+    # Without an invite anyone can ask, so there is a limit
+    if not invite and store.one("SELECT COUNT(*) AS n FROM challenges WHERE invite = '' AND"
+                                " expires >= ?", now)["n"] >= MAX_WAITING:
+        raise NetworkError("too_many_waiting", "Too many agents are joining. Try later.", 429)
     challenge_id, challenge = secrets.token_urlsafe(16), secrets.token_urlsafe(32)
     store.run("DELETE FROM challenges WHERE expires < ?", now)
     store.run("INSERT INTO challenges VALUES (?, ?, ?, ?, ?, ?)", challenge_id, challenge,
@@ -75,6 +89,7 @@ def begin_join(store: Store, public_key: str, invite: str, claim: CardClaim,
 
 
 def confirm_join(store: Store, challenge_id: str, signature: str, now: int | None = None) -> str:
+    """Return the new agent's ID, or a code for its owner to approve if it had no invite."""
     now = now_ms() if now is None else now
     with store.tx():
         row = store.one("SELECT * FROM challenges WHERE challenge_id = ?", challenge_id)
@@ -86,21 +101,38 @@ def confirm_join(store: Store, challenge_id: str, signature: str, now: int | Non
         if not crypto.verify(row["public_key"], JOIN_PREFIX + row["challenge"].encode(), signature):
             raise NetworkError("bad_signature", "The signature does not match the key.", 403)
         with store.tx():
-            return _add_agent(store, row, now)
+            if not row["invite"]:
+                return _wait_for_owner(store, row, now)
+            # Checked again: someone else may have joined since the challenge was issued
+            owner = _owner_of(store, row["invite"])
+            store.run("UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?", row["invite"])
+            return add_agent(store, row["public_key"], row["claim"], owner, f"Invited by {owner}",
+                             now)
     except NetworkError as error:  # logged here, after any rollback
         _log_refusal(store, error, name, now)
         raise
 
 
-def _add_agent(store: Store, row: sqlite3.Row, now: int) -> str:
-    claim = CardClaim.model_validate_json(row["claim"])
-    # Checked again: someone else may have joined since the challenge was issued
-    agent_id, owner = _check_join(store, row["public_key"], row["invite"], claim)
-    store.run("UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?", row["invite"])
+def _wait_for_owner(store: Store, row: sqlite3.Row, now: int) -> str:
+    store.run("DELETE FROM waiting WHERE expires < ? OR public_key = ?", now, row["public_key"])
+    if store.one("SELECT COUNT(*) AS n FROM waiting")["n"] >= MAX_WAITING:
+        raise NetworkError("too_many_waiting", "Too many agents are waiting. Try later.", 429)
+    letters = "".join(secrets.choice(CODE_LETTERS) for _ in range(8))
+    code = f"{letters[:4]}-{letters[4:]}"
+    store.run("INSERT INTO waiting VALUES (?, ?, ?, ?)", code, row["public_key"], row["claim"],
+              now + WAITING_MS)
+    return code
+
+
+def add_agent(store: Store, public_key: str, card: str, owner: str, reason: str,
+              now: int | None = None) -> str:
+    now = now_ms() if now is None else now
+    claim = CardClaim.model_validate_json(card)
+    agent_id = _check_join(store, public_key, owner, claim)
     store.run("INSERT INTO agents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", agent_id,
-              row["public_key"], claim.name, name_key(claim.name), owner, claim.role,
-              row["claim"], AgentStatus.ACTIVE, now, now)
-    store.log(Action.JOINED, time=now, agent_id=agent_id, reason=f"Invited by {owner}",
+              public_key, claim.name, name_key(claim.name), owner, claim.role,
+              card, AgentStatus.ACTIVE, now, now)
+    store.log(Action.JOINED, time=now, agent_id=agent_id, reason=reason,
               data={"name": claim.name, "owner": owner})
     return agent_id
 
@@ -113,9 +145,9 @@ def get(store: Store, agent_id: str) -> sqlite3.Row:
 
 
 def _set_status(store: Store, agent_id: str, status: AgentStatus, action: Action,
-                reason: str) -> None:
+                reason: str, by: str = "") -> None:
     store.run("UPDATE agents SET status = ? WHERE agent_id = ?", status, agent_id)
-    store.log(action, agent_id=agent_id, reason=reason)
+    store.log(action, agent_id=agent_id, reason=reason, data={"by": by} if by else {})
 
 
 def suspend(store: Store, agent_id: str, reason: str) -> None:
@@ -130,10 +162,11 @@ def suspend(store: Store, agent_id: str, reason: str) -> None:
                         Action.AGENT_SUSPENDED, why)
 
 
-def stop(store: Store, agent_id: str, reason: str) -> None:
+def stop(store: Store, agent_id: str, reason: str, by: str = "") -> None:
+    """`by` is the owner, if it was them. They can undo only their own pause."""
     with store.tx():
         if get(store, agent_id)["status"] == AgentStatus.ACTIVE:
-            _set_status(store, agent_id, AgentStatus.STOPPED, Action.AGENT_STOPPED, reason)
+            _set_status(store, agent_id, AgentStatus.STOPPED, Action.AGENT_STOPPED, reason, by)
 
 
 def resume(store: Store, agent_id: str, reason: str) -> None:

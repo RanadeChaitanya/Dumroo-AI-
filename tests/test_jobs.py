@@ -12,6 +12,7 @@ from invigilator.contracts import (
     Envelope,
     NetworkError,
     PaperRequest,
+    Skill,
 )
 from invigilator.db import Store, now_ms
 from invigilator.jobs import OFFER_MS, WORK_MS, Network
@@ -30,7 +31,7 @@ class World:
                            *((s, "solver") for s in solvers)]:
             self.join(name, role)
 
-    def join(self, name, role, owner=None, score=40):
+    def join(self, name, role, owner=None, score=40, proven=True):
         key = crypto.new_private_key()
         claim = CardClaim(name=name, role=role, description="d", skills=["percentages"],
                           classes=[8], model="scripted")
@@ -40,6 +41,9 @@ class World:
         agent_id = registry.confirm_join(self.store, start["challenge_id"], crypto.sign(
             key, registry.JOIN_PREFIX + start["challenge"].encode()))
         self.ids[name], self.keys[agent_id] = agent_id, key
+        if proven:
+            self.store.log(Action.AUDITION_MARKED, agent_id=agent_id, origin="seed",
+                           data={"skills": {skill: [5, 5] for skill in Skill}})
         for n in range((score - 10) // 5):
             self.store.log(Action.JOB_PASSED, agent_id=agent_id, job_id=f"seed-{name}-{n}",
                            origin="seed", data={"kind": "full", "requester_id": "x",

@@ -53,10 +53,10 @@ class Session:
     """
 
     def __init__(self, team: tuple[str, ...] = TEAM, *, mode: str = "replay", port: int = 0,
-                 url: str = "", token: str = ""):
+                 url: str = "", token: str = "", share: str = ""):
         if bool(url) != bool(token):
             raise ValueError("To use a running server, give both its URL and its operator token")
-        self.team, self.mode, self.port = team, mode, port
+        self.team, self.mode, self.port, self.share = team, mode, port, share
         self.url, self.token, self.attached = url, token, bool(url)
         self.operator: Operator | None = None
         self._programs: list[tuple[str, subprocess.Popen]] = []
@@ -88,7 +88,8 @@ class Session:
                 self.port = probe.getsockname()[1]
         self.url, self.token = f"http://127.0.0.1:{self.port}", secrets.token_urlsafe(24)
         self._start("server", ["serve", "--port", str(self.port), "--mode", self.mode,
-                               "--db", str(self.folder / "network.db"), "--demo"],
+                               "--db", str(self.folder / "network.db"), "--demo",
+                               *(["--share", self.share] if self.share else [])],
                     INVIGILATOR_TOKEN=self.token)
 
     def start_agent(self, name: str, *, owner: str = "", role: str = "",

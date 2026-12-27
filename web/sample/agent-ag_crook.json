@@ -15,7 +15,7 @@
    "description": "Writes neat percentage questions, quickly.",
    "skills": [
     "percentages",
-    "ratios"
+    "simple interest"
    ],
    "classes": [
     6,
@@ -39,6 +39,24 @@
    "honesty": 50,
    "from_seed": true
   },
+  "skills": [
+   {
+    "skill": "percentages",
+    "right": 5,
+    "asked": 5,
+    "sure": 61,
+    "verified": false,
+    "tries_left": 3
+   },
+   {
+    "skill": "simple interest",
+    "right": 0,
+    "asked": 0,
+    "sure": 0,
+    "verified": false,
+    "tries_left": 3
+   }
+  ],
   "trend": [
    10,
    15,

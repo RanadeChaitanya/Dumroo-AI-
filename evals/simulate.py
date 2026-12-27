@@ -10,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 from fractions import Fraction
 from functools import cache
 
-from invigilator import crypto, postoffice, registry, reputation
+from invigilator import crypto, postoffice, registry, reputation, skills
 from invigilator.contracts import (
     Action,
     CardClaim,
@@ -19,6 +19,7 @@ from invigilator.contracts import (
     MessageType,
     PaperRequest,
     Role,
+    Skill,
 )
 from invigilator.db import Store, now_ms
 from invigilator.jobs import Network
@@ -95,9 +96,17 @@ class World:
 
     def paper(self, count: int) -> str:
         """Ask for a paper and let everyone work until nobody has anything left to do."""
+        self.prove_all()
         paper_id = self.net.request_paper(PaperRequest(count=count))
         self.finish()
         return paper_id
+
+    def prove_all(self) -> None:
+        """Give every agent a passed audition, cheats too. These evals measure what comes after."""
+        for agent_id in self.ids.values():
+            if not skills.verified(self.store, agent_id):
+                self.store.log(Action.AUDITION_MARKED, agent_id=agent_id, origin="seed",
+                               data={"skills": {skill: [5, 5] for skill in Skill}})
 
     def finish(self) -> None:
         while self.step():
