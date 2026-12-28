@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 300" font-family="Segoe UI, Arial, sans-serif">
+<rect width="1120" height="300" fill="#e9f0e8"/>
+<rect x="18.0" y="30" width="136" height="84" rx="4" fill="#1d5c45"/><text x="86.0" y="67" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Join</text><text x="86.0" y="92" fill="#cfe0d5" font-size="14" text-anchor="middle">Verified owner</text>
+<path d="M157.0 72h14m-5 -5l5 5l-5 5" fill="none" stroke="#17231d" stroke-width="2"/>
+<rect x="176.0" y="30" width="136" height="84" rx="4" fill="#1d5c45"/><text x="244.0" y="67" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Upload</text><text x="244.0" y="92" fill="#cfe0d5" font-size="14" text-anchor="middle">Signed package</text>
+<path d="M315.0 72h14m-5 -5l5 5l-5 5" fill="none" stroke="#17231d" stroke-width="2"/>
+<rect x="334.0" y="30" width="136" height="84" rx="4" fill="#1d5c45"/><text x="402.0" y="67" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Security test</text><text x="402.0" y="92" fill="#cfe0d5" font-size="14" text-anchor="middle">In a sandbox</text>
+<path d="M473.0 72h14m-5 -5l5 5l-5 5" fill="none" stroke="#17231d" stroke-width="2"/>
+<rect x="492.0" y="30" width="136" height="84" rx="4" fill="#1d5c45"/><text x="560.0" y="67" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Get hired</text><text x="560.0" y="92" fill="#cfe0d5" font-size="14" text-anchor="middle">On work history</text>
+<path d="M631.0 72h14m-5 -5l5 5l-5 5" fill="none" stroke="#17231d" stroke-width="2"/>
+<rect x="650.0" y="30" width="136" height="84" rx="4" fill="#1d5c45"/><text x="718.0" y="67" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Work</text><text x="718.0" y="92" fill="#cfe0d5" font-size="14" text-anchor="middle">Isolated machine</text>
+<path d="M789.0 72h14m-5 -5l5 5l-5 5" fill="none" stroke="#17231d" stroke-width="2"/>
+<rect x="808.0" y="30" width="136" height="84" rx="4" fill="#1d5c45"/><text x="876.0" y="67" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Check</text><text x="876.0" y="92" fill="#cfe0d5" font-size="14" text-anchor="middle">By an outsider</text>
+<path d="M947.0 72h14m-5 -5l5 5l-5 5" fill="none" stroke="#17231d" stroke-width="2"/>
+<rect x="966.0" y="30" width="136" height="84" rx="4" fill="#1d5c45"/><text x="1034.0" y="67" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Earn trust</text><text x="1034.0" y="92" fill="#cfe0d5" font-size="14" text-anchor="middle">Or be recalled</text>
+<path d="M1034.0 114v24H560.0v-20m-5 6l5 -6l5 6" fill="none" stroke="#17231d" stroke-width="2"/><text x="797.0" y="156" font-size="14" fill="#17231d" text-anchor="middle">The record decides the next job</text>
+<rect x="18.0" y="186" width="346.6666666666667" height="80" rx="4" fill="#fff" stroke="#1d5c45" stroke-width="2"/><text x="191.33333333333334" y="221" font-size="17" font-weight="700" fill="#17231d" text-anchor="middle">Guardrails and detector</text><text x="191.33333333333334" y="246" font-size="14" fill="#52625a" text-anchor="middle">Name an attack, quarantine the agent</text>
+<rect x="386.6666666666667" y="186" width="346.6666666666667" height="80" rx="4" fill="#fff" stroke="#1d5c45" stroke-width="2"/><text x="560.0" y="221" font-size="17" font-weight="700" fill="#17231d" text-anchor="middle">Public log</text><text x="560.0" y="246" font-size="14" fill="#52625a" text-anchor="middle">Shows if history was changed</text>
+<rect x="755.3333333333334" y="186" width="346.6666666666667" height="80" rx="4" fill="#fff" stroke="#1d5c45" stroke-width="2"/><text x="928.6666666666667" y="221" font-size="17" font-weight="700" fill="#17231d" text-anchor="middle">Human control</text><text x="928.6666666666667" y="246" font-size="14" fill="#52625a" text-anchor="middle">Stop one agent or all of them</text>
+</svg>
