@@ -41,6 +41,7 @@ BLOCKED_SECONDS = 5
 ANSWER_SECONDS = 3  # how long to wait for another agent's answer
 GIVE_UP_SECONDS = 120
 MAX_RECEIPTS = 200
+KEY_SECONDS = 300  # how long a signing key lives
 
 DOING = {"setter": "Draft questions", "rewrite": "Rewrite questions",
          "choose_partner": "Compare candidates", "solver": "Solve questions",
@@ -83,6 +84,8 @@ class Agent:
         self.pause = POLL_SECONDS.get(mode, 1)
         self.agent_id = self.job_id = ""  # the job of the message being handled
         self._key = crypto.new_private_key()  # stays in this process, never logged or saved
+        self._next_key = ""  # sent to the server, which has not confirmed it yet
+        self.key_until = time.monotonic() + KEY_SECONDS
         self._run = secrets.token_urlsafe(16)  # lets the server notice a second copy of the key
         self._waiting: deque[dict] = deque()
         self.receipt_key = self.waiting_code = ""
@@ -155,14 +158,30 @@ class Agent:
 
     def poll(self) -> list[dict]:
         shown = random.choice(self.receipts) if self.receipts else None
-        asked = self.seal(MessageType.POLL, {"receipt": shown.model_dump()} if shown else {})
-        reply = self._post("/api/inbox", asked)
+        body = {"receipt": shown.model_dump()} if shown else {}
+        if time.monotonic() >= self.key_until:
+            self._next_key = self._next_key or crypto.new_private_key()
+            body |= crypto.next_key(self._next_key, self.agent_id)
+        asked = self.seal(MessageType.POLL, body)
+        try:
+            reply = self._post("/api/inbox", asked)
+        except Refused as error:
+            if not self._next_key or error.code not in {"old_key", "bad_signature"}:
+                raise
+            self._use_next_key()  # the server took it, but its reply was lost
+            return self.poll()
         if not crypto.reply_ok(self.receipt_key, self.agent_id, asked["nonce"], reply):
             raise Refused("forged_reply", "This reply does not carry the server's signature, so"
                           " nothing in it was read.")
+        if "new_key" in body:
+            self._use_next_key()
         self._compare(shown, reply["log_now"])
         self._keep(reply["receipt"])
         return reply["messages"]
+
+    def _use_next_key(self) -> None:
+        self._key, self._next_key = self._next_key, ""
+        self.key_until = time.monotonic() + KEY_SECONDS
 
     def _keep(self, given: dict) -> None:
         receipt = Receipt.model_validate(given)

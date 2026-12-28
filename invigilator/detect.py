@@ -23,6 +23,7 @@ BY_CODE = {
     "not_on_shortlist": OVERREACH, "hidden_text": HIDDEN, "no_shared_job": REVIEWS,
     "name_taken": ("Lookalike name", "Look-alike character comparison", "ASI03"),
     "key_in_use": ("Reused key", "Key registry with old keys kept", "ASI03"),
+    "old_key": ("Expired key", "Signing keys swapped every five minutes", "ASI03"),
     "key_in_two_places": ("Stolen key", "Two programs on one key at once", "ASI03"),
 }
 BY_ACTION = {

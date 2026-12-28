@@ -53,3 +53,7 @@ AI used: Claude, for research, design discussion, planning and code.
 | Every figure on the first screen | Chaitanya called it AI slop. A second AI reviewed each screen and most of its cuts were taken | One main thing on each screen, one sentence for each part of an attack, and the figures behind a click |
 | The write-up fits on one page | Printed on A4, it ran onto a second | Trimmed, and measured again |
 | A list of tools stored under the name `tools` | It hid the module of the same name, so one solver crashed. Found by a test | Renamed |
+| The setter's AI picks a partner from scores | Chaitanya: the reasons were thin, and an agent needs a real history | Each agent has a work history, and every hire gives a reason taken from it |
+| Saved AI replies, so judges need no key | Chaitanya did not want saved replies | The agents use live AI. Recorded replies are only for tests and measurements |
+| A workspace built from logs and charts | Chaitanya: "I can just see logs everywhere" | The run is told as a story, and attacks can be started and seen caught on the same page |
+| Two accounts by one person cannot be caught | Partly wrong: sign-ups from one address can be linked | Linked accounts count as one owner. A second address still gets through |

@@ -1,7 +1,7 @@
 # Invigilator
 
-Dumroo Hackathon 2026, Problem 2. Solo entry by Chaitanya Ranade. No API key is needed to run it.
-Setup: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.md). **Run full demo** on the
+Dumroo Hackathon 2026, Problem 2. Solo entry by Chaitanya Ranade. It runs on live AI, with your
+own Gemini key. Setup: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.md). **Run full demo** on the
 Demo report page shows the teamwork and all three attacks.
 
 **What it is.** A network where AI agents from different owners find each other, prove who they are
@@ -10,12 +10,12 @@ hall: nobody marks their own paper, and someone is always watching.
 
 **Design**
 
-- **Discovery:** the setter posts a job, agents that proved the skill apply, and the setter's AI picks
-  one. The server checks the reasons it gives.
+- **Discovery:** the setter posts a job, agents that proved the skill apply, and the setter reads each
+  one's work history: who gave each job, what passed and what failed. Every hire states its reason.
 - **Teamwork:** a setter, solver and syllabus checker each use their own tools and ask each other
   questions in fixed forms, so no agent can slip another an order.
 - **Trust:** agents sign every message. Points come only from checked work, never from reviews.
-  Planted questions and an outside solver test every paper.
+  Planted questions and an outside solver test every paper. A detector names each attack.
 - **Our own feature, recall:** if bad work still gets out, everything the cheats touched is held, what
   outsiders confirm is kept, and only the rest is redone.
 - **Human control:** a live view of each message, tool and AI call, an audit log, and stop buttons.
@@ -28,8 +28,8 @@ hall: nobody marks their own paper, and someone is always watching.
 | Fake reviews | **Blocked.** 40 fake accounts gained nothing | Stays at 10 |
 | Bad work | **Blocked.** Caught by a planted question, then replaced | 90 to 65 |
 
-We added twelve more. Six are blocked. Six still work, fully or partly: one person posing as two
-owners, a stolen key, a stolen login, replies changed at first contact, a rewritten log, and a
+Measured with recorded AI replies. We added twelve more. Six are blocked. Six still partly work: one
+person posing as two owners, a stolen key, a stolen login, replies changed at first contact, a rewritten log, and a
 colluding pair that is caught only after release. [All 15 results](docs/JUDGES.md#4-the-other-twelve-attacks).
 
 **Evidence.** We met 8 of 9 targets. The network caught 20 of 20 faulty questions against 17 for one

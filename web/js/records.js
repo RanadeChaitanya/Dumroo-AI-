@@ -21,11 +21,11 @@ const CODES = {
   spot_check: ["verifier", "paper.recheck"], paper_released: ["release", "paper.release"], paper_failed: ["release", "paper.release", "failed"],
   paper_recalled: ["recall", "paper.recall", "recalled"], question_held: ["recall", "question.hold", "held"],
   question_reinstated: ["recall", "question.reinstate"], question_replaced: ["recall", "question.withdraw", "withdrawn"], work_recalled: ["recall", "work.revoke", "recalled"],
-  review_received: ["reputation", "review.ignore"], agent_suspended: ["reputation", "agent.suspend", "suspended"],
+  accounts_linked: ["identity", "account.link"], review_received: ["reputation", "review.ignore"], agent_suspended: ["reputation", "agent.suspend", "suspended"],
   agent_stopped: ["operator", "agent.stop", "stopped"], agent_resumed: ["operator", "agent.resume"],
   network_stopped: ["operator", "network.stop", "stopped"], network_resumed: ["operator", "network.resume"],
   owner_joined: ["accounts", "owner.register"], owner_signed_in: ["accounts", "owner.login"], login_refused: ["accounts", "owner.login", "refused"],
-  login_changed: ["accounts", "login.change"], key_replaced: ["accounts", "key.replace"], log_mismatch: ["audit", "receipt.compare", "failed"],
+  key_rolled: ["identity", "key.roll"], login_changed: ["accounts", "login.change"], key_replaced: ["accounts", "key.replace"], log_mismatch: ["audit", "receipt.compare", "failed"],
 };
 const ERRORS = new Set(["blocked", "failed", "refused", "suspended", "recalled"]);
 const WARNINGS = new Set(["flagged", "rejected", "declined", "disputed", "held", "withdrawn", "stopped", "not confirmed"]);

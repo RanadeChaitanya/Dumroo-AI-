@@ -196,9 +196,7 @@ def _replace_key(store: Store, agent: sqlite3.Row, public_key: str, now: int) ->
     agent_id = agent["agent_id"]
     store.run("DELETE FROM key_codes WHERE agent_id = ?", agent_id)
     _forget_runs(store, agent_id)
-    store.run("INSERT OR IGNORE INTO old_keys VALUES (?)", agent["public_key"])
-    store.run("UPDATE agents SET public_key = ?, last_seen = ? WHERE agent_id = ?", public_key,
-              now, agent_id)
+    _set_key(store, agent, public_key, now)
     store.log(Action.KEY_REPLACED, time=now, agent_id=agent_id,
               reason=f"Asked for by {agent['owner']}, signed in. The old key stopped working")
     stopped = store.one("SELECT data FROM events WHERE agent_id = ? AND action = ?"
@@ -208,6 +206,26 @@ def _replace_key(store: Store, agent: sqlite3.Row, public_key: str, now: int) ->
         _set_status(store, agent_id, AgentStatus.ACTIVE, Action.AGENT_RESUMED,
                     "It has a new key, so the thief is shut out")
     return agent_id
+
+
+def _set_key(store: Store, agent: sqlite3.Row, public_key: str, now: int) -> None:
+    store.run("INSERT OR IGNORE INTO old_keys VALUES (?)", agent["public_key"])
+    store.run("INSERT OR IGNORE INTO key_trail VALUES (?, ?)", agent["public_key"],
+              agent["agent_id"])
+    store.run("UPDATE agents SET public_key = ?, last_seen = ? WHERE agent_id = ?", public_key,
+              now, agent["agent_id"])
+
+
+def roll_key(store: Store, agent_id: str, public_key: str, proof: str) -> None:
+    """An agent swaps its key for a fresh one, so a copy of the old one stops working."""
+    with store.tx():
+        _check_new_key(store, public_key)
+        if not crypto.next_key_ok(public_key, agent_id, proof):
+            raise NetworkError("bad_key", "There is no proof that the sender holds the new key.")
+        now = now_ms()
+        _set_key(store, get(store, agent_id), public_key, now)
+        store.log(Action.KEY_ROLLED, time=now, agent_id=agent_id,
+                  reason="Keys are short-lived. A copy of the old one is worth nothing now")
 
 
 def _forget_runs(store: Store, agent_id: str) -> None:

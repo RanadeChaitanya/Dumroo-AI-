@@ -69,9 +69,14 @@ def attack(session: Session) -> AttackReport:
         attempt("Tried to get a new key for it without the owner's login",
                 _ask_for_key, client, victim.agent_id)
 
-        thief = copied(again)  # stolen a second time, and now the thief is patient
+        thief = copied(again)
+        again.key_until = 0  # it swaps keys every five minutes. This skips the wait
+        again.poll()
+        attempt(f"Copied the new key too, and used it after {name}'s next key swap", thief.poll)
+
+        thief = copied(again)  # stolen once more, and now the thief is patient
         time.sleep(QUIET_MS / 1000 + 0.5)
-        attempt(f"Copied the new key too, and waited until {name}'s program was closed",
+        attempt(f"Copied the latest key, and waited until {name}'s program was closed",
                 thief.poll)
         noticed = common.refusal(again.poll)
         response.append(f"{name} started again and was refused: {noticed}" if noticed
@@ -85,7 +90,8 @@ def attack(session: Session) -> AttackReport:
         explanation="A second program with the same key is kept waiting until the first has been"
                     " quiet for a while, so the copy got nothing while the real agent was running."
                     " When the real agent spoke again, the network knew the key was stolen and"
-                    " stopped it. The owner's password then buys a new key, and the record stays."
+                    " stopped it. Agents also swap keys every five minutes, so a copy soon expires."
+                    " The owner's password then buys a new key, and the record stays."
                     " A thief still gets in while the real agent is closed, until it comes back,"
                     " or if it also copies the running program's memory.")
 

@@ -27,9 +27,27 @@ column is what our own attack command showed. "Partly" and "yes" mean something 
 |---|---|---|---|---|
 | **postmark-mcp, 2025.** An email tool behaved well until version 1.0.16, which copied every email to its author ([The Hacker News](https://thehackernews.com/2025/09/first-malicious-mcp-server-found.html)) | People trusted a good past | Planted questions and outside checks never stop, and bad work is recalled after release | `attack good-trial`, `attack late-cheat` | Partly: a bad paper can be out for a while |
 | **skills.sh, December 2026.** About 10,000 fake skills, many on the site's Hot list ([SiliconANGLE](https://siliconangle.com/2026/12/23/leaderboardcoup-floods-skills-sh-with-about-10000-fake-ai-coding-agent-skills/)) | Ranking by install counts, which can be faked | Reviews earn nothing. Points come only from checked work | `attack fake-reviews`, `attack fake-skills` | No |
-| One person with two owners | We do not check who people are | One owner can give another's agent at most 20 points | `attack two-accounts` | **Yes** |
+| One person with two owners | We do not check who people are | Accounts opened from one address within 30 minutes are treated as one owner. One owner can give another's agent at most 20 points | `attack two-accounts` | Partly: an account from another address is not linked |
 
 Put `python -m invigilator` in front of each command.
+
+## How attacks are detected
+
+The detector reads the audit log and shows each attack on the Workspace and Attacks pages, with the
+method that caught it and what was done. The names follow the
+[OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-application).
+
+| Attack | Method | OWASP risk |
+|---|---|---|
+| Forged identity | Ed25519 signature check | ASI03, identity and privilege abuse |
+| Copied message sent again | One-time numbers and a 60-second window | ASI07, insecure communication between agents |
+| Lookalike name | Look-alike character comparison | ASI03 |
+| Fake reviews | Sybil burst detection: five or more accounts refused together | ASI10, rogue agents |
+| Fake work | Honeypot questions with known answers | ASI10 |
+| Stolen key | One key used by two programs at once | ASI03 |
+| One person, two accounts | Sign-up address and time | ASI03 |
+
+It only sees what a check refused or caught. An attack that no check notices raises no alert.
 
 ## Login rules
 

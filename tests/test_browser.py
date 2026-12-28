@@ -76,7 +76,7 @@ def test_the_main_path_through_every_page():
             assert page.locator(".selection").count() >= 4
             contest = page.locator(".selection", has=page.locator(".cards li + li")).first
             contest.get_by_text("Full comparison").click()
-            contest.get_by_text("Behind on fit for this job").first.wait_for()
+            contest.get_by_text("Behind on ").first.wait_for()
             page.get_by_role("tab", name="Message flow").click()
             # Tools, model calls and messages between two agents, not only through the coordinator
             page.get_by_role("button", name="Everything").click()
@@ -90,6 +90,11 @@ def test_the_main_path_through_every_page():
 
             page.locator(".questions button").first.click()
             page.get_by_text("Model calls, as reported by the agents").wait_for()
+
+            # An attack started here is named on the same page
+            page.get_by_role("button", name="Impersonate an agent").click()
+            page.locator(".detected li", has_text="Forged identity").first.wait_for()
+            page.get_by_role("link", name="Read the full report").wait_for()
 
             for button in ("Stop network", "Resume network"):
                 page.get_by_role("button", name=button).click()

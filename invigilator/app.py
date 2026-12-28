@@ -173,6 +173,9 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
         if envelope.type != MessageType.POLL:
             raise NetworkError("wrong_route", "Only POLL belongs here.")
         receive(envelope, request)
+        if new_key := envelope.body.get("new_key"):
+            registry.roll_key(store, envelope.sender, str(new_key),
+                              str(envelope.body.get("proof", "")))
         log_now = receipts.check(envelope.sender, envelope.body.get("receipt"))
         return receipts.sign_reply(envelope.sender, envelope.nonce, {
             "messages": postoffice.collect(store, envelope.sender),

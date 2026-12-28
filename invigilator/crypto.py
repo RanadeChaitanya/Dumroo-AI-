@@ -12,6 +12,7 @@ from invigilator.contracts import Envelope, Receipt
 MESSAGE_PREFIX = b"invigilator-message:"
 RECEIPT_PREFIX = b"invigilator-receipt:"
 REPLY_PREFIX = b"invigilator-reply:"
+ROLL_PREFIX = b"invigilator-next-key:"
 
 
 def _encode(raw: bytes) -> str:
@@ -68,6 +69,15 @@ def seal(private: str, envelope: Envelope) -> Envelope:
 
 def envelope_ok(public: str, envelope: Envelope) -> bool:
     return verify(public, _signed_bytes(envelope), envelope.signature)
+
+
+def next_key(private: str, agent_id: str) -> dict:
+    """What an agent sends to swap keys: the new public key, and proof that it holds the key."""
+    return {"new_key": public_key(private), "proof": sign(private, ROLL_PREFIX + agent_id.encode())}
+
+
+def next_key_ok(public: str, agent_id: str, proof: str) -> bool:
+    return verify(public, ROLL_PREFIX + agent_id.encode(), proof)
 
 
 def _reply_bytes(agent_id: str, nonce: str, reply: dict) -> bytes:

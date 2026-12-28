@@ -116,7 +116,7 @@ const DEFENCES = {
   "late-cheat": ["Checks after release, then a recall", "ASI10, rogue agents"],
   "hidden-instructions": ["Screening of text before any AI reads it", "ASI01, goal hijack"],
   "red-team": ["Fixed message types and least-privilege permissions", "ASI01, goal hijack"],
-  "stolen-key": ["Detection of two programs on one key", "ASI03, identity abuse"],
+  "stolen-key": ["Keys swapped every five minutes, and detection of two programs on one key", "ASI03, identity abuse"],
   "stolen-login": ["One-time codes, guess limits and short logins", "ASI03, identity abuse"],
   "false-replies": ["Server replies signed for one agent and one request", "ASI07, insecure messages"],
   "rewrite-log": ["SHA-256 hash chain and signed receipts", "ASI07, insecure messages"],

@@ -346,6 +346,7 @@ class Action(StrEnum):
     LOGIN_REFUSED = "login_refused"
     LOGIN_CHANGED = "login_changed"
     KEY_REPLACED = "key_replaced"
+    KEY_ROLLED = "key_rolled"  # by the agent itself, every few minutes
     DISCUSSION_OPENED = "discussion_opened"
     DISCUSSION_TURN = "discussion_turn"
     DISCUSSION_CLOSED = "discussion_closed"

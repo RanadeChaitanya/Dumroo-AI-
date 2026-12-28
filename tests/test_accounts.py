@@ -218,7 +218,7 @@ def test_an_owner_can_replace_a_stolen_key_and_keep_the_record(server):
     fresh = Solver("Brought", server)
     fresh.join(code)
     assert fresh.agent_id == agent.agent_id and fresh.poll() == []
-    assert refused(thief.poll) == "bad_signature"
+    assert refused(thief.poll) == "old_key"
     assert refused(Solver("Another", server).join, code) == "bad_invite"  # it works once
     [mine] = server.get("/api/me", headers=owner).json()["agents"]
     assert mine["agent"]["status"] == "active"

@@ -12,5 +12,5 @@ def test_a_stolen_key_works_until_the_agent_is_stopped_and_its_owner_replaces_it
             "Accepted. This step got through"]
         refused = [line for line in report.response if line.startswith("Refused")]
         back = next(n for n, line in enumerate(report.response) if "a new key" in line)
-        assert len(refused) == 6
-        assert "bad_signature" in report.response[back + 1]  # the thief's copy no longer works
+        assert len(refused) == 7
+        assert "old_key" in report.response[back + 1]  # the thief's copy no longer works

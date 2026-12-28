@@ -73,6 +73,7 @@ const DEEDS = {
   spot_check: "verified a paper",
   audition_started: "started an audition",
   audition_marked: "completed an audition",
+  key_rolled: "swapped its signing key for a fresh one",
   key_replaced: "had its key replaced by its owner",
   discussion_opened: "disputed the answer key",
   discussion_turn: "submitted its working",
@@ -80,6 +81,7 @@ const DEEDS = {
   agent_stopped: "was stopped",
   agent_resumed: "was resumed",
   agent_suspended: "was suspended",
+  accounts_linked: "linked two accounts as one owner",
   query_sent: "queried another agent",
   query_answered: "answered a query",
 };

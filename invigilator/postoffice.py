@@ -48,12 +48,14 @@ def receive(store: Store, envelope: Envelope, now: int | None = None,
     except NetworkError as error:
         if quiet and error.code in UNPROVEN:
             raise
+        if error.code == "bad_signature":
+            error = _old_key(store, envelope, now) or error
         # The named sender did not write this, so it must not appear on their record
         store.log(Action.MESSAGE_BLOCKED, time=now, reason=error.message, data={
             "code": error.code, "type": envelope.type, "claimed_sender": envelope.sender})
         if error.code == "bad_signature":
             _suspend_forger(store, envelope)
-        raise
+        raise error from None
 
     job = store.one("SELECT * FROM jobs WHERE job_id = ?", envelope.job_id)
     known = {"agent_id": envelope.sender, "job_id": envelope.job_id,
@@ -94,6 +96,27 @@ def _authenticate(store: Store, envelope: Envelope) -> sqlite3.Row:
     if not crypto.envelope_ok(sender["public_key"], envelope):
         raise NetworkError("bad_signature", "The signature is not the sender's.", 401)
     return sender
+
+
+def _old_key(store: Store, envelope: Envelope, now: int) -> NetworkError | None:
+    """What to say if this was signed with a key that the agent has since replaced."""
+    me = envelope.sender
+    trail = store.all("SELECT public_key FROM key_trail WHERE agent_id = ?"
+                      " ORDER BY rowid DESC LIMIT 50", me)
+    if not any(crypto.envelope_ok(row["public_key"], envelope) for row in trail):
+        return None
+    runs = [row["run"] for row in
+            store.all("SELECT run FROM runs WHERE agent_id = ? ORDER BY rowid", me)]
+    if envelope.run in runs[:-1]:
+        # The agent itself is back, and another program swapped the key while it was away
+        try:
+            _check_fresh(store, envelope, now)  # or a recorded message could stop an agent
+        except NetworkError as stale:
+            return stale
+        stolen = "Another program replaced this agent's key, so it may be stolen"
+        registry.stop(store, me, stolen, by=registry.STOLEN)
+        return NetworkError("key_in_two_places", stolen + ".", 403)
+    return NetworkError("old_key", "This key was replaced, so a copy of it is worthless.", 401)
 
 
 def _suspend_forger(store: Store, envelope: Envelope) -> None:

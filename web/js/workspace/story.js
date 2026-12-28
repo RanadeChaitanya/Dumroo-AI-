@@ -40,12 +40,13 @@ export function scenes({ paper, events, names, calls }) {
         { who: [me], checks, text: role === "setter" ? "Each one has an answer and a formula that proves it." : "" });
     }
     if (action === "planted_passed" && job.scene) { job.passed = (job.passed ?? 0) + 1; job.scene.text = `${job.passed === 1 ? "One was a hidden test" : `${job.passed} were hidden tests`} that only the network knew about. It passed.`; }
+    if (action === "planted_failed" && job.scene) job.scene.text = "Some were hidden tests that only the network knew about.";
     if (action === "planted_failed") {
       if (job.caught) { job.caught.count += 1; job.caught.text = `${job.caught.count} of the questions were hidden tests. It got them wrong, so all of its work was thrown out.`; continue; }
       job.caught = add(e, [names[me], data.slip ? " got a hidden test wrong" : " was caught"], { who: [me], tone: "bad", count: 1, quote: data.text,
         text: "The network had hidden this question among the others and already knew the answer. It got it wrong, so all of its work was thrown out." });
     }
-    if (action === "discussion_turn") add(e, [names[me], ` and the answer to question ${number(e)}`], { who: [me], text: `${sentence(e.reason)}.`, working: data.working });
+    if (action === "discussion_turn") add(e, [names[me], ` discussed the answer to question ${number(e)}`], { who: [me], text: `${sentence(e.reason)}.`, working: data.working });
     if (action === "discussion_closed") add(e, "The disagreement ended", { text: `${sentence(e.reason)}.` });
     if (QUESTION_FATES[action]) {
       const [say, tone] = QUESTION_FATES[action], last = out.at(-1);
