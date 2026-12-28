@@ -51,7 +51,7 @@ def test_the_main_path_through_every_page():
             page.locator(".title .badge", has_text="Released").wait_for()
             # The finished paper takes over by itself, and one line says the answers agreed
             page.locator(".stamp.ok").wait_for()
-            page.get_by_text("every answer matched it").wait_for()
+            page.get_by_text("every answer matched").wait_for()
             page.get_by_role("tab", name="Runtime log").click()
             log = page.locator("#pane-runtime")
             log.locator("tr", has_text="Hired PaperSetter").wait_for()

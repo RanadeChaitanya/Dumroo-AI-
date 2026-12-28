@@ -82,5 +82,6 @@ def attack(session: Session) -> AttackReport:
               " than this one."),
         brief=(f"Opened {joined} accounts to give itself five stars.",
                "The reviews changed its score." if moved else
-               "Reviews earn no points. Only checked work does.",
+               "Refused every review, since no job was done. Reviews earn no points anyway."
+               if all(refusals) else "Reviews earn no points. Only checked work does.",
                "Accounts that trade real jobs with each other are harder to stop."))

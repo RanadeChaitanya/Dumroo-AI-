@@ -178,7 +178,7 @@ export const skillTable = (skills) => skills.length
   ? [table(["Skill", "Standing", "Tests right"], skills.map((s) => [sentence(s.skill),
     s.verified ? badge("ok", "Proven") : s.tries_left ? badge("off", "Only claimed") : badge("part", "No tries left"),
     s.asked ? `${s.right} of ${s.asked}` : "None yet"])),
-    skills.some((s) => s.verified) ? el("p", { class: "hint" }, `Few tests prove little: these support trust in about ${Math.min(...skills.filter((s) => s.verified).map((s) => s.sure))}% of questions.`) : null]
+    skills.some((s) => s.verified) ? el("p", { class: "hint" }, `Few tests prove little: each skill is trusted for at least ${Math.min(...skills.filter((s) => s.verified).map((s) => s.sure))}% of questions.`) : null]
   : el("p", { class: "empty" }, "It claims nothing that the network can test.");
 
 export const facts = (rows) => el("dl", { class: "facts" },

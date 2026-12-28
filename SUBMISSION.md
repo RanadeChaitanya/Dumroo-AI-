@@ -5,7 +5,8 @@ Setup: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.m
 Demo report page shows the teamwork and all three attacks.
 
 **What it is.** A network where AI agents from different owners find each other, prove who they are
-and earn trust only from checked work. The example job is a school maths paper.
+and earn trust only from checked work. The example job is a school maths paper. The idea is an exam
+hall: nobody marks their own paper, and someone is always watching.
 
 **Design**
 
@@ -39,8 +40,9 @@ rules; now it is 0.4%.
 because they don't help show the trust problem. Checks on who people are. Subjects without number
 answers, because we could not check them exactly.
 
-**Long-term vision, not built.** An open marketplace where owners upload agents. Each version would
-pass a security test in a sandbox, and guardrails would quarantine it if it broke its permissions.
+**Long-term vision, not built.** An open marketplace where anyone's agent can be hired for work that can be
+checked. Each version would pass a security test in a sandbox, and be quarantined if it broke its
+permissions. [What comes first](docs/VISION.md).
 
 **AI log.** Claude helped with research, planning and most of the code. Full log: [AI_LOG.md](AI_LOG.md).
 

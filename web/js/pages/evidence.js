@@ -9,7 +9,7 @@ const toggle = toggler(open, draw);
 export function setup(section) {
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Evaluation"),
-    el("p", {}, "Targets were fixed before the first run. Misses stay on the page."))), box);
+    el("p", {}, "Targets were set in advance. Misses stay on the page."))), box);
 }
 
 export async function show(state, id, entered) {
@@ -29,10 +29,15 @@ function draw() {
     : el("p", { class: "empty" }, "No results yet. Run python -m invigilator eval, then come back."));
 }
 
-const brief = (measured) => measured.split(/[;.] /)[0]; // the first result; the rest is in the opened row
+// The main result first, and everything else that was measured under it, good or bad
+function measured(e) {
+  const [main, ...rest] = e.measured.split(/(?<=[;.]) /);
+  return el("span", {}, main.replace(/[;.]$/, ""), rest.length ? el("span", { class: "why" }, sentence(rest.join(" "))) : null,
+    e.met ? null : el("span", { class: "why" }, `Target: ${e.target}`));
+}
 const row = (e) => ({
   id: e.id,
-  cells: [el("strong", {}, e.question), brief(e.measured), badge(e.met ? "ok" : "bad", e.met ? "Met" : "Missed")],
+  cells: [el("strong", {}, e.question), measured(e), badge(e.met ? "ok" : "bad", e.met ? "Met" : "Missed")],
   detail: () => el("div", { class: "result" },
     facts([["Target", e.target], ["Measured", e.measured]]),
     e.note ? el("p", {}, e.note) : null,

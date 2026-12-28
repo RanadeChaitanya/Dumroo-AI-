@@ -67,6 +67,7 @@ export function simple(row, names) {
     row.running ? el("span", { class: "going" }, "Working") : TONES[row.level] ? badge(TONES[row.level], sentence(row.status)) : ""];
 }
 
+export const problems = () => Object.assign(filter, { level: "ERROR", component: "", agent: "", search: "" });
 const set = (change) => { Object.assign(filter, change); draw(); };
 const pick = (name, text, options) => el("label", {}, el("span", {}, text), el("select", { id: `rt-${name}`, onchange: (e) => set({ [name]: e.target.value }) },
   options.map(([value, label]) => el("option", { value, selected: filter[name] === value }, label))));
@@ -91,7 +92,7 @@ function draw() {
   const found = rows.filter(matches), shown = view.full ? found : fold(found);
   const { search, ...rest } = filter; // typing must not rebuild the box being typed in
   render(parts.bar, [rest, team, view], () => [
-    view.full ? pick("level", "Level", [["DEBUG", "Debug and above"], ["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]) : "",
+    view.full || filter.level !== "INFO" ? pick("level", "Level", [["DEBUG", "Debug and above"], ["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]) : "",
     view.full ? pick("component", "Component", [["", "All"], ...COMPONENTS.map((c) => [c, c])]) : "",
     pick("agent", "Agent", [["", "All"], ...team.map((id) => [id, nameOf(id, names)])]),
     el("label", { class: "wide" }, el("span", {}, "Search"), el("input", { id: "rt-search", type: "search", value: search, oninput: (e) => set({ search: e.target.value }) })),

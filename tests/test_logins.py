@@ -2,6 +2,7 @@
 import pytest
 
 from agents.solver import Solver
+from attacks import stolen_login
 from invigilator import accounts, crypto, logins
 from invigilator.contracts import NetworkError
 from invigilator.db import Store
@@ -135,3 +136,10 @@ def test_an_agent_reads_nothing_the_server_did_not_sign_for_this_poll(server):
         assert refused(agent.poll) == "forged_reply"
     other = crypto.sign_reply(crypto.new_private_key(), agent.agent_id, "n", {})
     assert not crypto.reply_ok(agent.receipt_key, agent.agent_id, "n", {"signature": other})
+
+
+def test_the_stolen_login_attack_never_starts_on_a_code_about_to_expire(monkeypatch):
+    clock = [30 * 1000 + 29.9]  # a tenth of a second before the code changes
+    monkeypatch.setattr(stolen_login.time, "time", lambda: clock[0])
+    monkeypatch.setattr(stolen_login.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    assert stolen_login.steady_step() == 1001 and clock[0] % 30 < 1

@@ -128,7 +128,8 @@ def refusal(action, *args, **kwargs) -> str:
 
 def make_report(name: str, title: str, *, tried: Iterable[str], response: Iterable[str],
                 before: int | None, after: int | None, status: str,
-                got_through: int | None, of: int, explanation: str, brief: tuple[str, ...] = ()) -> AttackReport:
+                got_through: int | None, of: int, explanation: str,
+                brief: tuple[str, ...] = ()) -> AttackReport:
     """`got_through` counts the steps that worked, out of `of`. None means it never tried."""
     outcome = (NOT_TESTED if got_through is None else BLOCKED if got_through == 0
                else THROUGH if got_through == of else PARTLY)

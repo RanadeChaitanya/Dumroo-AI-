@@ -89,7 +89,7 @@ input:not([type="checkbox"]), select, textarea {
 .top nav a { display: flex; align-items: center; border-bottom: 2px solid transparent; padding-top: 2px; white-space: nowrap; color: var(--soft); text-decoration: none; }
 .top nav a:hover { color: var(--ink); }
 .top nav a[aria-current] { border-color: var(--blue); color: var(--ink); font-weight: 600; }
-footer { max-width: 120rem; margin: 0 auto; padding: 0 1.5rem 1.5rem; color: var(--soft); font-size: .8125rem; }
+.mode { color: var(--soft); }
 .top button.stop { border-color: var(--red); color: var(--red); }
 .top button.stop:hover { background: var(--red); color: #fff; }
 
@@ -339,9 +339,11 @@ pre { max-height: 22rem; overflow: auto; margin-top: .4rem; padding: .6rem .8rem
 .stages .busy circle { fill: var(--highlight); stroke: var(--ink); }
 .stages .bad circle { fill: var(--red); stroke: var(--red); }
 .stages .who { margin-top: .2rem; font-size: 1.125rem; line-height: 1.25; }
-.stages .now { color: var(--soft); font-size: .875rem; }
+.stages .now, .stages .by { color: var(--soft); font-size: .875rem; }
 .stages .busy .now { color: var(--ink); font-weight: 600; }
 .stages .bad .now { color: var(--red); font-weight: 600; }
+
+.trouble { min-height: 0; margin-top: .8rem; padding: 0; color: var(--red); }
 
 /* The exam sheet */
 .sheet {
@@ -475,7 +477,7 @@ th, td, label, button { overflow-wrap: normal; }
 .chapter header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
 .chapter header h2 { font-size: 1.375rem; }
 .chapter header .badge { font-size: 1.125rem; }
-.crew { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: .9rem; }
+.crew { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; margin-bottom: .9rem; }
 .crew .agent { font-size: 1.125rem; }
 .account table { table-layout: fixed; }
 .account th { border: 0; padding-bottom: .1rem; font-size: .8125rem; font-weight: 500; }
@@ -492,7 +494,7 @@ th, td, label, button { overflow-wrap: normal; }
 .bullets { padding-left: 1.1rem; list-style: disc; }
 .bullets li + li { margin-top: .2rem; }
 @media print {
-  .top, .actions, #notices, #hover, footer, summary { display: none; }
+  .top, .actions, #notices, #hover, summary { display: none; }
   body { background: none; }
   main { padding: 0; }
   .bullets li { break-inside: avoid; }
@@ -581,7 +583,7 @@ dialog [hidden], .gate [hidden] { display: none !important; }
   .minor { display: none; }
   .major { display: block; }
   .stages { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
-  .stages .who, .stages .now { margin: 0 0 0 1.4rem; }
+  .stages .who, .stages .now, .stages .by { margin: 0 0 0 1.4rem; }
   .title { flex-basis: 100%; }
   .order { margin-top: 1rem; }
   .order h1 { font-size: 1.5rem; }

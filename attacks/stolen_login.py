@@ -3,6 +3,7 @@
 Whoever controls the login can give the agent a new key and take over its good name.
 """
 import secrets
+import time
 
 import httpx
 
@@ -15,6 +16,15 @@ from invigilator.views import AttackReport
 
 TITLE = "Stolen login"
 TEAM = ()
+SPARE_SECONDS = 8
+
+
+def steady_step() -> int:
+    """The current step, once enough of it is left that the code before it still counts."""
+    left = logins.STEP_SECONDS - time.time() % logins.STEP_SECONDS
+    if left < SPARE_SECONDS:
+        time.sleep(left + 0.1)
+    return logins.step_now()
 
 
 def attack(session: Session) -> AttackReport:
@@ -42,7 +52,7 @@ def attack(session: Session) -> AttackReport:
                                      password)
         before = common.view(session, name)["proven"]["score"]
         secret = ask("/api/me/second-step", {"password": password}, mine)["secret"]
-        step = logins.step_now()
+        step = steady_step()
         ask("/api/me/second-step/on", {"code": logins.code_at(secret, step - 1)}, mine)
         code = logins.code_at(secret, step)
         ask("/api/account/sign-in", {"name": owner, "password": password, "second": code})

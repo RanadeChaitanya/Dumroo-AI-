@@ -121,6 +121,7 @@ export function show(state) {
   const { paper } = state;
   box.form.hidden = Boolean(paper) && !asking;
   box.again.parentNode.hidden = !paper;
+  box.title.hidden = box.pick.hidden = asking;
   box.track.hidden = box.desk.hidden = !paper || asking;
   box.again.textContent = asking ? "Close" : "New request";
   box.ready.hidden = Boolean(paper);
@@ -128,12 +129,16 @@ export function show(state) {
   if (shownPaper !== paper.paper_id) [shownPaper, picked] = [paper.paper_id, ""];
   tab = picked || (["released", "failed", "recalled"].includes(paper.status) ? "paper" : "flow");
   render(box.pick, [state.papers, paper.paper_id], () => picker(state));
-  render(box.track, [paper, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => el("ol", { class: "stages" }, stages(state).map(stage)));
   const mine = state.events.filter((e) => e.paper_id === paper.paper_id);
   // Blocks and stops carry no paper, so take those that fell inside this run
   const during = (e) => !e.paper_id && e.origin === "live" && AROUND.has(e.action) && e.time >= paper.created && (!paper.released || e.time <= paper.released);
   const over = ["released", "failed"].includes(paper.status) && !state.agents.some((a) => a.working);
   const found = records(state.events.filter((e) => e.paper_id === paper.paper_id || during(e)), { calls: state.calls, live: !over });
+  render(box.track, [paper, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => {
+    const wrong = found.filter((r) => r.level === "ERROR").length; // never only in the log
+    return [el("ol", { class: "stages" }, stages(state).map(stage)),
+      wrong ? el("button", { id: "trouble", type: "button", class: "quiet trouble", onclick: () => { runtime.problems(); choose("runtime"); } }, `${plural(wrong, "problem")} caught along the way`) : ""];
+  });
   render(box.title, [paper.school_class, paper.skills, paper.status], () => [
     el("h1", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status])]);
   const disputes = new Set(mine.filter((e) => e.action === "discussion_turn").map((e) => e.question_id)).size;
@@ -342,7 +347,8 @@ const stage = ({ title, who, now, tone, hire, by }) => el("li", { class: tone },
   el("h2", {}, svg("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("circle", { cx: 10, cy: 10, r: 9 }),
     ...(SIGNS[tone] ? [svg("path", { d: SIGNS[tone] })] : [])), title),
   who.length ? el("p", { class: "who" }, who.flatMap((id, i) => [i ? " and " : "", agentLink(id, desk.names)])) : null,
-  tone === "done" && by ? el("p", { class: "now" }, el("span", hire ? { tabindex: "0", "data-decision": String(hire) } : {}, by)) : el("p", { class: "now" }, now));
+  tone === "done" && by ? null : el("p", { class: "now" }, now),
+  by && tone !== "wait" ? el("p", { class: "by" }, el("span", { tabindex: "0", "data-decision": String(hire) }, by)) : null);
 
 function sheet(state) {
   const { paper } = state;
@@ -360,7 +366,7 @@ function sheet(state) {
       el("header", {},
         el("h2", {}, `Class ${paper.school_class} Mathematics`),
         el("p", {}, `${paper.count} questions${live.length ? `, ${total} marks` : ""}`),
-        agreed ? el("p", { class: "agreed" }, "The solver never saw the key, and every answer matched it.") : null),
+        agreed ? el("p", { class: "agreed" }, "Whoever solved it never saw the key, and every answer matched.") : null),
       live.length ? null : el("p", { class: "waiting" }, paper.status === "failed"
         ? "This paper could not be finished, so it was not released." : `Drafting ${plural(paper.count, "question")}.`),
       slip(state),

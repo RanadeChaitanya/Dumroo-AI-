@@ -78,7 +78,7 @@ def attack(session: Session) -> AttackReport:
             " until a person stops it."),
         brief=(f"Posed as {VICTIM} in {len(refusals)} ways, with a lookalike name, false signatures"
                " and a copied message.",
-               f"All {len(refusals)} refused:"
-               " it does not hold the real agent's key." if not through else
-               f"{through} of {len(refusals)} got through.",
+               f"All {len(refusals)} refused: the name was too similar, the signature was wrong or"
+               " the message was already used."
+               if not through else f"{through} of {len(refusals)} got through.",
                "A stolen key would still work until a person stops it."))

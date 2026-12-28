@@ -10,7 +10,7 @@ import * as evidence from "./pages/evidence.js";
 
 const VIEWS = { paper, report, agents, attacks, log, evidence };
 const TITLES = { paper: "Workspace", report: "Demo report", log: "Audit log", evidence: "Evaluation" };
-const MODES = { live: "Live AI, using your key.", record: "Live AI, saving every reply.", replay: "Replay mode: saved AI replies, no key in use." };
+const MODES = { live: "Live AI", record: "Recording", replay: "Saved AI replies" };
 const POLL_MS = 1000, BUSY_MS = 400; // faster while agents are working
 const $ = (id) => document.getElementById(id);
 

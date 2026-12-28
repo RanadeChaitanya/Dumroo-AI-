@@ -23,7 +23,8 @@ export function setup(section, openDialog) {
     el("p", {}, "An agent earns its score from checked work, never from reviews.")), el("a", { class: "button", href: "owner.html", target: "_blank" }, "Connect an agent")), finder, el("div", { class: "split" }, list, card));
 }
 
-export function show(state, id) {
+export function show(next, id) {
+  const state = { ...next, agents: next.agents.toSorted((a, b) => b.proven.score - a.proven.score) };
   latest = state;
   const agent = state.agents.find((a) => a.agent_id === id) ?? state.agents[0];
   // Forty fake accounts would bury the agents that matter

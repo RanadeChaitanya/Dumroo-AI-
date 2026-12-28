@@ -12,7 +12,7 @@ export function setup(section, started) {
   top = el("div", { class: "actions" });
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Demo report"),
-    el("p", {}, "Three agents do one job together. Then three attackers try to cheat them.")), top), box);
+    el("p", {}, "Agents do one job together. Then three attackers try to cheat them.")), top), box);
 }
 
 export async function show(state, id, entered) {
@@ -71,12 +71,14 @@ function draw() {
 const progress = (demo) => el("section", { class: "live panel" }, el("div", { class: "row" },
   el("h2", {}, `Step ${demo.done + 1} of ${demo.total}: ${STEPS[demo.done]?.[1] ?? "Finishing"}`), el("a", { href: "#paper" }, "Watch in the workspace")));
 
-function teamwork({ paper: made, agents }) {
+function teamwork({ paper: made, agents, events }) {
   const names = Object.fromEntries(agents.map((a) => [a.agent_id, a.claim.name])), owner = (id) => agents.find((a) => a.agent_id === id)?.owner ?? "";
   const { status, team } = made;
-  const parts = [["setter", "Wrote the questions"], ["solver", "Solved them without the key"], ["syllabus", "Checked the syllabus"]].filter(([role]) => team[role]);
+  // A paper can be split between solvers, and `team` holds only the last one hired
+  const solvers = [...new Set(events.filter((e) => e.paper_id === made.paper_id && e.action === "hired" && e.data.role === "solver" && !e.data.purpose).map((e) => e.agent_id))];
+  const parts = [[team.setter, "Wrote the questions"], ...solvers.map((id) => [id, solvers.length > 1 ? "Solved part of it without the key" : "Solved it without the key"]), [team.syllabus, "Checked the syllabus"]].filter(([id]) => id);
   return el("section", { class: "chapter" }, el("header", {}, el("h2", {}, "Teamwork"), badge(status === "released" ? "ok" : status === "failed" ? "bad" : "busy", sentence(status))),
-    el("ol", { class: "crew" }, parts.map(([role, did]) => el("li", {}, agentLink(team[role], names), el("p", {}, did), el("p", { class: "why" }, `Owned by ${owner(team[role])}`)))),
+    el("ol", { class: "crew" }, parts.map(([id, did]) => el("li", {}, agentLink(id, names), el("p", {}, did), el("p", { class: "why" }, `Owned by ${owner(id)}`)))),
     el("p", {}, `They made a Class ${made.school_class} maths paper on ${listed(made.skills)}. No person chose who worked with whom.`));
 }
 
@@ -93,7 +95,7 @@ export function account(r) {
   const lines = (all) => el("ul", { class: "bullets" }, all.map((line) => el("li", {}, line)));
   const [tried, response, limit] = r.brief;
   const headings = ["What the bad agent tried", "How the network responded", "What happened to its reputation"];
-  const last = el("div", {}, change(r), el("p", { class: "why" }, r.status_after === "active" ? "Still allowed to work" : `Now ${r.status_after}`));
+  const last = el("div", {}, change(r), el("p", { class: "why" }, r.status_after === "active" ? "Not suspended" : `Now ${r.status_after}`));
   const full = [r.explanation && el("p", {}, r.explanation)];
   if (!tried) return el("div", { class: "account" }, table(headings, [[lines(r.tried), lines(r.response), last]]), ...full);
   return el("div", { class: "account" }, table(headings, [[tried, response, last]]),

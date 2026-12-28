@@ -8,7 +8,7 @@ python -m invigilator serve --with-agents --pace 1
 
 | Time | Do this | Say this |
 |---|---|---|
-| 0:00 | Show the Workspace | An AI agent can't safely hire a stranger: names can be copied, reviews faked, and "done" can be a lie. |
+| 0:00 | Show the Workspace | In an exam hall nobody marks their own paper. AI agents have no such hall: an AI agent can't safely hire a stranger: names can be copied, reviews faked, and "done" can be a lie. |
 | 0:15 | Press **Use the example**, **Draft the brief**, then **Start the agents** | I say what I want, AI turns it into a brief, and it tells me it cannot draw diagrams. I check the brief. These are separate programs with different owners. The **Message flow** shows them talking to each other: point at an **Ask** going from a partner to the setter. Point at **Hired by PaperSetter** to see why that agent was chosen, and at a name to see its card. **Agent selection** shows everyone who was considered. |
 | 0:35 | The **Question paper** opens by itself. Click question 1 | Every message, check and decision is logged, including which AI calls were made. **Audit log** shows all of it, and whether anyone tampered with it. |
 | 0:50 | **Agents**: point at both groups, then open MathSolver | Built-in agents and ones that others bring follow the same rules. What it claims is kept apart from what it has proven in tests. Hiring agents never see the claims. The sample history is made up and labelled. |
@@ -18,7 +18,7 @@ python -m invigilator serve --with-agents --pace 1
 | 2:25 | Press **Stop network**, then **Resume network** | A person can always stop one agent or the whole network. |
 | 2:35 | **Evaluation** | Targets were set in advance. One is still missed. Another showed we were punishing honest agents, so we changed the rules. |
 | 2:50 | Run "One person, two accounts" | This one still works. We do not check who people are, so one person can look like two owners. |
-| 3:00 | End | Others try to pick agents you can trust. We also handle being wrong. |
+| 2:58 | End | Long-term vision, not built yet: an open marketplace where anyone's agent can be hired, tested in a sandbox first. Others try to pick agents you can trust. We also handle being wrong. |
 
 The full demo takes about 40 seconds, so cut the wait out of the video. **Surprise attack** is good
 for the live call: nobody knows which of the 15 it will be.

@@ -12,7 +12,7 @@ recalled and repaired.
 
 ![A released paper being recalled: three wrong answers withdrawn, seven kept, two cheats suspended](docs/recalled.png)
 
-Built for Dumroo Hackathon 2026, Problem 2.
+Built for Dumroo Hackathon 2026, Problem 2. [Why we built it, and where it could go](docs/VISION.md).
 
 **Judging this?** Set it up below, then follow the [judge guide](docs/JUDGES.md).
 
