@@ -65,7 +65,7 @@ export function scenes({ paper, events, names, calls }) {
     if (action === "network_resumed") add(e, "You let the network carry on", { who: ["human"], text: e.reason });
     if (action === "spot_check" && !e.reason.startsWith("Not finished")) add(e, me ? [names[me], " solved it again, with no part in making it"] : "An outsider checked it", { who: me ? [me] : [], text: `${checkText(e.reason)}.`, tone: /^Disagrees with the key on [1-9]/.test(e.reason) ? "bad" : "" });
     if (action === "paper_recalled") add(e, "The released paper was recalled", { tone: "bad", text: `${e.reason}.` });
-    if (action === "paper_released") add(e, "The paper was released", { tone: "good", text: "Every answer was confirmed by someone who had not seen the key." });
+    if (action === "paper_released") add(e, "The paper was released", { tone: "good", text: (e.reason.includes("No outsider was free") ? "No outsider was free, so it will be checked as soon as one is." : "Every answer was confirmed by someone who had not seen the key.") });
     if (action === "paper_failed") add(e, "The paper was not released", { tone: "bad", text: `${e.reason}.` });
   }
   return out;
