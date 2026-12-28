@@ -124,6 +124,7 @@ export function show(state) {
   box.title.hidden = box.pick.hidden = asking;
   box.track.hidden = box.desk.hidden = !paper || asking;
   box.again.textContent = asking ? "Close" : "New request";
+  box.again.className = asking ? "plain" : "";
   box.ready.hidden = Boolean(paper);
   if (!paper) return render(box.ready, state.agents, () => ready(state.agents.filter((a) => a.online)));
   if (shownPaper !== paper.paper_id) [shownPaper, picked] = [paper.paper_id, ""];
@@ -137,7 +138,7 @@ export function show(state) {
   render(box.track, [paper, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => {
     const wrong = found.filter((r) => r.level === "ERROR").length; // never only in the log
     return [el("ol", { class: "stages" }, stages(state).map(stage)),
-      wrong ? el("button", { id: "trouble", type: "button", class: "quiet trouble", onclick: () => { runtime.problems(); choose("runtime"); } }, `${plural(wrong, "problem")} caught along the way`) : ""];
+      wrong ? el("button", { id: "trouble", type: "button", class: "quiet trouble", onclick: () => { runtime.problems(); choose("runtime"); } }, `${plural(wrong, "problem")} along the way`) : ""];
   });
   render(box.title, [paper.school_class, paper.skills, paper.status], () => [
     el("h1", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status])]);

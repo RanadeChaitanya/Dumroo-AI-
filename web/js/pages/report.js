@@ -71,11 +71,12 @@ function draw() {
 const progress = (demo) => el("section", { class: "live panel" }, el("div", { class: "row" },
   el("h2", {}, `Step ${demo.done + 1} of ${demo.total}: ${STEPS[demo.done]?.[1] ?? "Finishing"}`), el("a", { href: "#paper" }, "Watch in the workspace")));
 
-function teamwork({ paper: made, agents, events }) {
+function teamwork({ paper: made, agents }) {
   const names = Object.fromEntries(agents.map((a) => [a.agent_id, a.claim.name])), owner = (id) => agents.find((a) => a.agent_id === id)?.owner ?? "";
   const { status, team } = made;
   // A paper can be split between solvers, and `team` holds only the last one hired
-  const solvers = [...new Set(events.filter((e) => e.paper_id === made.paper_id && e.action === "hired" && e.data.role === "solver" && !e.data.purpose).map((e) => e.agent_id))];
+  const hired = [...new Set(latest.events.filter((e) => e.paper_id === made.paper_id && e.action === "hired" && e.data.role === "solver" && !e.data.purpose).map((e) => e.agent_id))];
+  const solvers = hired.length ? hired : [team.solver];
   const parts = [[team.setter, "Wrote the questions"], ...solvers.map((id) => [id, solvers.length > 1 ? "Solved part of it without the key" : "Solved it without the key"]), [team.syllabus, "Checked the syllabus"]].filter(([id]) => id);
   return el("section", { class: "chapter" }, el("header", {}, el("h2", {}, "Teamwork"), badge(status === "released" ? "ok" : status === "failed" ? "bad" : "busy", sentence(status))),
     el("ol", { class: "crew" }, parts.map(([id, did]) => el("li", {}, agentLink(id, names), el("p", {}, did), el("p", { class: "why" }, `Owned by ${owner(id)}`)))),

@@ -146,6 +146,9 @@ def test_one_button_runs_the_full_demo_and_reports_it():
             page.get_by_role("button", name="Run full demo").click()
             page.get_by_text("Step 1 of 4: Teamwork").wait_for()
             page.get_by_role("button", name="Print or save as PDF").wait_for(timeout=120_000)
+            teamwork = page.locator(".chapter", has_text="Teamwork")
+            for did in ("Wrote the questions", "without the key", "Checked the syllabus"):
+                teamwork.get_by_text(did).first.wait_for()
             bad_work = page.locator(".chapter", has_text="Bad work")
             bad_work.get_by_text("Hidden test questions caught it").wait_for()
             bad_work.get_by_text("Every attempt").click()

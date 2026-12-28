@@ -167,6 +167,7 @@ main { max-width: 120rem; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
 .order .left:not(:empty) { padding: .4rem .7rem; background: var(--highlight); font-weight: 550; }
 .order:has(details[open]) #write-brief { background: transparent; color: var(--blue); }
 .pick select { min-width: 0; }
+#new-paper { margin-left: auto; }
 .order input[type="number"] { width: 4.5rem; }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; flex: 1; }
 .title span:not(.badge) { color: var(--soft); }
@@ -601,7 +602,7 @@ dialog [hidden], .gate [hidden] { display: none !important; }
   .simple .s-agent { width: 6.4rem; }
   .simple .s-result, .simple .s-status { width: 5.2rem; }
   .simple th { white-space: normal; }
-  .what > :first-child { flex: 1; min-width: 0; }
+  .what > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .simple .line td, .logbody.simple th, #view-log .simple .line td, #view-log .simple .ledger > thead th { padding-inline: .4rem; }
   .ledger .detail > td { padding: .75rem; }
   .ledger th, .ledger td { padding: .45rem .5rem; }
