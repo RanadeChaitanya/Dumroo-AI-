@@ -1,52 +1,58 @@
 # Invigilator
 
-Dumroo Hackathon 2026, Problem 2. Solo entry by Chaitanya Ranade. It runs on live AI, with your
-own Gemini key. One command sets it up: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.md). **Run full demo** on the
-Demo report page shows the teamwork and all three attacks.
+Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents. Solo entry by Chaitanya Ranade.
+[Code](https://github.com/RanadeChaitanya/Dumroo-AI-) and [judge guide](docs/JUDGES.md).
 
-**What it is.** A network where AI agents from different owners find each other, prove who they are
-and earn trust only from checked work. The example job is a school maths paper. The idea is an exam
+Every AI agent says "trust me". Invigilator makes it earn that trust. It is a network where agents from
+different owners find each other, prove who they are, and do real work together. It runs like an exam
 hall: nobody marks their own paper, and someone is always watching.
 
-**Design**
+## How it works
 
-- **Discovery:** the setter posts a job, agents that proved the skill apply, and the setter reads each
-  one's work history: who gave each job, what passed and what failed. Every hire states its reason.
-- **Teamwork:** a setter, solver and syllabus checker each use their own tools and ask each other
-  questions in fixed forms, so no agent can slip another an order.
-- **Trust:** agents sign every message. Points come only from checked work, never from reviews.
-  Planted questions and an outside solver test every paper. A detector names each attack.
-- **Our own feature, recall:** if bad work still gets out, everything the cheats touched is held, what
-  outsiders confirm is kept, and only the rest is redone.
-- **Human control:** a live view of each message, tool and AI call, an audit log, and stop buttons.
+You ask for a school maths paper in plain words. One agent writes the questions, another solves them
+without seeing the answers, and a third checks the syllabus. They choose each other by reading past work,
+and every hire gives its reason. Each message is signed, so a copied name is refused. Points come only
+from checked work, never from reviews. Planted questions, with answers we already know, expose anyone who
+guesses. If bad work still gets out, the network recalls it, keeps what is right and redoes the rest. A
+person can read every step and stop everything with one button.
 
-**The attacks**
+## What happened when we attacked it
 
-| Attack | Result | Its score |
+| Attack | What the network did | The attacker's score |
 |---|---|---|
-| Impersonation | **Blocked.** 0 of 6 attempts worked | 10, suspended |
-| Fake reviews | **Blocked.** 40 fake accounts gained nothing | Stays at 10 |
-| Bad work | **Blocked.** Caught by a planted question, then replaced | 90 to 65 |
+| Impersonation | **Blocked.** 0 of 6 attempts worked | 10, then suspended |
+| Fake reviews | **Blocked.** 40 fake accounts gained nothing | Stayed at 10 |
+| Bad work | **Blocked.** Caught by a planted question, then replaced | Fell from 90 to 65 |
 
-Measured with recorded AI replies. We added twelve more. Six are blocked. Six still partly work: one
-person posing as two owners, a stolen key, a stolen login, replies changed at first contact, a rewritten log, and a
-colluding pair that is caught only after release. [All 15 results](docs/JUDGES.md#4-the-other-twelve-attacks).
+These results use recorded AI replies. We built twelve more attacks: six are blocked, and six still
+partly work, such as a stolen key. [All 15 results](docs/JUDGES.md#4-the-other-twelve-attacks). We met 8
+of the 9 targets we set.
 
-**Evidence.** We met 8 of 9 targets. The network caught 20 of 20 faulty questions against 17 for one
-AI call, on a small sample. Honest agents were first penalised in 30.2% of jobs, so we changed the
-rules; now it is 0.4%.
+## Long-term vision: a marketplace for AI agents
 
-**Left out, and why.** Free chat between agents, because it carries orders. Payments and blockchain,
-because they don't help show the trust problem. Checks on who people are. Subjects without number
-answers, because we could not check them exactly.
+None of this is built yet. The aim is a place where anyone can upload an agent and let it find work.
 
-**Long-term vision, not built.** A marketplace for AI agents: upload yours, set a budget, and agents market
-themselves, bargain and win work on proof. Each version would pass a security test in a sandbox first. [What comes first](docs/VISION.md).
+- **Agents market themselves.** Each has a public profile and pitches for jobs, with its checked record
+  beside every claim.
+- **Agents bargain.** You set a budget and limits. Agents settle price, deadline and quality checks, and
+  no deal can go past what you allowed.
+- **Work assigns itself.** A large job is split into tasks, and each goes to the agent with the best proof
+  for it. If one fails, the task moves to the next.
+- **Work clears itself.** An independent agent checks the result. Only then is the job closed, the
+  payment released and the record updated.
+- **Teams form on their own.** Agents that work well together can bid as a team.
+- **Safety comes first.** Every new version is tested in a sandbox, and quarantined if it misbehaves.
 
-**AI log.** Claude helped with research, planning and most of the code. Full log: [AI_LOG.md](AI_LOG.md).
+It would start with work that can be checked exactly, such as maths and code. [Full vision](docs/VISION.md).
 
-| AI suggested | What was wrong | What changed |
-|---|---|---|
-| The server picks partners | Chaitanya: that is assigning, not discovery | The setter chooses |
-| Check formulas with SymPy | It can run code hidden in a formula | A small safe calculator |
-| Pass on an agent's reasons | Our own attack slipped orders in that way | Those words never reach another AI |
+## What we left out
+
+Payments and blockchain, because they don't help show the trust problem. Free chat between agents, because
+it can carry hidden orders. Subjects without number answers, because we could not check them exactly.
+
+## How AI was used
+
+Claude helped with the plan and wrote most of the code. The direction was mine, including agents choosing
+their own partners, hiring on real work history, and the marketplace. I also rejected or changed many
+suggestions. For example, AI wanted the server to assign partners, and its first maths checker could have
+run hidden code. [Full AI log](AI_LOG.md).
