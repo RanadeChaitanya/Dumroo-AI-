@@ -4,6 +4,8 @@ import { badge, clock, describe, el, entries, listed, plural, render, role, sent
 import { checkText, records } from "../records.js";
 import { agentLink } from "../hover.js";
 import * as runtime from "./runtime.js";
+import * as strike from "./strike.js";
+import * as story from "./story.js";
 import * as selection from "./selection.js";
 import { talks } from "./team.js";
 
@@ -20,7 +22,7 @@ let box, desk, choosePaper, open = "", lastStatus = {};
 let asking = false;
 let spot = {}; // the spot check asked for here: paper, seq when it began, error
 
-export function setup(section, onChoose) {
+export function setup(section, onChoose, onAttack) {
   choosePaper = onChoose;
   const error = el("p", { class: "error", role: "alert" });
   const prompt = el("textarea", { id: "ask-prompt", rows: 3, maxlength: 600, placeholder: EXAMPLE });
@@ -98,16 +100,18 @@ export function setup(section, onChoose) {
   };
   panes.paper.append(box.sheet);
   box.desk = el("div", { class: "run" }, box.tabs, Object.values(panes));
-  section.append(el("div", { class: "toolbar" }, box.title, box.pick, again), form, box.ready, box.track, box.desk);
+  section.append(el("div", { class: "toolbar" }, box.title, box.pick, again), form, box.track);
+  strike.setup(section, onAttack);
+  section.append(box.ready, box.desk);
 }
 
-const TABS = { paper: "Question paper", flow: "Message flow", selection: "Agent selection", disputes: "Disputes", runtime: "Runtime log" };
+const TABS = { paper: "Question paper", story: "What happened", selection: "Agent selection", disputes: "Disputes", flow: "Message flow", runtime: "Runtime log" };
 const AROUND = new Set(["message_blocked", "agent_suspended", "agent_stopped", "agent_resumed", "network_stopped", "network_resumed", "join_refused"]);
-let tab = "", picked = "", shownPaper = ""; // until a person picks a tab: messages during the work, then the paper
+let tab = "", picked = "", shownPaper = ""; // until a person picks a tab: the story during the work, then the paper
 const choose = (name) => { picked = name; show(desk); };
 
 function move(e) {
-  const names = Object.keys(TABS), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  const names = Object.keys(TABS).filter((name) => document.getElementById(`tab-${name}`)), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step) return;
   choose(names[(names.indexOf(tab) + step + names.length) % names.length]);
   document.getElementById(`tab-${tab}`).focus();
@@ -118,6 +122,7 @@ const STATUS = { writing: "Drafting", checking: "In review", verifying: "Verifyi
 
 export function show(state) {
   desk = state;
+  strike.show(state);
   const { paper } = state;
   box.form.hidden = Boolean(paper) && !asking;
   box.again.parentNode.hidden = !paper;
@@ -128,7 +133,8 @@ export function show(state) {
   box.ready.hidden = Boolean(paper);
   if (!paper) return render(box.ready, state.agents, () => ready(state.agents.filter((a) => a.online)));
   if (shownPaper !== paper.paper_id) [shownPaper, picked] = [paper.paper_id, ""];
-  tab = picked || (["released", "failed", "recalled"].includes(paper.status) ? "paper" : "flow");
+  tab = picked || (["released", "failed", "recalled"].includes(paper.status) ? "paper" : "story");
+  if (tab === "disputes" && !state.events.some((e) => e.paper_id === paper.paper_id && e.action === "discussion_turn")) tab = "story";
   render(box.pick, [state.papers, paper.paper_id], () => picker(state));
   const mine = state.events.filter((e) => e.paper_id === paper.paper_id);
   // Blocks and stops carry no paper, so take those that fell inside this run
@@ -136,18 +142,19 @@ export function show(state) {
   const over = ["released", "failed"].includes(paper.status) && !state.agents.some((a) => a.working);
   const found = records(state.events.filter((e) => e.paper_id === paper.paper_id || during(e)), { calls: state.calls, live: !over });
   render(box.track, [paper, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => {
-    const wrong = found.filter((r) => r.level === "ERROR").length; // never only in the log
+    const wrong = story.scenes(state).filter((s) => s.tone === "bad").length;
     return [el("ol", { class: "stages" }, stages(state).map(stage)),
-      wrong ? el("button", { id: "trouble", type: "button", class: "quiet trouble", onclick: () => { runtime.problems(); choose("runtime"); } }, `${plural(wrong, "problem")} along the way`) : ""];
+      wrong ? el("button", { id: "trouble", type: "button", class: "quiet trouble", onclick: () => choose("story") }, `${plural(wrong, "problem")} along the way`) : ""];
   });
   render(box.title, [paper.school_class, paper.skills, paper.status], () => [
     el("h1", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status])]);
   const disputes = new Set(mine.filter((e) => e.action === "discussion_turn").map((e) => e.question_id)).size;
-  render(box.tabs, [tab, disputes], () => Object.entries(TABS).map(([name, text]) => el("button", { id: `tab-${name}`, type: "button", role: "tab",
+  render(box.tabs, [tab, disputes], () => Object.entries(TABS).filter(([name]) => name !== "disputes" || disputes).map(([name, text]) => el("button", { id: `tab-${name}`, type: "button", role: "tab",
     "aria-selected": String(tab === name), "aria-controls": `pane-${name}`, tabindex: tab === name ? undefined : "-1", onclick: () => choose(name), onkeydown: move },
   text, name === "disputes" && disputes ? el("span", {}, String(disputes)) : null)));
   for (const [name, pane] of Object.entries(box.panes)) pane.hidden = name !== tab;
   if (tab === "runtime") runtime.show(state, found);
+  if (tab === "story") story.show(box.panes.story, state);
   if (tab === "flow") activity.show(box.activity, state);
   if (tab === "selection") render(box.panes.selection, selection.decisions(mine).map((e) => e.seq), () => selection.show(mine, state));
   if (tab === "disputes") {

@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { BAD, badge, clock, describe, el, ledger, listed, render, together, toggler } from "../dom.js";
+import { alertLine } from "../workspace/strike.js";
 import { account, change, outcome } from "./report.js";
 
 const ATTACKS = [
@@ -23,10 +24,10 @@ const TITLE = { ...Object.fromEntries(ATTACKS), teamwork: "Three agents make a p
 const HEADINGS = [{ text: "Attack" }, { text: "Result" }, { text: "Attacker's score", minor: true }, { text: "Run" }];
 const NOTABLE = new Set([...BAD, "agent_stopped", "question_held", "question_reinstated", "paper_released", "spot_check", "hired"]);
 
-let started, box, live, top, latest;
-let reports = null, problem = "", starting = false, fetched = "";
+let started, found, box, live, top, latest;
+let alerts = [], reports = null, problem = "", starting = false, fetched = "";
 const REQUIRED = 3; // the first three are the ones the problem asks for
-let more = false;
+let more = false, checked = -1;
 const open = new Set();
 const toggle = toggler(open, draw);
 
@@ -34,9 +35,10 @@ export function setup(section, onStart) {
   started = onStart;
   top = el("div", { class: "actions" });
   live = el("div", { "aria-live": "polite" });
+  found = el("section", { class: "detected" });
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Attacks"),
-    el("p", {}, "Each one is a real program that attacks this network.")), top), live, box);
+    el("p", {}, "Each one is a real program that attacks this network.")), top), live, box, found);
 }
 
 const isRunning = () => starting || latest.attack?.state === "running";
@@ -47,6 +49,11 @@ export async function show(state, id, entered) {
   draw();
   const { attack } = state;
   const key = JSON.stringify([attack?.started, attack?.done, attack?.state]);
+  const seq = state.events.at(-1)?.seq ?? 0;
+  if (entered || seq !== checked) {
+    checked = seq;
+    api.alerts().then((next) => { alerts = next; draw(); }).catch(() => { checked = -1; });
+  }
   if (!entered && !problem && key === fetched) return;
   try {
     const next = await api.attacks();
@@ -88,6 +95,8 @@ function draw() {
   const seen = attack ? together(latest.events.filter((e) => e.time >= attack.started && e.origin === "live" && NOTABLE.has(e.action))).slice(-6) : [];
   render(live, [attack, problem, starting, busy && seen], () => [
     problem ? el("p", { class: "error", role: "alert" }, problem) : "", attack ? banner(attack, seen) : ""]);
+  render(found, alerts, () => [el("h2", {}, "Attacks detected"), alerts.length ? el("ul", {}, alerts.slice(0, 12).map(alertLine))
+    : el("p", { class: "empty" }, "None so far. The detector reads every message, result and login as it happens.")]);
   render(box, [reports, busy, attack, [...open]], () => [
     ledger("Required attacks", HEADINGS, ATTACKS.slice(0, REQUIRED).map(row), open, toggle), others()]);
 }

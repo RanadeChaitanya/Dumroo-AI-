@@ -31,4 +31,4 @@ jobs:
           python -m playwright install --with-deps chromium
       # No key is set, so every AI reply is a saved one
       - run: python -m pytest -q
-      - run: python -m invigilator demo
+      - run: python -m invigilator demo --mode replay

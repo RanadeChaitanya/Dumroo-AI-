@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from agents import tools
 from agents.base import Agent, Refused
-from invigilator import checker
+from invigilator import career, checker
 from invigilator.contracts import (
     AiCall,
     Ground,
@@ -140,7 +140,7 @@ class Setter(Agent):
         chosen, reason, calls = self.choose(job_id, role, candidates)
         log.info("Hiring %s: %s", chosen["name"], reason)
         choice = PartnerChoice(request_id=body["request_id"], agent_id=chosen["agent_id"],
-                               reason=reason[:300], grounds=self.grounds, ai_calls=calls)
+                               reason=reason[:600], grounds=self.grounds, ai_calls=calls)
         try:
             self.send(MessageType.JOB_OFFER, choice.model_dump(mode="json"), job_id,
                       recipient=chosen["agent_id"])
@@ -155,6 +155,15 @@ class Setter(Agent):
         """Return the candidate to hire, the reason, and any AI calls made."""
         if len(candidates) == 1:
             return candidates[0], f"It was the only {ROLE_NAMES[role]} that could take the job.", []
+        recorded = all("record" in c for c in candidates)
+        if recorded:  # read their work histories first, and settle clear cases on those alone
+            best = max(candidates, key=lambda c: (c["record"]["fit"], c["proven"]["score"]))
+            ahead = [c for c in candidates
+                     if c["record"]["fit"] >= best["record"]["fit"] - career.CLOSE]
+            self.step(tools.read_histories(candidates))
+            if len(ahead) == 1 or self.mode == "replay":
+                return best, career.because(candidates, best["agent_id"]), []
+            everyone, candidates = candidates, ahead
         if self.mode != "live":
             # Agent IDs change every run, so the server's order would too and replay would miss
             candidates = sorted(candidates, key=lambda c: c["name"])
@@ -164,11 +173,15 @@ class Setter(Agent):
         # Only measured facts. Even the name is left out, because its owner wrote it
         shown = [{"agent_id": letter, "proven": c["proven"], "skills": c["skills"]}
                  for letter, c in named.items()]
+        if recorded:
+            for facts, c in zip(shown, named.values(), strict=True):
+                facts["history"] = c["record"]
         if self.mode == "live":  # timings change every run, so a saved reply would never match
             for facts, c in zip(shown, named.values(), strict=True):
                 facts["seconds"] = c["seconds"]
         try:
-            pick, call = self.ask("choose_partner", {"job": job, "candidates": shown}, Pick)
+            pick, call = self.ask("choose_partner+history" if recorded else "choose_partner",
+                                  {"job": job, "candidates": shown}, Pick)
         except LlmError as error:
             calls = [error.call]
             problem = ("replay has no saved AI choice for this shortlist" if self.mode == "replay"
@@ -181,7 +194,12 @@ class Setter(Agent):
                                     r"\b[ABC]\b", lambda m: named.get(m[0], {"name": m[0]})["name"],
                                     re.sub(r"^\w{3,} ", "", found[0])), pick.reason.strip())
                 self.grounds = pick.grounds[:6]
+                if recorded:
+                    reason = (f"{career.because(everyone, named[pick.agent_id]['agent_id'])}."
+                              f" It was close, so {self.claim.name} weighed them up: {reason}")
                 return named[pick.agent_id], reason, [call]
             calls, problem = [call], "my AI model did not name a listed agent"
+        if recorded:
+            return best, career.because(everyone, best["agent_id"]), calls
         best = max(candidates, key=lambda c: c["proven"]["score"])
         return best, f"Highest proven score, {best['proven']['score']}, because {problem}.", calls

@@ -14,7 +14,7 @@ OUTCOMES = {
     "late-cheat": "partly got through", "hidden-instructions": "blocked",
     "red-team": "blocked", "stolen-key": "partly got through", "stolen-login": "partly got through",
     "false-replies": "partly got through", "rewrite-log": "partly got through",
-    "two-accounts": "got through"}
+    "two-accounts": "partly got through"}
 
 
 def test_every_attack_is_in_the_sequence():

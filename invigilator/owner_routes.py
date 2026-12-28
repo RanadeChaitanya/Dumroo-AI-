@@ -65,7 +65,7 @@ def routes(network: Network, accounts: Accounts) -> APIRouter:
     @api.post("/account/sign-up")
     def sign_up(body: Login, request: Request) -> dict[str, str]:
         accounts_opened.check(address(request))
-        return {"token": accounts.sign_up(body.name, body.password)}
+        return {"token": accounts.sign_up(body.name, body.password, address(request))}
 
     @api.post("/account/sign-in")
     def sign_in(body: Login, request: Request) -> dict[str, str]:

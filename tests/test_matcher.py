@@ -95,7 +95,8 @@ def test_shortlist_keeps_the_best_and_hides_their_order(store):
         found = matcher.shortlist(store, Role.SOLVER, ["percentages"], 8, JobKind.FULL,
                                   "Setter Ltd", now=NOW, rng=random.Random(seed))
         assert {c["agent_id"] for c in found} == {"low", "mid", "high"}
-        assert set(found[0]) == {"agent_id", "name", "proven", "skills", "seconds"}
+        assert set(found[0]) == {"agent_id", "name", "proven", "skills", "seconds",
+                                 "record"}
         json.dumps(found)
         firsts.add(found[0]["agent_id"])
     assert firsts == {"low", "mid", "high"}

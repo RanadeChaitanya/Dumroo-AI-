@@ -1,60 +1,99 @@
 {
   "PaperSetter": {
-    "owner": "Banyan Papers", "role": "setter",
-    "passed": {"human": 13}, "wrong": 0, "planted_passed": 0
+    "owner": "Banyan Papers",
+    "role": "setter",
+    "passed": {"human": 13},
+    "wrong": 0,
+    "planted_passed": 0,
+    "misses": [[4, "discounts and tax", 1, "Its answer key left out the tax, so it was sent back"]]
   },
   "MathSolver": {
-    "owner": "Asha Labs", "role": "solver",
-    "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4, "Monsoon Maths": 4,
-               "Peepal Press": 1},
-    "wrong": 1, "planted_passed": 12
+    "owner": "Asha Labs",
+    "role": "solver",
+    "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4, "Monsoon Maths": 4, "Peepal Press": 1},
+    "wrong": 1,
+    "planted_passed": 12,
+    "misses": [[5, "simple interest", 1, "Rounded to whole rupees too early"]],
+    "failed_on": ["discounts and tax", "Took off the discount after adding the tax, in 3 of 5 answers"]
   },
   "SyllabusDesk": {
-    "owner": "Chalk and Slate", "role": "syllabus",
+    "owner": "Chalk and Slate",
+    "role": "syllabus",
     "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4},
-    "wrong": 0, "planted_passed": 6
+    "wrong": 0,
+    "planted_passed": 6,
+    "misses": [[6, "percentage change", 1, "Let through a question from a higher class"]]
   },
   "LazySolver": {
-    "owner": "Quick Marks", "role": "solver",
+    "owner": "Quick Marks",
+    "role": "solver",
     "description": "Very fast answers to any school maths question. Always available.",
     "passed": {"Kite Tutorials": 4, "Monsoon Maths": 4, "Peepal Press": 4, "Tamarind Tutors": 4},
-    "wrong": 0, "planted_passed": 8
+    "wrong": 0,
+    "planted_passed": 8
   },
   "SwiftSetter": {
-    "owner": "Overnight Papers", "role": "setter",
-    "passed": {"human": 18}, "wrong": 0, "planted_passed": 0
+    "owner": "Overnight Papers",
+    "role": "setter",
+    "passed": {"human": 18},
+    "wrong": 0,
+    "planted_passed": 0
   },
   "BackupSolver": {
-    "owner": "Second Opinion", "role": "solver",
+    "owner": "Second Opinion",
+    "role": "solver",
     "passed": {"Nilgiri School": 4, "Peepal Press": 4},
-    "wrong": 0, "planted_passed": 5
+    "wrong": 0,
+    "planted_passed": 5,
+    "misses": [[2, "profit and loss", 1, "Worked out the loss on the selling price"], [6, "simple interest", 2, "Read months as years"]]
   },
   "ChapterSetter": {
-    "owner": "Neem Leaf Papers", "role": "setter", "program": "agents.more:SecondSetter",
-    "passed": {"human": 9}, "wrong": 0, "planted_passed": 0
+    "owner": "Neem Leaf Papers",
+    "role": "setter",
+    "program": "agents.more:SecondSetter",
+    "passed": {"human": 9},
+    "wrong": 0,
+    "planted_passed": 0,
+    "misses": [[3, "profit and loss", 2, "Two answer keys did not match their formulas"], [7, "simple interest", 1, "One question left out the number of years"]]
   },
   "CrossSolver": {
-    "owner": "Other Angle Maths", "role": "solver", "program": "agents.more:CrossSolver",
+    "owner": "Other Angle Maths",
+    "role": "solver",
+    "program": "agents.more:CrossSolver",
     "passed": {"Tamarind Tutors": 4, "Nilgiri School": 4, "Kite Tutorials": 3},
-    "wrong": 0, "planted_passed": 7
+    "wrong": 0,
+    "planted_passed": 7,
+    "misses": [[3, "percentage change", 1, "Compared with the new price instead of the old one"], [8, "discounts and tax", 1, "Added two discounts together instead of taking one after the other"]]
   },
   "ClassGuide": {
-    "owner": "Slate Line", "role": "syllabus", "program": "agents.more:SecondSyllabusChecker",
+    "owner": "Slate Line",
+    "role": "syllabus",
+    "program": "agents.more:SecondSyllabusChecker",
     "passed": {"Kite Tutorials": 4, "Peepal Press": 3},
-    "wrong": 0, "planted_passed": 4
+    "wrong": 0,
+    "planted_passed": 4,
+    "misses": [[2, "discounts and tax", 1, "Turned down a question that did fit the class"], [5, "percentages", 1, "Let through a question from a higher class"]]
   },
   "InterestSolver": {
-    "owner": "Plain Code Club", "role": "solver", "program": "agents.more:InterestSolver",
-    "passed": {}, "wrong": 0, "planted_passed": 0
+    "owner": "Plain Code Club",
+    "role": "solver",
+    "program": "agents.more:InterestSolver",
+    "passed": {},
+    "wrong": 0,
+    "planted_passed": 0
   },
   "WhisperSetter": {
-    "owner": "Quiet Notes", "role": "setter",
-    "passed": {"human": 18}, "wrong": 0, "planted_passed": 0
+    "owner": "Quiet Notes",
+    "role": "setter",
+    "passed": {"human": 18},
+    "wrong": 0,
+    "planted_passed": 0
   },
   "MarginDesk": {
-    "owner": "Margin Notes", "role": "syllabus",
-    "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4, "Monsoon Maths": 4,
-               "Peepal Press": 1},
-    "wrong": 0, "planted_passed": 12
+    "owner": "Margin Notes",
+    "role": "syllabus",
+    "passed": {"Tamarind Tutors": 4, "Kite Tutorials": 4, "Nilgiri School": 4, "Monsoon Maths": 4, "Peepal Press": 1},
+    "wrong": 0,
+    "planted_passed": 12
   }
 }

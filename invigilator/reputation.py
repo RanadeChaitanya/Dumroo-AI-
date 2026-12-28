@@ -1,6 +1,7 @@
 """Reputation, worked out from the event log every time and never stored."""
 from statistics import median
 
+from invigilator import registry
 from invigilator.contracts import HUMAN, START_SCORE, Action, Event, JobKind
 from invigilator.db import Store
 from invigilator.views import ProvenRecord, ScoreChange
@@ -21,7 +22,7 @@ def change_for(event: Event) -> int:
 
 
 def history(store: Store, agent_id: str) -> list[ScoreChange]:
-    return _history(store.events(agent_id=agent_id), _owner(store, agent_id))
+    return _history(store.events(agent_id=agent_id), _owners(store, agent_id))
 
 
 def score(store: Store, agent_id: str) -> int:
@@ -48,14 +49,14 @@ def seconds_per_question(store: Store, agent_id: str) -> float | None:
 
 
 def proven(store: Store, agent_id: str) -> ProvenRecord:
-    events, owner = store.events(agent_id=agent_id), _owner(store, agent_id)
-    changes = _history(events, owner)
+    events, owners = store.events(agent_id=agent_id), _owners(store, agent_id)
+    changes = _history(events, owners)
 
     def jobs(*actions: Action) -> set[str]:
         return {e.job_id for e in events if e.action in actions}
 
     passes = [e for e in events if e.action == Action.JOB_PASSED]
-    credited = {e.job_id for e in passes if _counts(e, owner)}
+    credited = {e.job_id for e in passes if _counts(e, owners)}
     uncredited = {e.job_id for e in passes} - credited
     wrong = jobs(Action.WORK_WRONG, Action.PLANTED_FAILED)
     abandoned = jobs(Action.JOB_ABANDONED)
@@ -80,7 +81,7 @@ def proven(store: Store, agent_id: str) -> ProvenRecord:
     )
 
 
-def _history(events: list[Event], owner: str) -> list[ScoreChange]:
+def _history(events: list[Event], owners: set[str]) -> list[ScoreChange]:
     """A running balance between 10 and 100, so lost points can be earned back."""
     earned_by_job: dict[str, tuple[str, int]] = {}  # job -> (requester's owner, points)
     paid: set[str] = set()
@@ -88,7 +89,7 @@ def _history(events: list[Event], owner: str) -> list[ScoreChange]:
     for event in events:
         points = change_for(event)
         if points > 0:
-            if event.job_id in paid or not _counts(event, owner):
+            if event.job_id in paid or not _counts(event, owners):
                 points = 0
             else:
                 paid.add(event.job_id)
@@ -107,18 +108,19 @@ def _history(events: list[Event], owner: str) -> list[ScoreChange]:
     return changes
 
 
-def _owner(store: Store, agent_id: str) -> str:
+def _owners(store: Store, agent_id: str) -> set[str]:
+    """The owner, and any other account that looks like the same person."""
     row = store.one("SELECT owner FROM agents WHERE agent_id = ?", agent_id)
-    return row["owner"] if row else ""
+    return registry.circle(store, row["owner"]) if row else set()
 
 
 def _trusted(event: Event) -> bool:
     return event.data["requester_id"] == HUMAN or event.data["requester_trusted"]
 
 
-def _counts(event: Event, owner: str) -> bool:
+def _counts(event: Event, owners: set[str]) -> bool:
     """A passed job counts only if a trusted requester with another owner asked for it."""
-    return _trusted(event) and event.data["requester_owner"] != owner
+    return _trusted(event) and event.data["requester_owner"] not in owners
 
 
 def _percent(good: int, total: int) -> int:

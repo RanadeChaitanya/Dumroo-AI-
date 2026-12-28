@@ -12,6 +12,7 @@ import httpx
 
 from attacks.common import ATTACKS
 from evals import EVALS
+from invigilator import llm
 from invigilator.launcher import EVERYONE, TEAM, Operator, Session, leave_with_parent
 from invigilator.seed import PROFILES, base_name
 
@@ -44,8 +45,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     def add_mode(sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--mode", choices=MODES,
-                         default=os.environ.get("INVIGILATOR_MODE", "replay"),
-                         help="replay uses saved AI replies and needs no key (default)")
+                         default=os.environ.get("INVIGILATOR_MODE", "live"),
+                         help="live asks Gemini (default); the others are for the tests")
 
     sub = command(serve, "serve", "start the server and dashboard")
     add_mode(sub)
@@ -94,6 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def serve(args) -> int | None:
+    if args.mode == "live" and not llm.has_key():
+        print("No GEMINI_API_KEY in .env, so the agents cannot think yet. Add it and start again.",
+              file=sys.stderr, flush=True)
     os.environ["INVIGILATOR_PACE"] = str(args.pace)  # the agents and attacks it starts inherit it
     if args.with_agents:
         with Session(EVERYONE, mode=args.mode, port=args.port, share=args.share) as session:

@@ -54,11 +54,12 @@ class Session:
     are stopped at the end.
     """
 
-    def __init__(self, team: tuple[str, ...] = TEAM, *, mode: str = "replay", port: int = 0,
+    def __init__(self, team: tuple[str, ...] = TEAM, *, mode: str = "", port: int = 0,
                  url: str = "", token: str = "", share: str = ""):
         if bool(url) != bool(token):
             raise ValueError("To use a running server, give both its URL and its operator token")
-        self.team, self.mode, self.port, self.share = team, mode, port, share
+        self.team, self.port, self.share = team, port, share
+        self.mode = mode or os.environ.get("INVIGILATOR_MODE", "live")
         self.url, self.token, self.attached = url, token, bool(url)
         self.operator: Operator | None = None
         self._programs: list[tuple[str, subprocess.Popen]] = []

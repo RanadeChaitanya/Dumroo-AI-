@@ -6,6 +6,7 @@ import { partOf } from "../records.js";
 const right = (c) => Object.values(c.skills).reduce((sum, s) => sum + s.right, 0);
 const asked = (c) => Object.values(c.skills).reduce((sum, s) => sum + s.asked, 0);
 const MEASURES = {
+  fit: ["fit for this job", (c) => c.record?.fit ?? null],
   score: ["score", (c) => c.proven.score], jobs_passed: ["jobs passed", (c) => c.proven.jobs_passed],
   jobs_failed: ["jobs failed", (c) => c.proven.jobs_failed, true], planted_passed: ["planted questions correct", (c) => c.proven.planted_passed],
   test_questions_right: ["test questions correct", right], seconds: ["seconds per question", (c) => c.seconds, true],
@@ -24,9 +25,19 @@ function against(loser, winner) {
   return [behind.length ? `Behind on ${listed(behind)}.` : "Behind on nothing measured.", ahead.length ? `Ahead on ${listed(ahead)}.` : ""].join(" ").trim();
 }
 
+const rank = (c) => c.record?.fit ?? c.proven.score;
+// The parts of its past that count for this job
+function past({ record: r }) {
+  if (!r) return null;
+  const lines = [r.asked ? `${r.right} of ${r.asked} right on this work` : "No past jobs on this work",
+    r.planted_asked ? `${r.planted_right} of ${r.planted_asked} hidden tests passed` : "",
+    r.last_trouble ? `Last mistake ${r.jobs_since ? `${plural(r.jobs_since, "job")} ago` : "on its latest job"}: ${r.last_trouble.charAt(0).toLowerCase()}${r.last_trouble.slice(1)}` : r.jobs ? `No mistakes in ${plural(r.jobs, "job")}` : ""];
+  return el("ul", { class: "past" }, lines.filter(Boolean).map((line) => el("li", {}, line)));
+}
+
 const inOrder = ({ agent_id: id, data }) => {
   const winner = data.candidates.find((c) => c.agent_id === id);
-  return [winner, ...data.candidates.filter((c) => c !== winner).sort((a, b) => b.proven.score - a.proven.score)];
+  return [winner, ...data.candidates.filter((c) => c !== winner).sort((a, b) => rank(b) - rank(a))];
 };
 
 function verdict({ by, grounds = [] }, names) {
@@ -42,7 +53,7 @@ export function preview(event, { names }) {
   const list = inOrder(event);
   return [el("header", {}, el("div", {}, el("h3", {}, `Why ${list[0].name}?`), el("p", {}, title(event)))),
     el("p", { class: "because" }, readable(event.reason)),
-    el("ul", { class: "ranks" }, list.map((c, i) => el("li", { class: i ? "" : "won" }, el("span", {}, c.name), bar(c.proven.score, i ? "off" : ""), el("strong", {}, String(c.proven.score))))),
+    el("ul", { class: "ranks" }, list.map((c, i) => el("li", { class: i ? "" : "won" }, el("span", {}, c.name), bar(rank(c), i ? "off" : ""), el("strong", {}, String(rank(c)))))),
     verdict(event.data, names)];
 }
 
@@ -66,7 +77,7 @@ function decision(event, names, paper) {
     c.proven.planted_total ? `${c.proven.planted_passed} of ${c.proven.planted_total}` : "none yet", `${right(c)} of ${asked(c)}`, shown(c.seconds)] : ["", "", "", "", "", ""]), why];
   const card = (c) => el("li", { class: c === winner ? "won" : "" },
     el("div", {}, agentLink(c.agent_id, names, c.name), c === winner ? badge("ok", "Hired") : ""),
-    el("div", { class: "rating" }, el("strong", {}, String(c.proven.score)), bar(c.proven.score, c === winner ? "" : "off")),
+    el("div", { class: "rating" }, el("strong", {}, String(rank(c))), bar(rank(c), c === winner ? "" : "off")), past(c),
     same.includes(c.agent_id) && c !== winner ? el("p", {}, "Same AI model as the solver") : null);
   return el("article", { class: "selection", id: `sel-${event.seq}` },
     el("header", {}, el("h3", {}, title(event)), verdict(event.data, names)),
@@ -76,9 +87,9 @@ function decision(event, names, paper) {
     fold(`sel-${event.seq}`, "Full comparison",
     facts([
       ["Decided by", own ? "The network, by fixed rule" : `${names[by] ?? "The setter"}, ${candidates.length === 1 ? "with one eligible agent"
-        : grounds.length ? "using its AI model on measured figures only" : "without a checkable claim"}`],
+        : grounds.length ? "using its AI model, because the records were close" : "on their work histories"}`],
       ["Pool", `${plural(candidates.length + out.length, "agent")} considered, ${candidates.length} eligible, 1 selected`],
-      ["Rule", !own ? "" : purpose ? "Owner uninvolved in this paper, then a different AI model if possible, then highest score" : "Highest score, then the faster agent"],
+      ["Rule", !own ? "" : purpose ? "Owner uninvolved in this paper, then a different AI model if possible, then the best work history" : "Best work history for this job: questions right on these skills, recent jobs, hidden tests and delivery"],
       ["Entry checks", `Online and free, a different owner, covers Class ${paper.school_class}, skills proven by audition`],
       ["Stated claims", own || !grounds.length ? "" : el("ul", { class: "claims" }, grounds.map((g) => el("li", {},
         badge(g.holds ? "ok" : "part", g.holds ? "Confirmed" : "Not supported"),

@@ -105,6 +105,7 @@ class StateView(BaseModel):
     paused: bool
     mode: str
     now: int
+    no_key: bool = False  # the agents need a Gemini key and there is none
     agents: list[AgentView]
     papers: list[PaperSummary]
     paper: PaperView | None

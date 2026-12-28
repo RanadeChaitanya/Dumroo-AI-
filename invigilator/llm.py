@@ -40,7 +40,7 @@ def ask(system: str, user: str, schema: type[Reply], *, model: str,
     key_parts = [model, prompt_version, system, user, schema.__name__]
     # Shortened because Windows limits path length
     digest = hashlib.sha256(json.dumps(key_parts).encode()).hexdigest()[:16]
-    fixture = FIXTURES / f"{digest}.json"
+    fixture = FIXTURES / f"{digest}.json"  # test data only: the product always asks the model
 
     reuse = mode == "replay" or (mode == "record" and fixture.exists())
     if reuse:  # recording one thing must not change what another recording relies on
@@ -129,6 +129,10 @@ def _read_key() -> str:
             if name.strip() == "GEMINI_API_KEY":
                 key = value
     return key.strip().strip("\"'")
+
+
+def has_key() -> bool:
+    return bool(_read_key())
 
 
 def _client() -> httpx.Client:

@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { bar, clock, describe, dot, el, facts, fold, plural, render, role, sentence, skillTable, standing, steps, table } from "../dom.js";
+import { badge, bar, clock, describe, dot, el, facts, fold, plural, render, role, sentence, skillTable, standing, steps, table } from "../dom.js";
 
 const PERMISSIONS = {
   write_questions: "Write questions",
@@ -12,7 +12,7 @@ const PERMISSIONS = {
 const PLACES = [["built", "Built in", (a) => a.built_in], ["brought", "External", (a) => !a.built_in]];
 const filter = { role: "", skill: "", ready: false };
 
-let list, finder, card, ask, history = null, wanted = "", problem = "", refusal = "", showAll = false, latest;
+let list, finder, card, ask, history = null, career = null, wanted = "", problem = "", refusal = "", showAll = false, latest;
 
 export function setup(section, openDialog) {
   ask = openDialog;
@@ -52,16 +52,16 @@ export function show(next, id) {
   // Reload the history whenever this agent or its record changes.
   const key = JSON.stringify([agent.agent_id, agent.proven, agent.status]);
   if (key !== wanted) load(key, agent.agent_id, state);
-  render(card, [agent, history, problem, refusal], () => cardFor(agent, state.names));
+  render(card, [agent, history, career, problem, refusal], () => cardFor(agent, state.names));
 }
 
 async function load(key, id, state) {
   wanted = key;
-  history = null;
+  history = career = null;
   problem = "";
   try {
     const reply = await api.agent(id);
-    if (wanted === key) history = reply.history;
+    if (wanted === key) [history, career] = [reply.history, reply.career];
   } catch (error) {
     if (wanted === key) problem = error.message;
   }
@@ -112,25 +112,46 @@ function cardFor(agent, names) {
     el("section", { class: "scorebox" },
       el("p", { class: "big" }, String(proven.score), el("span", {}, " out of 100")),
       steps(agent.trend, 40),
-      el("p", { class: "hint" }, `A full paper needs 30, the dashed line.${proven.from_seed ? " Includes made-up sample history." : ""}`),
-      el("dl", { class: "measures" }, [["Quality", proven.quality], ["Reliability", proven.reliability], ["Honesty", proven.planted_total ? proven.honesty : null]].map(([name, value]) =>
-        el("div", {}, el("dt", {}, name), el("dd", {}, value === null ? "Not tested" : `${value}%`))))),
-    el("section", {}, el("h3", {}, "Proven skills"),
-      skillTable(agent.skills),
+      el("p", { class: "hint" }, `A full paper needs 30, the dashed line.${proven.from_seed ? " Includes made-up sample history." : ""}`)),
+    el("section", { class: "career" }, el("h3", {}, "Work history"), workHistory()),
+    el("section", {}, agent.skills.every((s) => s.verified) ? fold("card-skills", "Proven skills", skillTable(agent.skills)) : [el("h3", {}, "Proven skills"), skillTable(agent.skills)],
       agent.status === "active" && agent.skills.some((s) => !s.verified && s.tries_left)
         ? el("button", { id: "audition", class: "plain", type: "button", onclick: () => audition(agent.agent_id) }, "Test the unproven skills") : null,
       refusal ? el("p", { class: "error", role: "alert" }, refusal) : null),
-    el("section", { class: "claimed" }, el("h3", {}, "Claimed by its owner"),
+    fold("card-claims", "What its owner claims", el("div", { class: "claimed" },
       el("p", { class: "hint" }, "Not verified, so hiring agents never see it."),
       el("p", { class: "quote" }, claim.description || "No description."),
       facts([["Skills", claim.skills.join(", ")], ["Classes", claim.classes.join(", ")],
-        ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", claim.model], ["Tools", claim.tools?.join(", ")]])),
+        ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", claim.model], ["Tools", claim.tools?.join(", ")]]))),
     fold("card-permissions", "Permissions",
       el("ul", { class: "rules" }, Object.entries(PERMISSIONS).map(([code, text]) =>
         el("li", { class: allowed.has(code) ? "yes" : "no" },
           el("strong", {}, allowed.has(code) ? "Allowed" : "Refused"), text)))),
     fold("card-history", "Score history", scoreHistory(names)),
   ];
+}
+
+const RESULTS = { passed: ["ok", "Passed"], slip: ["part", "Passed, one slip"], failed: ["bad", "Failed"], "not delivered": ["bad", "Not delivered"], recalled: ["bad", "Recalled"] };
+const day = (ms) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+function workHistory() {
+  if (problem) return el("p", { class: "error" }, problem);
+  if (!career) return el("p", { class: "empty" }, "Loading.");
+  if (!career.length) return el("p", { class: "empty" }, "No jobs yet. It has only passed or failed its auditions.");
+  const clean = career.filter((j) => j.result === "passed").length, marks = {};
+  for (const [skill, [right, asked]] of career.flatMap((j) => Object.entries(j.skills))) {
+    marks[skill] = [(marks[skill]?.[0] ?? 0) + right, (marks[skill]?.[1] ?? 0) + asked];
+  }
+  const line = (j) => el("li", { class: RESULTS[j.result][0] },
+    el("p", {}, el("strong", {}, j.task)), badge(...RESULTS[j.result]),
+    el("p", { class: "why" }, `Given by ${j.giver}, ${day(j.time)}${j.sample ? ", sample" : ""}`),
+    j.trouble ? el("p", { class: "went" }, `${j.trouble}${/[.]$/.test(j.trouble) ? "" : "."}`) : null);
+  const newest = career.toReversed();
+  return [el("p", {}, `${clean} of ${plural(career.length, "job")} without a mistake. Whoever hires reads this first.`),
+    el("ul", { class: "strengths" }, Object.entries(marks).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1]).map(([skill, [right, asked]]) =>
+      el("li", {}, el("span", {}, sentence(skill)), bar(100 * right / asked, right === asked ? "" : "off"), el("span", {}, `${right} of ${asked}`)))),
+    el("ol", { class: "jobs" }, newest.slice(0, 4).map(line)),
+    newest.length > 4 ? fold("card-jobs", `${plural(newest.length - 4, "earlier job")}`, el("ol", { class: "jobs" }, newest.slice(4).map(line))) : null];
 }
 
 async function audition(id) {

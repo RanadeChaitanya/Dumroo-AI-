@@ -47,11 +47,13 @@ def test_the_main_path_through_every_page():
             assert not page.get_by_label("Percentages").is_checked()
             assert "school fair" in page.get_by_label("Context").input_value()
             page.get_by_role("button", name="Start the agents").click()
-            page.locator(".lane.on").first.wait_for()  # opens on the messages while agents work
+            page.locator(".scene").first.wait_for()  # opens on the story while agents work
             page.locator(".title .badge", has_text="Released").wait_for()
             # The finished paper takes over by itself, and one line says the answers agreed
             page.locator(".stamp.ok").wait_for()
             page.get_by_text("every answer matched").wait_for()
+            page.get_by_role("tab", name="What happened").click()
+            page.locator(".scene", has_text="PaperSetter wrote 5 questions").wait_for()
             page.get_by_role("tab", name="Runtime log").click()
             log = page.locator("#pane-runtime")
             log.locator("tr", has_text="Hired PaperSetter").wait_for()
@@ -74,7 +76,7 @@ def test_the_main_path_through_every_page():
             assert page.locator(".selection").count() >= 4
             contest = page.locator(".selection", has=page.locator(".cards li + li")).first
             contest.get_by_text("Full comparison").click()
-            contest.get_by_text("Behind on score").first.wait_for()
+            contest.get_by_text("Behind on fit for this job").first.wait_for()
             page.get_by_role("tab", name="Message flow").click()
             # Tools, model calls and messages between two agents, not only through the coordinator
             page.get_by_role("button", name="Everything").click()

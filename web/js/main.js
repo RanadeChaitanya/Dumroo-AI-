@@ -10,7 +10,7 @@ import * as evidence from "./pages/evidence.js";
 
 const VIEWS = { paper, report, agents, attacks, log, evidence };
 const TITLES = { paper: "Workspace", report: "Demo report", log: "Audit log", evidence: "Evaluation" };
-const MODES = { live: "Live AI", record: "Recording", replay: "Saved AI replies" };
+const MODES = { live: "Live AI", record: "Recording", replay: "Test replies" };
 const POLL_MS = 1000, BUSY_MS = 400; // faster while agents are working
 const $ = (id) => document.getElementById(id);
 
@@ -31,7 +31,7 @@ function draw() {
     else link.removeAttribute("aria-current");
   }
   $("stop-all").hidden = !state || state.paused;
-  render($("notices"), [!state, state?.paused, trouble?.code, trouble?.message], notices);
+  render($("notices"), [!state, state?.paused, state?.no_key, trouble?.code, trouble?.message], notices);
   if (!state) return;
   $("mode").textContent = MODES[state.mode] ?? state.mode;
   shown = true;
@@ -49,6 +49,7 @@ function notices() {
   } else if (trouble) {
     list.push(el("p", { class: "notice bad" }, `${trouble.message} What you see may be out of date. Trying again every second.`));
   }
+  if (state?.no_key) list.push(el("p", { class: "notice bad" }, "The agents need a Gemini key to think. Add GEMINI_API_KEY to the .env file and start the server again."));
   if (state?.paused) {
     list.push(el("div", { class: "notice paused" },
       el("p", {}, "All agents are stopped. No messages, no work."),
@@ -108,16 +109,16 @@ $("stop-all").addEventListener("click", () => ask({
   title: "Stop the network?", help: "No messages will be delivered and no work can start until you resume.",
   go: "Stop network", path: "/api/stop" }));
 
-paper.setup($("view-paper"), (id) => {
-  paperId = id;
-  if (sample) [events, lastSeq] = [[], 0]; // each sample paper has a log of its own
-  poll();
-});
-agents.setup($("view-agents"), ask);
 const follow = () => {
   paperId = ""; // so the workspace shows the paper under attack
   return poll();
 };
+paper.setup($("view-paper"), (id) => {
+  paperId = id;
+  if (sample) [events, lastSeq] = [[], 0]; // each sample paper has a log of its own
+  poll();
+}, follow);
+agents.setup($("view-agents"), ask);
 attacks.setup($("view-attacks"), follow);
 report.setup($("view-report"), follow);
 log.setup($("view-log"));

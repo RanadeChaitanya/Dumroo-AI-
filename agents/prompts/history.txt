@@ -1,0 +1,6 @@
+Each candidate also has a `history`, worked out by the network from its past jobs. These records were too close to separate by rule, so weigh them up yourself.
+
+- `right` of `asked` is how many questions it got right on the skills this job needs, and `sure` is the lowest success rate those numbers support.
+- `recent_passed` of `recent` counts its latest jobs that had no mistake at all.
+- `last_trouble` says what went wrong last, `last_trouble_in` in which skills, and `jobs_since` how many clean jobs came after it. A mistake in a skill this job needs matters more than one in another skill.
+- In `reason`, name what in the history decided it.

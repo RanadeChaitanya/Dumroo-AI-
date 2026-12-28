@@ -2,7 +2,7 @@
 import json
 import sqlite3
 
-from invigilator import registry, reputation, skills
+from invigilator import career, llm, registry, reputation, skills
 from invigilator.contracts import (
     ROLE_PERMISSIONS,
     Action,
@@ -39,6 +39,7 @@ def state(store: Store, mode: str, after: int, paper_id: str = "") -> StateView:
         after = max(0, newest - FIRST_EVENTS)
     return StateView(
         paused=store.setting("paused") == "1", mode=mode, now=now_ms(),
+        no_key=mode == "live" and not llm.has_key(),
         agents=[_agent(store, row) for row in store.all("SELECT * FROM agents ORDER BY joined")],
         papers=[PaperSummary(**{k: p[k] for k in PaperSummary.model_fields}) for p in papers],
         paper=_paper(store, chosen) if chosen else None,
@@ -49,7 +50,8 @@ def state(store: Store, mode: str, after: int, paper_id: str = "") -> StateView:
 
 def agent(store: Store, agent_id: str) -> dict:
     return {"agent": _agent(store, registry.get(store, agent_id)),
-            "history": reputation.history(store, agent_id)}
+            "history": reputation.history(store, agent_id),
+            "career": career.history(store, agent_id)}
 
 
 def log(store: Store, after: int, after_call: int) -> LogView:

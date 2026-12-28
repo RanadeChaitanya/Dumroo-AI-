@@ -99,6 +99,7 @@ class Recall:
                     if job["job_id"] in made_by | {after} or (
                         "purpose" in json.loads(job["secret"])
                         and job["status"] != JobStatus.PASSED)}
+        involved = {name for owner in involved for name in registry.circle(self.store, owner)}
         # Trusted agents only, even for a small paper, or one person's two new accounts could
         # check each other's work
         free, ruled_out = matcher.consider(
@@ -115,7 +116,7 @@ class Recall:
         used = {_model(self._agent(self.net.job(q["solver_job"])))
                 for q in map(self.net.question, question_ids) if q["solver_job"]}
         other_model = [row for row in free if _model(row) not in used]
-        best = self.net.best(other_model or free)
+        best = self.net.best(other_model or free, skills.needed(paper))
         real = [(q["text"], q["marks"], q["question_id"], None)
                 for q in map(self.net.question, question_ids)]
         payload, secret = self.net.mix(paper, Role.SOLVER, real)

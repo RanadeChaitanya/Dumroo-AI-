@@ -4,7 +4,7 @@ import random
 import sqlite3
 from collections.abc import Collection
 
-from invigilator import registry, reputation, skills
+from invigilator import career, registry, reputation, skills
 from invigilator.contracts import (
     TRUSTED_SCORE,
     AgentStatus,
@@ -38,6 +38,7 @@ def consider(store: Store, role: Role, needed: Collection[Skill], school_class: 
     `applied` lists who answered the opening. None means it was not on the job board.
     """
     now = now_ms() if now is None else now
+    same_person = registry.circle(store, requester_owner)
     busy = {r["agent_id"] for r in store.all(
         "SELECT agent_id FROM jobs WHERE status IN (?, ?)", JobStatus.OFFERED, JobStatus.WORKING)}
     able, out = [], []
@@ -48,6 +49,8 @@ def consider(store: Store, role: Role, needed: Collection[Skill], school_class: 
         why = ""
         if row["owner"] == requester_owner:
             why = "It has the same owner as the agent that is hiring"
+        elif row["owner"] in same_person:
+            why = "Its owner looks like the same person as the owner that is hiring"
         elif row["agent_id"] in exclude:
             why = "It already failed, left or is in dispute on this job"
         elif row["agent_id"] in busy:
@@ -88,6 +91,7 @@ def facts(store: Store, row: sqlite3.Row, needed: Collection[Skill]) -> dict:
         "skills": {view.skill: {"right": view.right, "asked": view.asked, "sure": view.sure}
                    for view in skills.record(store, row["agent_id"]) if view.skill in needed},
         "seconds": reputation.seconds_per_question(store, row["agent_id"]),
+        "record": career.record(store, row["agent_id"], row["role"], needed).model_dump(),
     }
 
 
@@ -148,6 +152,8 @@ def why_best(candidates: list[dict], chosen: str) -> str:
     """The network's own rule in words, with the numbers behind it."""
     pick = next(c for c in candidates if c["agent_id"] == chosen)
     others = [c for c in candidates if c is not pick]
+    if all(c.get("record", {}).get("jobs") for c in candidates):
+        return career.because(candidates, chosen)
     if not others:
         return "The only eligible agent"
     score, rest = pick["proven"]["score"], max(c["proven"]["score"] for c in others)

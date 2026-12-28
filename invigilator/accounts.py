@@ -1,6 +1,7 @@
 """Owners: signing in, and approving the keys of their own agents.
 
-A login makes an owner accountable. It does not prove that two accounts are two people.
+A login makes an owner accountable. It does not prove that two accounts are two people, so
+accounts opened from one address within half an hour are treated as one owner.
 """
 import hashlib
 import json
@@ -14,6 +15,7 @@ from invigilator.db import Store, now_ms
 
 LOGIN_MS, IDLE_MS = 12 * 3_600_000, 3_600_000  # a login ends after this long, or this long unused
 MAX_AGENTS = 5  # for each owner
+LINK_MS = 30 * 60_000  # sign-ups from one address this close together look like one person
 SEEN_BY_OWNER = (Action.OWNER_JOINED, Action.OWNER_SIGNED_IN, Action.LOGIN_REFUSED,
                  Action.LOGIN_CHANGED, Action.KEY_REPLACED)
 
@@ -55,7 +57,7 @@ class Accounts:
         self.store = store
         self.guesses, self.second = logins.Guesses(store), logins.SecondStep(store)
 
-    def sign_up(self, name: str, password: str) -> str:
+    def sign_up(self, name: str, password: str, address: str = "") -> str:
         name = name.strip()
         key = registry.name_key(name)
         if len(key) < 3 or key in registry.RESERVED:
@@ -73,8 +75,25 @@ class Accounts:
                                    " existing owner's name.", 409)
             self.store.run("INSERT INTO users VALUES (?, ?, ?, ?)", name, salt.hex(),
                            hashed.hex(), now_ms())
-            self.store.log(Action.OWNER_JOINED, data={"owner": name})
+            place = self._place(address)
+            near = [e.data["owner"] for e in self.store.events(actions=(Action.OWNER_JOINED,))
+                    if place and e.data.get("place") == place and now_ms() - e.time < LINK_MS]
+            self.store.log(Action.OWNER_JOINED, data={"owner": name, "place": place})
+            if near:
+                self.store.log(Action.ACCOUNTS_LINKED, data={"owners": [near[-1], name]}, reason=(
+                    f"{near[-1]} and {name} signed up from one address within half an hour, so"
+                    " they cannot hire, pay or check each other"))
         return self._open_login(name)
+
+    def _place(self, address: str) -> str:
+        """The address, scrambled with a secret of this server, so the log never shows it."""
+        if not address:
+            return ""
+        salt = self.store.setting("place_salt")
+        if not salt:
+            salt = secrets.token_hex(16)
+            self.store.set_setting("place_salt", salt)
+        return hashlib.sha256((salt + address).encode()).hexdigest()[:12]
 
     def sign_in(self, name: str, password: str, code: str = "", address: str = "") -> str:
         name = self.prove(name.strip(), password, code, address)

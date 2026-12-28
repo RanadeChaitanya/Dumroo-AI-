@@ -47,6 +47,7 @@ export const api = {
   agent: (agent) => sample ? request(`sample/agent-${id(agent)}.json`) : call(`/api/agents/${id(agent)}`),
   trace: (question) => sample ? request("sample/trace.json") : call(`/api/questions/${id(question)}/trace`),
   attacks: () => sample ? request("sample/attacks.json") : call("/api/attacks"),
+  alerts: async (since = 0) => sample ? [] : call(`/api/alerts?since=${since}`),
   evals: () => sample ? request("sample/evals.json") : call("/api/evals"),
   log: (after, afterCall) => sample ? request("sample/log.json") : call(`/api/log?after=${after}&after_call=${afterCall}`),
   logCheck: async () => sample ? { events: 0, first_bad: 0, newest: "", holders: {} } : call("/api/log-check"),

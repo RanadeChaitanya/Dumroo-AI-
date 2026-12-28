@@ -215,6 +215,19 @@ def _forget_runs(store: Store, agent_id: str) -> None:
     store.run("DELETE FROM rival_runs WHERE agent_id = ?", agent_id)
 
 
+def circle(store: Store, owner: str) -> set[str]:
+    """This owner, and every other that looks like the same person: see `accounts.sign_up`."""
+    found, waiting = {owner}, [owner]
+    links = [e.data["owners"] for e in store.events(actions=(Action.ACCOUNTS_LINKED,))]
+    while waiting:
+        name = waiting.pop()
+        for pair in links:
+            if name in pair and (new := set(pair) - found):
+                found |= new
+                waiting += new
+    return found
+
+
 def get(store: Store, agent_id: str) -> sqlite3.Row:
     row = store.one("SELECT * FROM agents WHERE agent_id = ?", agent_id)
     if row is None:

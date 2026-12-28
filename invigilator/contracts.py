@@ -253,7 +253,7 @@ class PartnerChoice(Strict):
 
     request_id: ShortText
     agent_id: ShortText
-    reason: Annotated[str, Field(min_length=1, max_length=300)]
+    reason: Annotated[str, Field(min_length=1, max_length=600)]
     grounds: Annotated[list[Ground], Field(max_length=6)] = Field(default_factory=list)
     ai_calls: Annotated[list[AiCall], Field(max_length=20)] = Field(default_factory=list)
 
@@ -350,6 +350,7 @@ class Action(StrEnum):
     DISCUSSION_TURN = "discussion_turn"
     DISCUSSION_CLOSED = "discussion_closed"
     LOG_MISMATCH = "log_mismatch"
+    ACCOUNTS_LINKED = "accounts_linked"  # two owners who look like one person
     AGENT_STEP = "agent_step"
     QUERY_SENT = "query_sent"
     QUERY_ANSWERED = "query_answered"

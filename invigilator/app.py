@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
-from invigilator import brief, dashboard, postoffice, registry
+from invigilator import brief, dashboard, detect, postoffice, registry
 from invigilator.accounts import Accounts, Limit
 from invigilator.attack_runner import AttackRunner
 from invigilator.contracts import (
@@ -274,6 +274,10 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
         count = store.one("SELECT COUNT(*) AS n FROM events")["n"]
         return {"events": count, "first_bad": first_bad, "newest": newest,
                 "holders": receipts.holders}
+
+    @desk.get("/alerts")
+    def alerts(since: int = 0) -> list[detect.Alert]:
+        return detect.alerts(store, since)
 
     @desk.get("/evals")
     def evals() -> list[EvalResult]:

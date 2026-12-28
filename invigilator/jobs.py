@@ -6,7 +6,7 @@ from collections.abc import Iterable, Sequence
 
 from pydantic import ValidationError
 
-from invigilator import checker, matcher, registry, reputation, skills
+from invigilator import career, checker, matcher, registry, reputation, skills
 from invigilator.auditions import Auditions
 from invigilator.board import Board
 from invigilator.contracts import (
@@ -596,7 +596,7 @@ class Network:
             newcomers=self.newcomers_turn(paper))
         if not free:
             return False
-        best = self.best(free)
+        best = self.best(free, skills.needed(paper))
         payload = {"role": Role.SETTER, "topic": paper["topic"],
                    "school_class": paper["school_class"], "count": paper["count"],
                    "rewrite": self._to_rewrite(paper_id, best["agent_id"]), **brief(paper)}
@@ -634,11 +634,12 @@ class Network:
             return any(new("solver_job"))
         return all(new("setter_job") + new("solver_job"))
 
-    def best(self, agents: list[sqlite3.Row]) -> sqlite3.Row:
-        """The best score. Between equals, the faster one."""
+    def best(self, agents: list[sqlite3.Row], needed: Sequence[Skill]) -> sqlite3.Row:
+        """The best work history for this job, then the best score, then the faster one."""
         def rank(row: sqlite3.Row) -> tuple:
             seconds = reputation.seconds_per_question(self.store, row["agent_id"])
-            return (reputation.score(self.store, row["agent_id"]),
+            fit = career.record(self.store, row["agent_id"], row["role"], needed).fit
+            return (fit, reputation.score(self.store, row["agent_id"]),
                     -(float("inf") if seconds is None else seconds))
 
         return max(agents, key=rank)

@@ -151,3 +151,12 @@ def compare_workings(questions: list[dict], turns: list) -> Step:
     return report("Calculator", len(turns), odd, "Both sums worked out")
 
 
+
+
+def read_histories(candidates: list[dict]) -> Step:
+    """What the hiring agent took from each candidate's past jobs."""
+    ranked = sorted(candidates, key=lambda c: -c["record"]["fit"])
+    return Step(kind="tool", name="Work history review", checked=len(ranked),
+                detail=f"Read {sum(c['record']['jobs'] for c in ranked)} past jobs",
+                items=[f"{c['name']}: {c['record']['right']} of {c['record']['asked']} right,"
+                       f" fit {c['record']['fit']}" for c in ranked])
