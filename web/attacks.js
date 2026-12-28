@@ -18,7 +18,7 @@ const ATTACKS = [
   ["rewrite-log", "Rewriting the log", "Changes history from inside the database, on a network of its own"],
   ["two-accounts", "One person, two accounts", "Signs up twice to look like two owners"],
 ];
-const TITLE = Object.fromEntries(ATTACKS);
+const TITLE = { ...Object.fromEntries(ATTACKS), teamwork: "Three agents make a paper" };
 const HEADINGS = [{ text: "Attack" }, { text: "Result" }, { text: "Attacker's score", minor: true }, { text: "Last run", minor: true }, { text: "Run" }];
 const NOTABLE = new Set([...BAD, "agent_stopped", "question_held", "question_reinstated", "paper_released", "spot_check", "hired"]);
 

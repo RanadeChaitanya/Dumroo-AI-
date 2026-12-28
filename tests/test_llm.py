@@ -123,3 +123,20 @@ def test_recording_again_keeps_the_saved_reply(network):
     first, _ = ask("record")
     again, _ = ask("record")
     assert again == first and len(seen) == 1
+
+
+def test_replay_joins_saved_replies_when_only_the_batch_is_new(network):
+    def batch(*questions):
+        return json.dumps({"questions": [{"qid": q, "text": t} for q, t in questions]})
+
+    replies, seen = network
+    replies += [gemini('{"answers": [{"qid": "a", "answer": "4"}, {"qid": "b", "answer": "9"}]}'),
+                gemini('{"answers": [{"qid": "a", "answer": "7"}]}')]
+    ask("record", batch(("a", "2+2"), ("b", "3*3")))
+    ask("record", batch(("a", "3+4")))
+    reply, call = ask("replay", batch(("x", "3+4"), ("y", "2+2")))
+    assert {a.qid: a.answer for a in reply.answers} == {"x": "7", "y": "4"}
+    assert (call.tokens_in, call.latency_ms) == (0, 0)  # no single call was like this one
+    with pytest.raises(llm.LlmError, match="No saved reply"):  # one unknown question is enough
+        ask("replay", batch(("x", "3+4"), ("y", "5+5")))
+    assert len(seen) == 2

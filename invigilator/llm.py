@@ -1,4 +1,5 @@
 """The only place that talks to an AI model."""
+import functools
 import hashlib
 import json
 import os
@@ -43,10 +44,11 @@ def ask(system: str, user: str, schema: type[Reply], *, model: str,
 
     reuse = mode == "replay" or (mode == "record" and fixture.exists())
     if reuse:  # recording one thing must not change what another recording relies on
-        if not fixture.exists():
+        saved = (json.loads(fixture.read_text(encoding="utf-8")) if fixture.exists()
+                 else _from_parts(system, user, schema, call))
+        if saved is None:
             raise _failed(call, f"No saved reply for this {schema.__name__} request. "
                                 "Replay only covers the recorded demo; use live mode for new work.")
-        saved = json.loads(fixture.read_text(encoding="utf-8"))
         time.sleep(float(os.environ.get("INVIGILATOR_PACE", 0)))  # so a person can follow a demo
     else:
         saved = _generate(system, user, schema, call)
@@ -66,6 +68,52 @@ def ask(system: str, user: str, schema: type[Reply], *, model: str,
         fixture.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n",
                            encoding="utf-8")
     return reply, call
+
+
+def _split(user: str) -> tuple[str, dict[str, str]]:
+    """A request's own words, and each question by its ID. No IDs means it cannot be split."""
+    try:
+        data = json.loads(user)
+    except ValueError:  # a person's own words
+        return "", {}
+    questions = data.pop("questions", None) if isinstance(data, dict) else None
+    if not questions or not all(isinstance(q, dict) and "qid" in q for q in questions):
+        return "", {}
+    return json.dumps(data), {q["qid"]: json.dumps({k: v for k, v in q.items() if k != "qid"})
+                              for q in questions}
+
+
+@functools.lru_cache(maxsize=1)
+def _saved_parts(folder: Path) -> dict[tuple, dict]:
+    """What a model once said about each question, whichever batch the question was in."""
+    parts: dict[tuple, dict] = {}
+    for path in sorted(folder.glob("*.json")):
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        rest, questions = _split(saved["user"])
+        if questions and "qid" in saved["reply"]:
+            [items] = json.loads(saved["reply"]).values()
+            for item in items:
+                key = (saved["model"], saved["prompt_version"], saved["schema"], saved["system"],
+                       rest, questions.get(item["qid"]))
+                parts.setdefault(key, item)
+    return parts
+
+
+def _from_parts(system: str, user: str, schema: type[BaseModel], call: AiCall) -> dict | None:
+    """Join saved replies when each question was answered before, but in another batch.
+
+    Batches differ with every paper and team. Nothing is made up: one unknown question, and there
+    is no reply. No tokens are claimed, because no single call was like this one.
+    """
+    rest, questions = _split(user)
+    saved = _saved_parts(FIXTURES) if questions else {}
+    asked = (call.model, call.prompt_version, schema.__name__, system, rest)
+    found = [(qid, saved.get((*asked, text))) for qid, text in questions.items()]
+    if not found or any(item is None for _, item in found):
+        return None
+    [field] = schema.model_fields
+    return {"reply": json.dumps({field: [item | {"qid": qid} for qid, item in found]}),
+            "latency_ms": 0, "tokens_in": 0, "tokens_out": 0}
 
 
 def _failed(call: AiCall, message: str) -> LlmError:

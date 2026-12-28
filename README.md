@@ -70,7 +70,10 @@ without it the page can't load. Press Ctrl+C in the terminal to stop.
 
 1. **Workspace:** press **Use the example**, **Draft the brief**, then **Start the agents**. Watch the
    agents message each other, use their tools and call their AI. Click any step to open it.
-2. **Attacks:** press **Run the main three**.
+2. **Demo report:** press **Run full demo**. Three agents make a paper, then the three required attacks
+   run. It reports what each bad agent tried, how the network responded and what happened to its
+   reputation. It takes about a minute, and you can save it as a PDF.
+3. **Attacks:** run any of the 15 on its own.
 
 ## Run the three required attacks
 
@@ -93,7 +96,7 @@ python -m pytest
 python -m invigilator eval
 ```
 
-The tests take about four minutes and the measurements about a minute. We met 8 of 9 targets and
+The tests take about five minutes and the measurements about a minute. We met 8 of 9 targets and
 publish the miss: [results](docs/DETAILS.md#does-it-work).
 
 ## If something goes wrong
@@ -105,7 +108,7 @@ publish the miss: [results](docs/DETAILS.md#does-it-work).
 | `Filename too long` while cloning | Clone into a short path, such as `C:\invigilator` |
 | The port is already in use | Add `--port 8010` to the `serve` command |
 | The dashboard asks for a link or stays empty | Open the whole link from the terminal, including the part after `#` |
-| A message says there is no saved AI reply | Saved replies cover the first three runs of the example after a start, the default paper and every attack. Restart the server to begin again. For your own request, use live AI (below) |
+| A message says there is no saved AI reply | Saved replies cover the example, the default paper and every attack, in any usual order. For your own request, use live AI (below) |
 
 **To use live AI:** copy `.env.example` to `.env`, put your Gemini key in it, and add `--mode live` to
 any command. Never commit that file; Git already ignores it.

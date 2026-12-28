@@ -98,7 +98,7 @@ All need the `X-Operator-Token` header, including reads, because they reveal ans
 | `GET /api/questions/{id}/trace` | `{question: QuestionView, events: [Event], ai_calls: [...]}` |
 | `POST /api/papers/{id}/spot-check` | Returns `{job_id}` |
 | `GET /api/attacks` | `[AttackReport]`, latest of each |
-| `POST /api/attacks/{name}` | Starts one of the attacks in `attacks/common.py`. `all` runs them in turn, `surprise` picks one at random |
+| `POST /api/attacks/{name}` | Starts one of the attacks in `attacks/common.py`. `all` runs them in turn, `surprise` picks one at random, `demo` makes the example paper and then runs the main three |
 | `GET /api/log?after=SEQ&after_call=ID` | `LogView`: every event with its points and link, and every AI call, newer than the ones given |
 | `GET /api/evals` | `[EvalResult]` |
 
@@ -139,6 +139,10 @@ order. They reveal nothing and keep prompts identical in replay. For the same re
 prompt calls candidates `A`, `B` and `C`, and its code turns the choice back into an agent ID.
 In record and replay the server's randomness is seeded by purpose and attempt, so the prompts
 match; in live runs it is secure.
+
+A new order of work makes new batches. If no saved reply matches a whole batch, replay joins saved
+replies to the same questions, and refuses if any question is new. `python -m scripts.record_known`
+saves replies for the example's questions and the planted ones it can be given.
 
 ## Outside checks and recall
 

@@ -46,4 +46,6 @@ AI used: Claude, for research, design discussion, planning and code.
 | Agents that meet only through the server's shared state | Chaitanya: that is closer to shared memory than communication, and the agents have too few tools | Partners query the setter directly, and each agent has its own tools |
 | A live view with a four-column log | Chaitanya found it unprofessional, and wanted each current action logged and the reason for every choice of agent | A runtime log with 14 columns and work in progress, and a selection record that explains the winner and every agent that lost |
 | The example works without a key | Only the first run did. On the second, scores had changed, no reply was saved, and honest agents were marked as failing. Found by reading the new log | Replies saved for three runs in a row, with a test |
+| Replies saved for three runs in a row are enough | After an attack the example failed again: the batches were new, so honest agents were marked as failing | Replay now joins saved replies question by question, and still refuses if any question is new. It claims no time or tokens for a joined reply |
+| The write-up fits on one page | Printed on A4, it ran onto a second | Trimmed, and measured again |
 | A list of tools stored under the name `tools` | It hid the module of the same name, so one solver crashed. Found by a test | Renamed |

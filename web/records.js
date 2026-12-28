@@ -96,7 +96,7 @@ export function records(events, { calls = [], live = false } = {}) {
       Object.assign(row, { component: `agent.${data.kind}`, operation: data.kind === "model" ? "model.generate" : `tool.${words(data.name).toLowerCase().replaceAll(" ", "_")}` });
       if (data.kind === "model") {
         const call = byJob[`${job} ${data.name}`]?.shift();
-        Object.assign(row, { model: event.reason, call, tokens: call && !call.error ? call.tokens_in + call.tokens_out : null, message: `${data.name} with ${event.reason}${call?.error ? `. ${call.error}` : ""}`, running: true, status: "running" });
+        Object.assign(row, { model: event.reason, call, tokens: call?.tokens_in ? call.tokens_in + call.tokens_out : null, message: `${data.name} with ${event.reason}${call?.error ? `. ${call.error}` : ""}`, running: true, status: "running" });
         model[me] = row;
       } else {
         row.message = `${data.checked ? `${data.checked - data.flagged} of ${data.checked} clear. ` : ""}${event.reason}${data.items?.length ? `: ${data.items.join("; ")}` : ""}`;

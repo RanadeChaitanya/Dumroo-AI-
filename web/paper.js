@@ -40,7 +40,7 @@ export function setup(section, onChoose) {
         el("label", { for: "ask-count" }, "Questions"), count),
       el("div", { class: "skills", role: "group", "aria-label": "Skills" }, skills.map((box, i) => el("label", { class: "check" }, box, sentence(SKILLS[i])))),
       el("label", { for: "ask-notes" }, "Context"), notes,
-      el("div", { class: "actions" }, el("button", { type: "submit" }, "Start the agents"))), error);
+      el("div", { class: "actions" }, el("button", { type: "submit" }, "Start the agents"), el("a", { href: "#report" }, "Or run the full demo with all three attacks"))), error);
 
   // The AI only fills in the form. Nothing starts until a person sets the paper.
   async function write() {

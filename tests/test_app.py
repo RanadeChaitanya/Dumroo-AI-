@@ -275,3 +275,23 @@ def test_the_three_required_attacks_run_with_one_click(monkeypatch):
         PROGRAMS[n].over.set()
     wait_until(lambda: runner.state().state != "running")
     assert [p.name for p in PROGRAMS] == ["impersonation", "fake-reviews", "bad-work"]
+
+
+def test_the_full_demo_makes_a_paper_before_the_three_attacks(monkeypatch):
+    PROGRAMS.clear()
+    monkeypatch.setattr(attack_runner.subprocess, "Popen", Program)
+    runner = attack_runner.AttackRunner("replay", "token")
+    order = []
+    monkeypatch.setattr(runner, "_teamwork", lambda url: order.append(len(PROGRAMS)) or True)
+    runner.start("demo", "url")
+    for n in range(3):
+        wait_until(lambda n=n: len(PROGRAMS) > n)
+        PROGRAMS[n].over.set()
+    wait_until(lambda: runner.state().state != "running")
+    assert order == [0] and runner.state().demo and runner.state().total == 4
+    assert [p.name for p in PROGRAMS] == ["impersonation", "fake-reviews", "bad-work"]
+
+
+def test_a_demo_whose_server_does_not_answer_reports_that_step_as_failed():
+    runner = attack_runner.AttackRunner("replay", "token")
+    assert runner._teamwork("http://127.0.0.1:9") is False

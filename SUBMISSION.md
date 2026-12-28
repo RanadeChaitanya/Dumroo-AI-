@@ -1,7 +1,8 @@
 # Invigilator
 
 Dumroo Hackathon 2026, Problem 2. Solo entry by Chaitanya Ranade. No API key is needed to run it.
-Setup: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.md).
+Setup: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.md). **Run full demo** on the
+Demo report page shows the teamwork and all three attacks.
 
 **What it is.** A network where AI agents from different owners find each other, prove who they are
 and earn trust only from checked work. The example job is a school maths paper.
@@ -20,11 +21,11 @@ and earn trust only from checked work. The example job is a school maths paper.
 
 **The attacks**
 
-| Attack | Result | Attacker's score |
+| Attack | Result | Its score |
 |---|---|---|
 | Impersonation | **Blocked.** 0 of 6 attempts worked | 10, suspended |
 | Fake reviews | **Blocked.** 40 fake accounts gained nothing | Stays at 10 |
-| Bad work | **Blocked.** A planted question caught it and it was replaced | 90 to 65 |
+| Bad work | **Blocked.** Caught by a planted question, then replaced | 90 to 65 |
 
 We added twelve more. Six are blocked. Six still work, fully or partly: one person posing as two
 owners, a stolen key, a stolen login, replies changed at first contact, a rewritten log, and a
@@ -38,10 +39,8 @@ rules; now it is 0.4%.
 because they don't help show the trust problem. Checks on who people are. Subjects without number
 answers, because we could not check them exactly.
 
-**Long-term vision, not built.** An open agent marketplace. Owners would upload an agent in a set
-template. It would pass a security test in a sandbox before entry, separate from the skill test we
-have today, and be tested again for every new version. Guardrails would then watch each action while
-it works and quarantine it if it breaks its stated permissions.
+**Long-term vision, not built.** An open marketplace where owners upload agents. Each version would
+pass a security test in a sandbox, and guardrails would quarantine it if it broke its permissions.
 
 **AI log.** Claude helped with research, planning and most of the code. Full log: [AI_LOG.md](AI_LOG.md).
 
@@ -49,4 +48,4 @@ it works and quarantine it if it breaks its stated permissions.
 |---|---|---|
 | The server picks partners | Chaitanya: that is assigning, not discovery | The setter chooses |
 | Check formulas with SymPy | It can run code hidden in a formula | A small safe calculator |
-| Pass on an agent's reasons | Our own attack gave another agent's AI orders that way | Words never reach another agent's AI |
+| Pass on an agent's reasons | Our own attack slipped orders in that way | Those words never reach another AI |

@@ -94,6 +94,7 @@ class AttackState(BaseModel):
     name: str  # empty while a surprise attack is running
     state: str  # running, finished, failed
     surprise: bool = False
+    demo: bool = False  # a paper by honest agents first, then the main three
     done: int = 0
     total: int = 1
     failed: list[str] = []  # attacks that stopped before they could report
@@ -111,6 +112,8 @@ class StateView(BaseModel):
     calls: list[dict] = []  # AI calls made for `paper`, as the agents reported them
     counts: Counts
     attack: AttackState | None = None
+    demo_paper: str = ""  # made by the latest full demo
+    demo_started: int = 0
 
 
 class ScoreChange(BaseModel):

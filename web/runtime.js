@@ -79,7 +79,7 @@ export function detail(row, names = latest.names) {
     el("div", { class: "two" }, facts([
       ["Agent", nameOf(row.agent, names)], ["Target", nameOf(row.target, names)], ["Job", row.job], ["Item ID", row.question],
       ["Model", row.model], ["Prompt", call?.prompt_version], ["Tokens in", call && String(call.tokens_in)], ["Tokens out", call && String(call.tokens_out)],
-      ["Model time", call && `${call.latency_ms} ms${call.mode === "replay" ? " when first recorded, replayed here" : ""}`],
+      ["Model time", call && (call.mode === "replay" && !call.latency_ms && !call.error ? "Joined from saved replies to the same questions" : `${call.latency_ms} ms${call.mode === "replay" ? " when first recorded, replayed here" : ""}`)],
       ["Skills", data.skills?.join?.(", ")], ["Audit entry", el("a", { href: `#log/${row.seq}` }, String(row.seq))]]),
     el("details", { open: true }, el("summary", {}, "Raw record"), el("pre", {}, JSON.stringify({ ...event, ...(call ? { ai_call: call } : {}) }, null, 2)))),
     row.component.startsWith("agent.") ? el("p", { class: "hint" }, "Reported by the agent itself. Durations are measured by the server.") : null);

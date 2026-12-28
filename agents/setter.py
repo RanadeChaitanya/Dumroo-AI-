@@ -170,7 +170,9 @@ class Setter(Agent):
         try:
             pick, call = self.ask("choose_partner", {"job": job, "candidates": shown}, Pick)
         except LlmError as error:
-            calls, problem = [error.call], "my AI model gave no usable reply"
+            calls = [error.call]
+            problem = ("no saved AI reply covers these figures" if self.mode == "replay"
+                       else "my AI model gave no usable reply")
         else:
             if pick.agent_id in named and pick.reason.strip():
                 # The AI knows them only as A, B and C. People need the names

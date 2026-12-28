@@ -4,6 +4,7 @@ import time
 import pytest
 
 from attacks import common
+from invigilator.attack_runner import EXAMPLE
 from invigilator.launcher import EVERYONE, Session
 
 OUTCOMES = {
@@ -48,11 +49,9 @@ def test_attacks_run_one_after_another_on_the_same_server(monkeypatch, names):
 def test_the_example_can_be_run_three_times_without_a_key(monkeypatch):
     """Scores rise after each paper, so every run asks the AI something new."""
     monkeypatch.setenv("GEMINI_API_KEY", "")
-    wish = {"school_class": 7, "count": 5, "skills": ["profit and loss", "simple interest"],
-            "notes": "All questions must be set at a school fair."}
     with Session(EVERYONE) as network:
         for _ in range(3):
-            paper = network.operator.post("/api/papers", wish)["paper_id"]
+            paper = network.operator.post("/api/papers", EXAMPLE)["paper_id"]
             deadline = time.monotonic() + 40
             while True:
                 state = network.operator.get("/api/state", paper=paper)
@@ -62,3 +61,30 @@ def test_the_example_can_be_run_three_times_without_a_key(monkeypatch):
                 assert time.monotonic() < deadline, network.logs()
                 time.sleep(0.2)
             assert state["calls"] and not [c["error"] for c in state["calls"] if c["error"]]
+
+
+def test_the_full_demo_runs_and_papers_still_work_after_it(monkeypatch):
+    """The demo adds cheats and changes scores, so the next paper asks the AI something new."""
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+
+    def wait(ready):
+        deadline = time.monotonic() + 90
+        while not ready(state := network.operator.get("/api/state")):
+            assert time.monotonic() < deadline, network.logs()
+            time.sleep(0.3)
+        return state
+
+    with Session(EVERYONE) as network:
+        network.operator.post("/api/attacks/demo")
+        state = wait(lambda s: s["attack"]["state"] != "running")
+        assert (state["attack"]["state"], state["attack"]["failed"]) == ("finished", [])
+        assert state["demo_paper"]
+        reports = {r["name"]: r["outcome"] for r in network.operator.get("/api/attacks")}
+        assert reports == dict.fromkeys(common.MAIN, "blocked")
+        start = common.last_seq(network)
+        network.operator.post("/api/papers", EXAMPLE)
+        wait(lambda s: s["paper"]["status"] == "released"
+             and not any(a["working"] for a in s["agents"]))
+        done = {e["action"] for e in common.events(network, start)}
+    assert "released" in done or "paper_released" in done
+    assert not done & {"job_abandoned", "work_wrong", "planted_failed", "agent_suspended"}

@@ -192,6 +192,7 @@ def create_app(store: Store, *, mode: str, demo: bool, operator_token: str) -> F
     def state(after: int = 0, paper: str = "") -> StateView:
         view = dashboard.state(store, mode, after, paper)
         view.attack = runner.state()
+        view.demo_paper, view.demo_started = runner.demo_paper, runner.demo_started
         return view
 
     @desk.post("/brief")

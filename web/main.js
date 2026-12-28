@@ -1,13 +1,14 @@
 import { api, sample } from "./api.js";
 import { el, render, sentence } from "./dom.js";
 import * as paper from "./paper.js";
+import * as report from "./report.js";
 import * as agents from "./agents.js";
 import * as attacks from "./attacks.js";
 import * as log from "./log.js";
 import * as evidence from "./evidence.js";
 
-const VIEWS = { paper, agents, attacks, log, evidence };
-const TITLES = { paper: "Workspace", log: "Audit log", evidence: "Evaluation" };
+const VIEWS = { paper, report, agents, attacks, log, evidence };
+const TITLES = { paper: "Workspace", report: "Demo report", log: "Audit log", evidence: "Evaluation" };
 const MODES = { live: "Live AI", record: "Recording", replay: "Replay mode" };
 const POLL_MS = 1000, BUSY_MS = 400; // faster while agents are working
 const $ = (id) => document.getElementById(id);
@@ -112,10 +113,12 @@ paper.setup($("view-paper"), (id) => {
   poll();
 });
 agents.setup($("view-agents"), ask);
-attacks.setup($("view-attacks"), () => {
-  paperId = ""; // so the Paper page shows the paper under attack
+const follow = () => {
+  paperId = ""; // so the workspace shows the paper under attack
   return poll();
-});
+};
+attacks.setup($("view-attacks"), follow);
+report.setup($("view-report"), follow);
 log.setup($("view-log"));
 evidence.setup($("view-evidence"));
 

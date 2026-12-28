@@ -111,3 +111,25 @@ def test_the_main_path_through_every_page():
             page.get_by_role("button", name="Sign out").click()
             page.get_by_role("button", name="Sign in").wait_for()
             assert problems == []
+
+
+def test_one_button_runs_the_full_demo_and_reports_it():
+    with sync_api.sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except sync_api.Error:
+            pytest.skip("No browser for Playwright. Run: python -m playwright install chromium")
+        with browser, Session() as session:
+            page = browser.new_page()
+            problems = []
+            page.on("console", lambda m: m.type == "error" and problems.append(m.text))
+            page.on("pageerror", lambda error: problems.append(str(error)))
+            page.goto(f"{session.url}/#token={session.token}")
+            page.get_by_role("link", name="Demo report").click()
+            page.get_by_role("button", name="Run full demo").click()
+            page.get_by_text("Step 1 of 4: Teamwork").wait_for()
+            page.get_by_role("button", name="Print or save as PDF").wait_for(timeout=120_000)
+            page.locator(".part", has_text="Bad work").wait_for()
+            assert page.locator(".part").count() == 4
+            assert page.get_by_text("What happened to its reputation").count() == 3
+            assert problems == []

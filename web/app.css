@@ -439,6 +439,25 @@ th, td, label, button { overflow-wrap: normal; }
 .place + .place { margin-top: 1.5rem; }
 .place h2 { margin-bottom: .5rem; }
 
+/* Demo report, also made to be printed */
+.intro { padding: 1rem 1.25rem; color: var(--soft); }
+.part { padding: 1rem 1.25rem; }
+.part + .part { margin-top: 1rem; }
+.part header { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; }
+.part header time { margin-left: auto; color: var(--soft); font: .8125rem var(--mono); }
+.part th, .part td { width: 40%; padding-right: 1.5rem; }
+.part th:last-child, .part td:last-child { width: 20%; }
+.part > p { max-width: 100ch; margin-top: .6rem; }
+.bullets { padding-left: 1.1rem; list-style: disc; }
+.bullets li + li { margin-top: .2rem; }
+@media print {
+  .top, .actions, #notices { display: none; }
+  body { background: none; }
+  main { padding: 0; }
+  .bullets li { break-inside: avoid; }
+  .part header { break-after: avoid; }
+}
+
 /* Disputes */
 .team { padding: 1rem 1.25rem; }
 .talk { padding: .5rem 0; border-top: 1px solid var(--rule); }
@@ -532,6 +551,7 @@ dialog [hidden], .gate [hidden] { display: none !important; }
   .current ul { grid-template-columns: minmax(0, 1fr); }
   .current li { border-right: 0; }
   #pane-paper { padding: 1rem; }
+  .part table { min-width: 40rem; }
   .ledger .detail > td { padding: .75rem; }
   .ledger th, .ledger td { padding: .45rem .5rem; }
   .live li { grid-template-columns: 4.9rem minmax(0, 1fr); }

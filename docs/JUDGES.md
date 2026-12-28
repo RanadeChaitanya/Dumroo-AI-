@@ -19,7 +19,8 @@ Open the whole link it prints.
 | **Message flow** tab | Click any arrow or box | Messages between agents, with their tools (light) and AI calls (dark) |
 | **Question paper** tab | Click a question | Everything that happened to that question |
 | **Agents** | Click an agent | Owner, permissions and tools. Claims are kept apart from proven skills |
-| **Attacks** | **Run the main three**, then open each row | What was attempted, how the network responded, and the score before and after |
+| **Demo report** | **Run full demo** | One paper by three agents, then the three required attacks, with a report you can print |
+| **Attacks** | Run any attack, then open its row | What was attempted, how the network responded, and the score before and after |
 | **Audit log** | Filter by agent, component or level | Every entry, with a check that nobody rewrote it |
 | **Any page** | **Stop network**, then **Resume network** | No message is delivered while it is stopped |
 
@@ -33,7 +34,7 @@ Open the whole link it prints.
 | `python -m invigilator attack bad-work` | Blocked. Score falls from 90 to 65 and the work is replaced |
 | `python -m invigilator attack --help` | The names of all 15. **Run all 15** on the Attacks page runs them in turn |
 | `python -m invigilator eval` | Nine measurements, in about a minute. One misses its target |
-| `python -m pytest` | All tests pass, in about four minutes. The browser test is skipped unless Playwright is installed |
+| `python -m pytest` | All tests pass, in about five minutes. The browser test is skipped unless Playwright is installed |
 
 ## 3. Where each requirement is met
 
