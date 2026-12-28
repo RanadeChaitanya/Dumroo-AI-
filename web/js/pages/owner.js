@@ -1,4 +1,4 @@
-import { bar, clock, dot, el, facts, render, OWNER, role, skillTable, steps } from "./dom.js";
+import { bar, clock, dot, el, facts, render, OWNER, role, skillTable, steps } from "../dom.js";
 
 // The login stays in this tab only. It is sent as a header, so other sites cannot use it.
 const KEY = "owner-token";

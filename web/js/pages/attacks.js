@@ -1,5 +1,5 @@
-import { api } from "./api.js";
-import { BAD, badge, clock, describe, el, facts, ledger, plural, render, sentence, together, toggler } from "./dom.js";
+import { api } from "../api.js";
+import { BAD, badge, clock, describe, el, facts, ledger, plural, render, sentence, together, toggler } from "../dom.js";
 
 const ATTACKS = [
   ["impersonation", "Impersonation", "Pretends to be a trusted agent"],

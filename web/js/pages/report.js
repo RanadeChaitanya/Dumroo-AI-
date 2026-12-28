@@ -1,6 +1,6 @@
-import { api } from "./api.js";
-import { badge, clock, el, facts, listed, plural, render, sentence, table } from "./dom.js";
-import { span } from "./records.js";
+import { api } from "../api.js";
+import { badge, clock, el, facts, listed, plural, render, sentence, table } from "../dom.js";
+import { span } from "../records.js";
 
 // One button for the whole demo: three agents make a paper, then the three required attacks run.
 const STEPS = [["teamwork", "Teamwork"], ["impersonation", "Impersonation"], ["fake-reviews", "Fake reviews"], ["bad-work", "Bad work"]];
@@ -69,7 +69,7 @@ function teamwork({ paper: made, agents, calls }) {
   const { status, team } = made;
   const name = (id) => agents.find((a) => a.agent_id === id)?.claim.name ?? id;
   const approved = made.questions.filter((q) => q.status === "approved").length;
-  return el("section", { class: "panel part" }, el("header", {}, el("h2", {}, "Teamwork"), badge(status === "released" ? "ok" : status === "failed" ? "bad" : "busy", sentence(status))),
+  return el("section", { class: "panel chapter" }, el("header", {}, el("h2", {}, "Teamwork"), badge(status === "released" ? "ok" : status === "failed" ? "bad" : "busy", sentence(status))),
     facts([
       ["Task", `A Class ${made.school_class} maths paper on ${listed(made.skills)}`],
       ["Agents", listed(["setter", "solver", "syllabus"].filter((r) => team[r]).map((r) => `${name(team[r])} (${{ setter: "wrote it", solver: "solved it blind", syllabus: "checked the syllabus" }[r]})`))],
@@ -81,7 +81,7 @@ function attackPart(r) {
   const lines = (all) => el("ul", { class: "bullets" }, all.map((line) => el("li", {}, line)));
   const change = r.score_before === null || r.score_after === null ? "It never earned a score"
     : r.score_before === r.score_after ? `Stayed at ${r.score_after}` : `${r.score_before} to ${r.score_after}`;
-  return el("section", { class: "panel part" }, el("header", {}, el("h2", {}, r.title), badge(TONES[r.outcome], sentence(r.outcome)), el("time", {}, clock(r.ran_at))),
+  return el("section", { class: "panel chapter" }, el("header", {}, el("h2", {}, r.title), badge(TONES[r.outcome], sentence(r.outcome)), el("time", {}, clock(r.ran_at))),
     table(["What the bad agent tried", "How the network responded", "What happened to its reputation"],
       [[lines(r.tried), lines(r.response), el("span", {}, el("strong", {}, change), el("span", { class: "why" }, `Now ${r.status_after}`))]]),
     el("p", {}, r.explanation));

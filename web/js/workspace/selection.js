@@ -1,5 +1,6 @@
-import { badge, clock, el, facts, listed, plural, role, table } from "./dom.js";
-import { partOf } from "./records.js";
+import { badge, bar, clock, el, facts, listed, plural, role, table } from "../dom.js";
+import { agentLink } from "../hover.js";
+import { partOf } from "../records.js";
 
 // Why each agent was chosen: everyone the network looked at, what it measured, and what decided it.
 const right = (c) => Object.values(c.skills).reduce((sum, s) => sum + s.right, 0);
@@ -23,6 +24,38 @@ function against(loser, winner) {
   return [behind.length ? `Behind on ${listed(behind)}.` : "Behind on nothing measured.", ahead.length ? `Ahead on ${listed(ahead)}.` : ""].join(" ").trim();
 }
 
+// The one difference that says most, for a card
+function gap(loser, winner) {
+  for (const [name, read, lower] of Object.values(MEASURES)) {
+    const its = read(loser), best = read(winner);
+    if (its !== null && best !== null && its !== best && (its < best) !== Boolean(lower)) return `${name[0].toUpperCase()}${name.slice(1)}: ${its} against ${best}`;
+  }
+  return "Not behind on anything measured";
+}
+
+const record = (c) => `${c.proven.jobs_passed} passed, ${c.proven.jobs_failed} failed`;
+const inOrder = ({ agent_id: id, data }) => {
+  const winner = data.candidates.find((c) => c.agent_id === id);
+  return [winner, ...data.candidates.filter((c) => c !== winner).sort((a, b) => b.proven.score - a.proven.score)];
+};
+
+function verdict({ by, grounds = [] }, names) {
+  if (by === "human") return el("p", { class: "verdict" }, "Chosen by the network, by fixed rule");
+  const held = grounds.filter((g) => g.holds).length;
+  return el("p", { class: "verdict" }, `Chosen by ${names[by] ?? "the setter"}`, grounds.length
+    ? badge(held === grounds.length ? "ok" : "part", `Leads on ${held} of ${plural(grounds.length, "measure")} it named`) : "");
+}
+
+// What pointing at a hire shows
+export function preview(event, { names }) {
+  if (!event?.data.candidates) return null;
+  const list = inOrder(event);
+  return [el("header", {}, el("div", {}, el("h3", {}, `Why ${list[0].name}?`), el("p", {}, title(event)))),
+    el("p", { class: "because" }, readable(event.reason)),
+    el("ul", { class: "ranks" }, list.map((c, i) => el("li", { class: i ? "" : "won" }, el("span", {}, c.name), bar(c.proven.score, i ? "off" : ""), el("strong", {}, String(c.proven.score))))),
+    verdict(event.data, names)];
+}
+
 function leads(winner, all) {
   const best = Object.values(MEASURES).filter(([, read, lower]) => read(winner) !== null && all.every((c) => c === winner
     || (read(c) !== null && read(c) !== read(winner) && (read(winner) > read(c)) !== Boolean(lower))));
@@ -37,13 +70,21 @@ function decision(event, names, paper) {
   const { by, candidates, ruled_out: out = [], grounds = [], purpose, same_model: same = [] } = event.data;
   const own = by === "human"; // the network chose, not a setter
   const winner = candidates.find((c) => c.agent_id === event.agent_id);
-  const list = [winner, ...candidates.filter((c) => c !== winner).sort((a, b) => b.proven.score - a.proven.score)];
+  const list = inOrder(event);
   const failed = grounds.filter((g) => !g.holds);
   const row = (c, state, why) => [c.name, state, ...(c.proven ? [String(c.proven.score), String(c.proven.jobs_passed), String(c.proven.jobs_failed),
     c.proven.planted_total ? `${c.proven.planted_passed} of ${c.proven.planted_total}` : "none yet", `${right(c)} of ${asked(c)}`, shown(c.seconds)] : ["", "", "", "", "", ""]), why];
-  return el("article", { class: "selection" },
-    el("header", {}, el("h3", {}, title(event)), el("p", {}, "Selected ", el("strong", {}, winner.name)), el("time", {}, clock(event.time))),
+  const card = (c) => el("li", { class: c === winner ? "won" : "" },
+    el("div", {}, agentLink(c.agent_id, names, c.name), badge(c === winner ? "ok" : "off", c === winner ? "Selected" : "Not selected")),
+    el("div", { class: "rating" }, el("strong", {}, String(c.proven.score)), bar(c.proven.score, c === winner ? "" : "off")),
+    el("p", {}, record(c)),
+    el("p", { class: "gap" }, c !== winner ? (same.includes(c.agent_id) ? "Same AI model as the solver" : gap(c, winner)) : candidates.length === 1 ? "The only eligible agent" : `Chosen from ${candidates.length}`));
+  return el("article", { class: "selection", id: `sel-${event.seq}` },
+    el("header", {}, el("h3", {}, title(event)), verdict(event.data, names), el("time", {}, clock(event.time))),
     el("p", { class: "reason" }, readable(event.reason)),
+    el("ul", { class: "cards" }, list.map(card)),
+    out.length ? el("p", { class: "hint" }, `Not eligible: ${listed(out.map((c) => `${c.name} (${c.why.charAt(0).toLowerCase()}${c.why.slice(1)})`))}.`) : null,
+    el("details", {}, el("summary", {}, "Full comparison"),
     facts([
       ["Decided by", own ? "The network, by fixed rule" : `${names[by] ?? "The setter"}, ${candidates.length === 1 ? "with one eligible agent"
         : grounds.length ? "using its AI model on measured figures only" : "without a checkable claim"}`],
@@ -57,7 +98,7 @@ function decision(event, names, paper) {
     table(["Agent", "Outcome", "Score", "Jobs passed", "Jobs failed", "Planted", "Skill tests", "Sec / question", "Reason"], [
       ...list.map((c) => c === winner ? row(c, badge("ok", "Selected"), candidates.length === 1 ? "The only eligible agent." : leads(winner, candidates))
         : row(c, badge("off", "Not selected"), `${same.includes(c.agent_id) ? "Claims the same AI model as the solver. " : ""}${against(c, winner)}`)),
-      ...out.map((c) => row(c, badge("off", "Not eligible"), `${c.why}.`))]));
+      ...out.map((c) => row(c, badge("off", "Not eligible"), `${c.why}.`))])));
 }
 
 export const decisions = (events) => events.filter((e) => e.action === "hired" && e.data.candidates?.some((c) => c.agent_id === e.agent_id));

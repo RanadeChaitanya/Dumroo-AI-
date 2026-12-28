@@ -1,4 +1,5 @@
-import { clock, el, facts, plural, render, role, sentence, words } from "./dom.js";
+import { agentLink } from "../hover.js";
+import { clock, el, facts, plural, render, role, sentence, words } from "../dom.js";
 
 // The live view of one paper: a column for each agent, messages as arrows, tools and model calls as chips.
 const HUB = "server";
@@ -103,7 +104,7 @@ function flow(shown, rows, lanes, state, set, busy) {
   return [heads, el("div", { class: "flow" }, lines, el("ol", {}, shown.map((row) => {
     const from = Math.max(0, lanes.indexOf(row.from)), to = row.to ? lanes.indexOf(row.to) : -1;
     const arrow = to >= 0 && to !== from;
-    const label = el("button", { id: `ev-${row.seq}`, type: "button", "aria-expanded": String(open.has(row.seq)), onclick: set(() => open.delete(row.seq) || open.add(row.seq)),
+    const label = el("button", { id: `ev-${row.seq}`, type: "button", "aria-expanded": String(open.has(row.seq)), "data-decision": row.action === "hired" && row.events[0].data.candidates ? String(row.seq) : undefined, onclick: set(() => open.delete(row.seq) || open.add(row.seq)),
       class: arrow ? `arrow ${to > from ? "right" : "left"}` : `step ${row.kind}`,
       "aria-label": `${nameOf(row.from, state)}${arrow ? ` to ${nameOf(row.to, state)}` : ""}: ${row.title}` },
     el("span", {}, row.title), arrow ? el("code", {}, row.type) : row.kind === "tool" || row.kind === "model" ? el("small", {}, result(row)) : null);
@@ -122,7 +123,7 @@ function head(id, rows, state, busy) {
   const doing = out ? sentence(agent.status) : id === HUB ? (busy ? "Routing" : "Idle") : !active ? "Idle"
     : last?.kind === "model" ? last.title : last?.type === "QUERY" && last.from === id ? "Waiting for a reply" : last?.kind === "tool" ? "Using tools" : "Working";
   return el("div", { class: `lane ${out ? "bad" : active ? "on" : ""}` },
-    id === HUB ? el("strong", {}, "Coordinator") : el("a", { href: `#agents/${encodeURIComponent(id)}` }, nameOf(id, state)),
+    id === HUB ? el("strong", {}, "Coordinator") : agentLink(id, state.names),
     el("span", {}, id === HUB ? "Network" : role(agent?.claim.role)), el("em", {}, doing));
 }
 

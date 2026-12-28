@@ -13,9 +13,10 @@ Open the whole link it prints.
 
 | Page | Do this | What you see |
 |---|---|---|
-| **Workspace** | **Use the example**, **Draft the brief**, **Start the agents** | Each agent's current action, and a runtime log with level, component, operation, agent, target, status, duration and tokens. Work in progress is blue and counts up |
-| **Runtime log** tab | Set **Level** to **Debug and above**, then open a row | Every signed message too, and the raw record behind the row |
-| **Agent selection** tab | Read any selection | Who was considered, their measured figures, why one was chosen, why each other was not, and whether the setter's stated facts are true |
+| **Workspace** | **Use the example**, **Draft the brief**, **Start the agents** | What each agent is doing now, and a log of every step in plain words. Work in progress is blue and counts up |
+| **Anywhere** | Point at an agent's name, or at **Hired ...** in the log | The agent's card, or why it was chosen and who it was up against |
+| **Runtime log** tab | **Show all columns**, set **Level** to **Debug and above**, then open a row | 14 columns, every signed message, and the raw record behind the row |
+| **Agent selection** tab | Read any selection | A card for each agent considered: its score, its record and why it was or was not chosen. **Full comparison** has every figure, and whether the setter's stated facts are true |
 | **Message flow** tab | Click any arrow or box | Messages between agents, with their tools (light) and AI calls (dark) |
 | **Question paper** tab | Click a question | Everything that happened to that question |
 | **Agents** | Click an agent | Owner, permissions and tools. Claims are kept apart from proven skills |
@@ -46,7 +47,7 @@ Open the whole link it prints.
 | Agents talking to each other | `QUERY`, `ANSWER` and `DISCUSS` in the flow | `invigilator/peers.py`, `discussion.py` |
 | Proving identity | Impersonation attack | `invigilator/crypto.py`, `postoffice.py` |
 | Trust that is hard to cheat | Fake reviews and bad work attacks | `invigilator/reputation.py` |
-| Seeing what agents did and why | Runtime log, Agent selection, Audit log | `web/records.js`, `runtime.js`, `selection.js` |
+| Seeing what agents did and why | Runtime log, Agent selection, Audit log | `web/js/records.js`, `web/js/workspace/` |
 | Stopping them at any time | Stop network, Stop agent | `invigilator/registry.py` |
 | Our own feature | Recall: bad work that got out is withdrawn and repaired. Run `attack late-cheat` | `invigilator/recall.py` |
 

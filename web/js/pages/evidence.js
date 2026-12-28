@@ -1,5 +1,5 @@
-import { api } from "./api.js";
-import { badge, el, ledger, plural, render, sentence, svg, table, toggler, words } from "./dom.js";
+import { api } from "../api.js";
+import { badge, el, ledger, plural, render, sentence, svg, table, toggler, words } from "../dom.js";
 
 const HEADINGS = [{ text: "Question" }, { text: "Target", minor: true }, { text: "Measured", minor: true }, { text: "Result" }];
 let box, evals = null;

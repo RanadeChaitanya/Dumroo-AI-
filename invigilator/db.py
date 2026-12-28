@@ -110,6 +110,10 @@ class Store:
         self._conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
+        # Without these every save waits for the disk, and all requests queue behind it. A power cut
+        # can lose the last few saves, but cannot damage the file.
+        self._conn.execute("PRAGMA journal_mode = WAL")
+        self._conn.execute("PRAGMA synchronous = NORMAL")
         self._conn.executescript(SCHEMA)
         self._lock = threading.RLock()
         self._depth = 0

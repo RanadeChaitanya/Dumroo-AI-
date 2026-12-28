@@ -1,11 +1,12 @@
 import { api, sample } from "./api.js";
 import { el, render, sentence } from "./dom.js";
-import * as paper from "./paper.js";
-import * as report from "./report.js";
-import * as agents from "./agents.js";
-import * as attacks from "./attacks.js";
-import * as log from "./log.js";
-import * as evidence from "./evidence.js";
+import * as hover from "./hover.js";
+import * as paper from "./workspace/paper.js";
+import * as report from "./pages/report.js";
+import * as agents from "./pages/agents.js";
+import * as attacks from "./pages/attacks.js";
+import * as log from "./pages/log.js";
+import * as evidence from "./pages/evidence.js";
 
 const VIEWS = { paper, report, agents, attacks, log, evidence };
 const TITLES = { paper: "Workspace", report: "Demo report", log: "Audit log", evidence: "Evaluation" };
@@ -121,6 +122,7 @@ attacks.setup($("view-attacks"), follow);
 report.setup($("view-report"), follow);
 log.setup($("view-log"));
 evidence.setup($("view-evidence"));
+hover.setup(() => state);
 
 addEventListener("hashchange", () => {
   if (location.hash.startsWith("#token=")) return location.reload();

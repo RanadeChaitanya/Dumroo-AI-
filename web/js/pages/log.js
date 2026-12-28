@@ -1,11 +1,12 @@
-import { api } from "./api.js";
-import { badge, clock, el, facts, ledger, plural, render, role, sentence, toggler, words } from "./dom.js";
-import { COMPONENTS, LEVELS, records, shortJob, span, stamp } from "./records.js";
-import { nameOf } from "./runtime.js";
+import { api } from "../api.js";
+import { badge, clock, el, facts, ledger, plural, render, role, sentence, toggler, words } from "../dom.js";
+import { COMPONENTS, LEVELS, records, shortJob, span, stamp } from "../records.js";
+import { fold, nameOf, simple, switcher, view } from "../workspace/runtime.js";
 
 // The audit log: every record of every paper, newest first, with its score change and its link in the hash chain.
 const HEADINGS = ["Seq", "Timestamp", "Level", "Component", "Operation", "Agent", "Target", "Job", "Status", "Duration", "Tokens", "Score", "Hash", "Message"]
   .map((text) => ({ text, class: `c-${text.toLowerCase()}` }));
+const SIMPLE = ["Time", "Agent", "What happened", "Result", "Score"].map((text) => ({ text, class: `s-${text.split(" ")[0].toLowerCase()}` }));
 const PAGE = 100;
 
 let box, controls, health, state, rows = [], entries = [], calls = [], lastEvent = 0, lastCall = 0, loading = false, problem = "", limit = PAGE;
@@ -112,21 +113,24 @@ function choice(name, label, all, options) {
 function draw() {
   if (!state) return;
   const { search, ...rest } = filter; // typing must not rebuild the box being typed in
-  render(controls, [rest, search && document.activeElement?.id === "log-search" ? "" : search, state.agents.map((a) => a.agent_id), state.papers.map((p) => p.paper_id)], () => [
+  render(controls, [rest, view, search && document.activeElement?.id === "log-search" ? "" : search, state.agents.map((a) => a.agent_id), state.papers.map((p) => p.paper_id)], () => [
     el("label", { class: "wide" }, el("span", {}, "Search"), el("input", { id: "log-search", type: "search", value: filter.search, oninput: (e) => set({ search: e.target.value }) })),
     choice("agent", "Agent", "All agents", state.agents.map((a) => [a.agent_id, a.claim.name])),
     choice("paper", "Paper", "All papers", state.papers.map((p, i) => [p.paper_id, `Paper ${state.papers.length - i}, ${clock(p.created)}`])),
-    choice("component", "Component", "All components", COMPONENTS.map((c) => [c, c])),
+    view.full ? choice("component", "Component", "All components", COMPONENTS.map((c) => [c, c])) : "",
     choice("level", "Level", "Debug and above", [["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]),
     choice("result", "Score", "Any", [["points", "Changed a score"]]),
-    el("label", { class: "check" }, el("input", { id: "log-sample", type: "checkbox", checked: filter.sample, onchange: (e) => set({ sample: e.target.checked }) }), "Sample history")]);
-  const found = rows.filter(matches);
+    el("label", { class: "check" }, el("input", { id: "log-sample", type: "checkbox", checked: filter.sample, onchange: (e) => set({ sample: e.target.checked }) }), "Sample history"),
+    switcher("log-columns", () => set({ component: "" }))]);
+  // A link to one entry clears the level, and that entry must keep a line of its own
+  const all = rows.filter(matches), found = view.full || !filter.level ? all : fold(all);
   const at = target ? found.findIndex((r) => r.id === target) : -1;
   if (at >= limit) limit = at + PAGE;
-  render(box, [found.length, found[0]?.id, found.at(-1)?.id, rows.length, limit, problem, [...open], state.names, filter], () => [
+  box.classList.toggle("simple", !view.full);
+  render(box, [view, found.length, found[0]?.id, found.at(-1)?.id, rows.length, limit, problem, [...open], state.names, filter], () => [
     problem ? el("p", { class: "error", role: "alert" }, problem) : "",
-    el("p", { class: "tally" }, `Showing ${Math.min(limit, found.length)} of ${rows.length} entries`),
-    found.length ? ledger("Audit log", HEADINGS, found.slice(0, limit).map(line), open, toggle)
+    el("p", { class: "tally" }, `${all.length} of ${rows.length} entries${found.length < all.length ? ", with repeats on one line" : ""}`),
+    found.length ? ledger("Audit log", view.full ? HEADINGS : SIMPLE, found.slice(0, limit).map(line), open, toggle)
       : el("p", { class: "empty" }, rows.length ? "Nothing matches these filters." : "Nothing has happened yet."),
     found.length > limit ? el("button", { id: "log-more", type: "button", class: "plain", onclick: () => { limit += PAGE; draw(); } }, "Show 100 more") : ""]);
   if (at >= 0) {
@@ -141,10 +145,10 @@ const points = ({ change }) => change ? el("span", { class: `points ${change < 0
 const line = (row) => ({
   id: row.id,
   tone: row.level.toLowerCase(),
-  cells: [row.seq ? String(row.seq) : "", el("time", { datetime: new Date(row.time).toISOString() }, `${day(row.time)}${stamp(row.time)}`), row.level, row.component, row.operation,
+  cells: !view.full ? [...simple(row, state.names), points(row)] : [row.seq ? String(row.seq) : "", el("time", { datetime: new Date(row.time).toISOString() }, `${day(row.time)}${stamp(row.time)}`), row.level, row.component, row.operation,
     nameOf(row.agent, state.names), nameOf(row.target, state.names), shortJob(row.job, ""), row.status, row.duration === null ? "" : span(row.duration),
     row.tokens === null ? "" : row.tokens.toLocaleString("en-IN"), points(row), row.hash?.slice(0, 8) ?? "", row.message],
-  detail: () => detail(row),
+  detail: () => row.group ? el("ul", { class: "bullets" }, row.group.map((r) => el("li", {}, el("a", { href: `#log/${r.seq}` }, r.message)))) : detail(row),
 });
 
 const day = (ms) => new Date(ms).toDateString() === new Date().toDateString() ? "" : `${new Date(ms).toLocaleDateString("en-CA").slice(5)} `; // today needs no date, and the detail has it

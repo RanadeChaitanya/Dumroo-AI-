@@ -113,7 +113,7 @@ publish the miss: [results](docs/DETAILS.md#does-it-work).
 **To use live AI:** copy `.env.example` to `.env`, put your Gemini key in it, and add `--mode live` to
 any command. Never commit that file; Git already ignores it.
 
-We tested this on Windows with Python 3.11. It should run on Mac and Linux, but we haven't tried it there.
+Every push is tested on Windows, Mac and Linux with Python 3.11.
 
 ## Where things are
 
@@ -122,7 +122,7 @@ We tested this on Windows with Python 3.11. It should run on Mac and Linux, but 
 | `invigilator/` | The network: identity, messages, hiring, checking, reputation and recall. It uses AI for one thing only, turning your request into a brief |
 | `agents/` | The setter, solver and syllabus checker, and their prompts |
 | `attacks/` | One file for each attack |
-| `web/` | The dashboard, in plain HTML, CSS and JavaScript |
+| `web/` | The dashboard, in plain HTML, CSS and JavaScript. `js/workspace/` is the live page, `js/pages/` the rest |
 | `evals/` | The measurements and their saved results |
 | `tests/` | The automatic tests |
 | `fixtures/llm/` | Saved AI replies, so it all runs without a key |

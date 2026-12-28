@@ -1,4 +1,4 @@
-import { clock, el, sentence } from "./dom.js";
+import { clock, el, sentence } from "../dom.js";
 
 // What agents said to each other when their answers differed.
 export function talks(events, names, numbers) {

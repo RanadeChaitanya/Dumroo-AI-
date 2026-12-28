@@ -1,7 +1,8 @@
-import { api } from "./api.js";
+import { api } from "../api.js";
 import * as activity from "./activity.js";
-import { badge, clock, describe, el, entries, listed, plural, render, role, sentence, svg, table } from "./dom.js";
-import { checkText, records } from "./records.js";
+import { badge, clock, describe, el, entries, listed, plural, render, role, sentence, svg, table } from "../dom.js";
+import { checkText, records } from "../records.js";
+import { agentLink } from "../hover.js";
 import * as runtime from "./runtime.js";
 import * as selection from "./selection.js";
 import { talks } from "./team.js";
@@ -131,7 +132,7 @@ export function show(state) {
   const found = records(state.events.filter((e) => e.paper_id === paper.paper_id || during(e)), { calls: state.calls, live: !over });
   render(box.title, [paper.school_class, paper.skills, paper.status, found.length], () => [
     el("strong", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status]),
-    el("span", { class: "run-id" }, `${paper.paper_id}: ${runtime.summary(found)}`)]);
+    el("span", { class: "run-id" }, runtime.summary(found))]);
   runtime.current(box.current, state, found);
   const disputes = new Set(mine.filter((e) => e.action === "discussion_turn").map((e) => e.question_id)).size;
   const counts = { runtime: found.length, selection: selection.decisions(mine).length, flow: "", disputes,
@@ -154,7 +155,7 @@ export function show(state) {
 
 const ready = (agents) => [el("h2", {}, "Agents online"), agents.length
   ? table(["Agent", "Role", "Owner", "Score", "Jobs passed", "Skills proven", "Tools"], agents.map((a) => [
-    el("a", { href: `#agents/${encodeURIComponent(a.agent_id)}` }, a.claim.name), role(a.claim.role), a.owner, String(a.proven.score), String(a.proven.jobs_passed),
+    agentLink(a.agent_id, {}, a.claim.name), role(a.claim.role), a.owner, String(a.proven.score), String(a.proven.jobs_passed),
     `${a.skills.filter((k) => k.verified).length} of ${a.skills.length}`, a.claim.tools?.join(", ") ?? ""]))
   : el("p", { class: "empty" }, "None. Start the server with --with-agents.")];
 
@@ -328,14 +329,16 @@ function stages({ paper, events, names, agents }) {
   list.slice(0, 3).forEach((s, i) => {
     if (cheat(paper.team[["setter", "solver", "syllabus"][i]])) Object.assign(s, { tone: "bad", now: "Caught cheating" });
   });
+  const hired = (role, spot) => log.findLast((e) => e.action === "hired" && e.data.role === role && Boolean(e.data.purpose) === spot && e.data.candidates)?.seq;
+  [["setter"], ["solver"], ["syllabus"], ["solver", true]].forEach(([role, spot = false], i) => { list[i].hire = hired(role, spot); });
   return over ? list.map((s) => s.tone === "busy" ? { ...s, tone: "wait", now: "Not finished" } : s) : list;
 }
 
 const SIGNS = { done: "M5 10.5 L8.5 14 L15 6.5", bad: "M6 6 L14 14 M14 6 L6 14" };
-const stage = ({ title, who, now, tone }) => el("li", { class: tone },
+const stage = ({ title, who, now, tone, hire }) => el("li", { class: tone },
   svg("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("circle", { cx: 10, cy: 10, r: 9 }),
     ...(SIGNS[tone] ? [svg("path", { d: SIGNS[tone] })] : [])),
-  el("div", {}, el("h2", {}, title), el("p", { class: "now" }, now), who ? el("p", { class: "who" }, who) : null));
+  el("div", {}, el("h2", {}, title), el("p", { class: "now" }, now), who ? el("p", { class: "who" }, hire ? el("span", { tabindex: "0", "data-decision": String(hire) }, who) : who) : null));
 
 function sheet(state) {
   const { paper } = state;

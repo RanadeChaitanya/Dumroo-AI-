@@ -1,5 +1,5 @@
-import { api } from "./api.js";
-import { bar, clock, describe, dot, el, facts, plural, render, role, sentence, skillTable, standing, steps, table } from "./dom.js";
+import { api } from "../api.js";
+import { bar, clock, describe, dot, el, facts, plural, render, role, sentence, skillTable, standing, steps, table } from "../dom.js";
 
 const PERMISSIONS = {
   write_questions: "Write questions",
@@ -80,7 +80,7 @@ function roster(agents, chosen, title) {
     el("tbody", {}, agents.map((a) => {
       const href = `#agents/${encodeURIComponent(a.agent_id)}`;
       return el("tr", { class: `line${a === chosen ? " open" : ""}`, onclick: (e) => { if (!e.target.closest("a")) location.hash = href; } },
-        cell(0, el("a", { id: `roll-${a.agent_id}`, href, "aria-current": a === chosen ? "true" : undefined }, a.claim.name),
+        cell(0, el("a", { id: `roll-${a.agent_id}`, href, "data-agent": a.agent_id, "aria-current": a === chosen ? "true" : undefined }, a.claim.name),
           el("span", { class: "why" }, `${role(a.claim.role)}, ${a.owner}`)),
         cell(0, dot(a)),
         cell(0, el("span", { class: "scored" }, el("span", { class: "score" }, String(a.proven.score)), bar(a.proven.score, a.status === "active" ? "" : "off"))),
