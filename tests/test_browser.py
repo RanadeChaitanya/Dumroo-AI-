@@ -148,10 +148,19 @@ def test_one_button_runs_the_full_demo_and_reports_it():
             problems = []
             page.on("console", lambda m: m.type == "error" and problems.append(m.text))
             page.on("pageerror", lambda error: problems.append(str(error)))
+            session.operator.post("/api/papers")
             page.goto(f"{session.url}/#token={session.token}")
+            page.locator(".stamp.ok").wait_for()
             page.get_by_role("link", name="Demo report").click()
             page.get_by_role("button", name="Run full demo").click()
             page.get_by_text("Step 1 of 4: Teamwork").wait_for()
+            # A request form left open must not hide the work being watched
+            page.get_by_role("link", name="Workspace", exact=True).click()
+            page.get_by_role("button", name="New request").click()
+            page.get_by_role("link", name="Demo report").click()
+            page.get_by_role("link", name="Watch in the workspace").click()
+            page.locator(".stages").wait_for()
+            page.get_by_role("link", name="Demo report").click()
             page.get_by_role("button", name="Print or save as PDF").wait_for(timeout=120_000)
             teamwork = page.locator(".chapter", has_text="Teamwork")
             for did in ("Wrote the questions", "without the key", "Checked the syllabus"):

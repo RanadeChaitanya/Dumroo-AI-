@@ -34,7 +34,7 @@ export const LEVELS = ["DEBUG", "INFO", "WARN", "ERROR"];
 const MODEL_STEPS = { setter: "Draft questions", rewrite: "Rewrite questions", choose_partner: "Compare candidates", solver: "Solve questions",
   syllabus: "Review questions", discuss_solver: "Re-examine an answer", discuss_setter: "Re-examine an answer" };
 
-export const stepOf = (call) => MODEL_STEPS[call.prompt_version.replace(/(\+brief)?-[^-]*$/, "")];
+const stepOf = (call) => MODEL_STEPS[call.prompt_version.replace(/(\+brief)?-[^-]*$/, "")];
 export const partOf = (data) => data.part?.length ? ` for ${listed(data.part)}` : "";
 const scored = (c) => `${c.name} ${c.proven?.score ?? c.score}`;
 

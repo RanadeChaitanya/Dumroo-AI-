@@ -1,4 +1,4 @@
-import { api, sample } from "./api.js";
+import { api } from "./api.js";
 import { el, render, sentence } from "./dom.js";
 import * as hover from "./hover.js";
 import * as paper from "./workspace/paper.js";
@@ -41,7 +41,6 @@ function draw() {
 function notices() {
   const list = [];
   if (!state && !trouble) list.push(el("p", { class: "notice" }, "Loading the network."));
-  if (sample) list.push(el("p", { class: "notice" }, "You are looking at made-up sample data."));
   if (trouble?.code === "token") {
     list.push(el("p", { class: "notice bad" }, "This page needs the operator link. Copy the full address that the server printed when it started, including the part after #."));
   } else if (trouble && !state) {
@@ -78,7 +77,7 @@ async function poll() {
   }
   draw();
   // A wrong token stays wrong, so wait for a new link instead of asking again.
-  if (!document.hidden && !sample && trouble?.code !== "token") timer = setTimeout(poll, state?.agents.some((a) => a.working) ? BUSY_MS : POLL_MS);
+  if (!document.hidden && trouble?.code !== "token") timer = setTimeout(poll, state?.agents.some((a) => a.working) ? BUSY_MS : POLL_MS);
 }
 
 let action = null;
@@ -111,11 +110,11 @@ $("stop-all").addEventListener("click", () => ask({
 
 const follow = () => {
   paperId = ""; // so the workspace shows the paper under attack
+  paper.closeForm();
   return poll();
 };
 paper.setup($("view-paper"), (id) => {
   paperId = id;
-  if (sample) [events, lastSeq] = [[], 0]; // each sample paper has a log of its own
   poll();
 }, follow);
 agents.setup($("view-agents"), ask);

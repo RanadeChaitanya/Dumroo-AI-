@@ -67,7 +67,6 @@ export function simple(row, names) {
     row.running ? el("span", { class: "going" }, "Working") : TONES[row.level] ? badge(TONES[row.level], sentence(row.status)) : ""];
 }
 
-export const problems = () => Object.assign(filter, { level: "ERROR", component: "", agent: "", search: "" });
 const set = (change) => { Object.assign(filter, change); draw(); };
 const pick = (name, text, options) => el("label", {}, el("span", {}, text), el("select", { id: `rt-${name}`, onchange: (e) => set({ [name]: e.target.value }) },
   options.map(([value, label]) => el("option", { value, selected: filter[name] === value }, label))));
@@ -113,7 +112,7 @@ function draw() {
 }
 
 // Rows still running count up without the table being rebuilt
-export const tick = (box, now) => { for (const node of box.querySelectorAll("[data-since]")) node.textContent = span(now - Number(node.dataset.since)); };
+const tick = (box, now) => { for (const node of box.querySelectorAll("[data-since]")) node.textContent = span(now - Number(node.dataset.since)); };
 const since = (row) => el("span", { "data-since": String(row.time) });
 
 function item(row) {

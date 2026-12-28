@@ -120,6 +120,9 @@ function move(e) {
 const TONE = { released: "ok", failed: "bad", recalled: "bad" };
 const STATUS = { writing: "Drafting", checking: "In review", verifying: "Verifying", released: "Released", recalled: "Recalled", failed: "Not released" };
 
+// An open request form hides the paper being made
+export const closeForm = () => { asking = false; };
+
 export function show(state) {
   desk = state;
   strike.show(state);

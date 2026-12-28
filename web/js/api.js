@@ -1,5 +1,4 @@
-// Talks to the server, or to the files in sample/ when the address has ?sample=1.
-export const sample = new URLSearchParams(location.search).has("sample");
+// Talks to the server.
 
 // The token arrives after #, which browsers never send to a server, and leaves the address bar.
 const given = new URLSearchParams(location.hash.slice(1)).get("token");
@@ -40,19 +39,13 @@ function call(path, body, wait) {
 const id = encodeURIComponent;
 
 export const api = {
-  state(after, paper) {
-    if (sample) return request(`sample/state-${id(paper || "paper_14")}.json`);
-    return call(`/api/state?after=${after}&paper=${id(paper)}`);
-  },
-  agent: (agent) => sample ? request(`sample/agent-${id(agent)}.json`) : call(`/api/agents/${id(agent)}`),
-  trace: (question) => sample ? request("sample/trace.json") : call(`/api/questions/${id(question)}/trace`),
-  attacks: () => sample ? request("sample/attacks.json") : call("/api/attacks"),
-  alerts: async (since = 0) => sample ? [] : call(`/api/alerts?since=${since}`),
-  evals: () => sample ? request("sample/evals.json") : call("/api/evals"),
-  log: (after, afterCall) => sample ? request("sample/log.json") : call(`/api/log?after=${after}&after_call=${afterCall}`),
-  logCheck: async () => sample ? { events: 0, first_bad: 0, newest: "", holders: {} } : call("/api/log-check"),
-  async post(path, body = {}, wait) {
-    if (sample) throw new ApiError("sample", "This is sample data, so nothing was changed.");
-    return call(path, body, wait);
-  },
+  state: (after, paper) => call(`/api/state?after=${after}&paper=${id(paper)}`),
+  agent: (agent) => call(`/api/agents/${id(agent)}`),
+  trace: (question) => call(`/api/questions/${id(question)}/trace`),
+  attacks: () => call("/api/attacks"),
+  alerts: (since = 0) => call(`/api/alerts?since=${since}`),
+  evals: () => call("/api/evals"),
+  log: (after, afterCall) => call(`/api/log?after=${after}&after_call=${afterCall}`),
+  logCheck: () => call("/api/log-check"),
+  post: (path, body = {}, wait) => call(path, body, wait),
 };

@@ -120,7 +120,7 @@ function banner(attack, seen) {
   }
   const title = attack.surprise ? "A cheat is loose. Which attack is it?"
     : `Running ${attack.total > 1 ? `${attack.done + 1} of ${attack.total}: ` : ""}${TITLE[attack.name]}`;
-  return el("section", { class: "live panel" }, el("div", { class: "row" }, el("h2", {}, title), el("a", { href: "#paper" }, "Watch the agents")),
+  return el("section", { class: "live panel" }, el("div", { class: "row" }, el("h2", {}, title), el("a", { href: "#paper", onclick: () => { started(); } }, "Watch the agents")),
     seen.length ? el("ol", {}, seen.toReversed().map((e) => el("li", { class: BAD.has(e.action) ? "bad" : undefined },
       el("time", {}, clock(e.time)), el("a", { href: `#log/${e.seq}` }, describe(e, latest.names)), el("span", { class: "why" }, e.reason))))
       : el("p", { class: "empty" }, "Nothing detected yet."));

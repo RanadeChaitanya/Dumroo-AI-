@@ -130,7 +130,6 @@ input:not([type="checkbox"]), select, textarea {
 .ledger .line { cursor: pointer; }
 .ledger .line:hover, .ledger .line.open { background: var(--desk); }
 .ledger .line.bad .toggle > span { color: var(--red); font-weight: 600; }
-.ledger .line.ai .toggle > span { color: var(--soft); }
 .ledger .why { font-size: .9375rem; }
 .ledger time { color: var(--soft); white-space: nowrap; }
 .ledger .detail > td { padding: .75rem 1rem 1.1rem 2.1rem; background: var(--desk); }
@@ -144,7 +143,6 @@ button.toggle:hover { background: none; }
 .result > * + * { margin-top: .9rem; }
 .result ol { list-style: decimal; padding-left: 1.4rem; margin-top: .2rem; }
 .result p { max-width: 80ch; }
-.major { display: none; font-weight: 600; }
 .notice { padding: .55rem 1.5rem; border-bottom: 1px solid var(--rule); }
 .notice.bad { background: #fff; color: var(--red); font-weight: 550; }
 .notice.paused {
@@ -451,9 +449,6 @@ button.plain:not([aria-disabled]):hover { background: var(--green); color: #fff;
 .big { font-size: 2.25rem; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .big span { font-size: 1rem; font-weight: 400; color: var(--soft); }
 .scorebox .steps { height: 3.5rem; margin: .4rem 0; }
-.measures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: .6rem 0; }
-.measures dt { color: var(--soft); font-size: .9375rem; }
-.measures dd { font-weight: 650; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem 2.5rem; }
 .claimed { padding: .75rem 1rem; border: 2px dashed var(--soft); }
 .quote { margin-top: .3rem; }
@@ -652,7 +647,6 @@ dialog [hidden], .gate [hidden] { display: none !important; }
   .contest li { grid-template-columns: 6.5rem minmax(0, 1fr); }
   .contest li span:last-child { grid-column: 2; }
   .detected li { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
-  .major { display: block; }
   .stages { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
   .stages .who, .stages .now, .stages .by { margin: 0 0 0 1.4rem; }
   .title { flex-basis: 100%; }

@@ -69,7 +69,7 @@ function draw() {
 }
 
 const progress = (demo) => el("section", { class: "live panel" }, el("div", { class: "row" },
-  el("h2", {}, `Step ${demo.done + 1} of ${demo.total}: ${STEPS[demo.done]?.[1] ?? "Finishing"}`), el("a", { href: "#paper" }, "Watch in the workspace")));
+  el("h2", {}, `Step ${demo.done + 1} of ${demo.total}: ${STEPS[demo.done]?.[1] ?? "Finishing"}`), el("a", { href: "#paper", onclick: () => { begin(); } }, "Watch in the workspace")));
 
 function teamwork({ paper: made, agents }) {
   const names = Object.fromEntries(agents.map((a) => [a.agent_id, a.claim.name])), owner = (id) => agents.find((a) => a.agent_id === id)?.owner ?? "";
@@ -122,7 +122,7 @@ const DEFENCES = {
   "rewrite-log": ["SHA-256 hash chain and signed receipts", "ASI07, insecure messages"],
   "two-accounts": ["Linking of sign-ups by address and time", "ASI03, identity abuse"],
 };
-export function defence(name) {
+function defence(name) {
   const [method, risk] = DEFENCES[name] ?? [];
   return method ? el("p", { class: "limit" }, el("strong", {}, "Defence. "), `${method}. OWASP risk ${risk}.`) : null;
 }
