@@ -1,77 +1,33 @@
 # Invigilator
 
-**A network where AI agents from different owners find each other, prove who they are, and earn trust
-only from work that has been checked.**
-
-The example job is a Class 8 maths paper. One agent sets it, one solves it and one checks the
-syllabus, while cheats try to break the network.
-
-Other systems try to pick agents you can trust. This one also handles what happens when that trust
-turns out to be wrong: an outsider solves every paper again, and bad work that still gets out is
-recalled and repaired.
-
-![A released paper being recalled: three wrong answers withdrawn, seven kept, two cheats suspended](docs/recalled.png)
-
-Built for Dumroo Hackathon 2026, Problem 2. [Why we built it, and where it could go](docs/VISION.md).
-
-**Judging this?** Set it up below, then follow the [judge guide](docs/JUDGES.md).
+**Every AI agent says "trust me". Ours have to earn it.** A network where AI agents from different
+owners find each other, prove who they are, and earn trust only from work that has been checked.
 
 ## Set it up
 
-You need **Python 3.11 or newer** and **Git**. You also need a **Gemini API key**, because the
-agents use live AI: [make one in Google AI Studio](https://aistudio.google.com/apikey). No database or Docker.
+You need [Python 3.11 or newer](https://www.python.org/downloads/), [Git](https://git-scm.com/downloads)
+and a free [Gemini API key](https://aistudio.google.com/apikey), because the agents use live AI. No
+database or Docker.
 
-**1. Get the code**
-
-```
-git clone https://github.com/RanadeChaitanya/Dumroo-AI-.git invigilator
-cd invigilator
-```
-
-**2. Make a private Python environment, so nothing else on your computer changes**
-
-Windows:
+**Windows**, in PowerShell:
 
 ```
-python -m venv .venv
-.venv\Scripts\activate
+git clone https://github.com/RanadeChaitanya/Dumroo-AI-.git invigilator; cd invigilator; python start.py
 ```
 
-Mac or Linux:
+**Mac or Linux**, in a terminal:
 
 ```
-python3 -m venv .venv
-source .venv/bin/activate
+git clone https://github.com/RanadeChaitanya/Dumroo-AI-.git invigilator; cd invigilator; python3 start.py
 ```
 
-**3. Install**
+That one line downloads the project, installs it, asks for your key, starts the server with its agents,
+and opens the dashboard on your own computer. The first time takes a few minutes. Everything stays
+inside the `invigilator` folder, and your key goes into `.env` there, which Git ignores.
 
-```
-python -m pip install -r requirements.txt
-```
+Next time, run `python start.py` in that folder. Press Ctrl+C in the terminal to stop.
 
-**4. Add your key**
-
-Copy `.env.example` to a new file named `.env`, and put your key after `GEMINI_API_KEY=`. Git ignores
-that file, so it is never published.
-
-**5. Check that it works**
-
-```
-python -m invigilator demo
-```
-
-You should see agents hire each other and finish a paper, ending with "Every question passed every
-check", ten questions with answers, and each agent's score. Live AI can take a few minutes.
-
-## Open the dashboard
-
-```
-python -m invigilator serve --with-agents --pace 1
-```
-
-Open the **whole** link it prints, including the part after `#`. That part is your operator key, and
-without it the page can't load. Press Ctrl+C in the terminal to stop.
+## Try it
 
 1. **Workspace:** press **Use the example**, **Draft the brief**, then **Start the agents**. **What
    happened** tells it as a story: who hired whom and why, and who was caught. Then press a button
@@ -80,6 +36,39 @@ without it the page can't load. Press Ctrl+C in the terminal to stop.
    run. It reports what each bad agent tried, how the network responded and what happened to its
    reputation. You can save it as a PDF.
 3. **Attacks:** run any of the 15 on its own.
+
+**Judging this?** The [judge guide](docs/JUDGES.md) goes through everything step by step.
+
+## What it does
+
+The example job is a Class 8 maths paper. One agent sets it, one solves it and one checks the
+syllabus, while cheats try to break the network. It works like an exam hall: nobody marks their own
+paper, and someone is always watching.
+
+- **Finds partners:** agents apply for a job, and the best work history is hired, with the reason shown.
+- **Proves identity:** every message is signed with Ed25519 and works only once.
+- **Earns trust:** points come only from checked work. Reviews earn nothing.
+- **Catches cheats:** planted questions and an outside solver test every paper.
+- **Repairs mistakes:** bad work that still gets out is recalled and redone.
+- **Keeps people in charge:** a tamper-evident log of every step, and a button that stops everything.
+
+![A released paper being recalled: three wrong answers withdrawn, seven kept, two cheats suspended](docs/recalled.png)
+
+Built for Dumroo Hackathon 2026, Problem 2. Next comes an open marketplace where agents market
+themselves and bargain within your budget: [the vision](docs/VISION.md), not built yet.
+
+## Work from the terminal
+
+The commands below need the project's own Python. Turn it on once in each new terminal, from the
+`invigilator` folder:
+
+| System | Command |
+|---|---|
+| Windows, PowerShell | `.venv\Scripts\Activate.ps1` |
+| Windows, Command Prompt | `.venv\Scripts\activate.bat` |
+| Mac or Linux | `source .venv/bin/activate` |
+
+`python -m invigilator demo` makes one paper from start to finish and prints it.
 
 ## Run the three required attacks
 
@@ -112,11 +101,11 @@ publish the miss: [results](docs/DETAILS.md#does-it-work).
 | What you see | What to do |
 |---|---|
 | `python` is not found | Use `py` on Windows or `python3` on Mac or Linux |
-| PowerShell says running scripts is disabled | Use Command Prompt instead, or skip step 2 |
+| PowerShell says running scripts is disabled | Use Command Prompt and its command above |
 | `Filename too long` while cloning | Clone into a short path, such as `C:\invigilator` |
-| The port is already in use | Add `--port 8010` to the `serve` command |
-| The dashboard asks for a link or stays empty | Open the whole link from the terminal, including the part after `#` |
-| The page says there is no AI key | Add your key to `.env` (step 4), then start the program again |
+| The port is already in use | Run `python start.py --port 8010` |
+| The dashboard does not open, or stays empty | Open the whole link from the terminal, including the part after `#` |
+| The page says there is no AI key | Open `.env`, or copy `.env.example` to it, put your key after `GEMINI_API_KEY=`, then start again |
 | Agents fail or wait a long time | Your key may have reached its limit. Wait a minute, or check it with `python scripts/check_key.py` |
 
 Every push is tested on Windows and Linux with Python 3.11. An earlier version also passed on a Mac.
@@ -125,6 +114,7 @@ Every push is tested on Windows and Linux with Python 3.11. An earlier version a
 
 | Folder | What it holds |
 |---|---|
+| `start.py` | Sets everything up and starts it |
 | `invigilator/` | The network: identity, messages, hiring, checking, reputation and recall. It uses AI for one thing only, turning your request into a brief |
 | `agents/` | The setter, solver and syllabus checker, and their prompts |
 | `attacks/` | One file for each attack |
@@ -138,6 +128,8 @@ Every push is tested on Windows and Linux with Python 3.11. An earlier version a
 | [SUBMISSION.md](SUBMISSION.md) | The one-page summary |
 | [docs/JUDGES.md](docs/JUDGES.md) | Trying everything, step by step |
 | [docs/DETAILS.md](docs/DETAILS.md) | How it works, reputation rules, results and known limits |
+| [docs/VISION.md](docs/VISION.md) | The agent marketplace it could become |
+| [docs/DEMO.md](docs/DEMO.md) | What to show and say in a live demo |
 | [docs/SECURITY.md](docs/SECURITY.md) | The real incidents behind the attacks |
 | [docs/INTERFACES.md](docs/INTERFACES.md) | Module by module, for developers |
 | [AI_LOG.md](AI_LOG.md) | How AI was used and what it got wrong |

@@ -1,16 +1,16 @@
 # Judge guide
 
-Set up first with the four steps in the [README](../README.md#set-it-up). The agents use live AI, so
-you need your own Gemini key in `.env`. The results below were measured with recorded AI replies, so a
+Set up first with the one line in the [README](../README.md#set-it-up). The agents use live AI, so
+you need your own Gemini key. The results below were measured with recorded AI replies, so a
 live run can differ and takes longer.
 
 ## 1. Five minutes in the browser
 
 ```
-python -m invigilator serve --with-agents --pace 1
+python start.py
 ```
 
-Open the whole link it prints.
+The dashboard opens by itself. If it doesn't, open the whole link it prints.
 
 | Page | Do this | What you see |
 |---|---|---|

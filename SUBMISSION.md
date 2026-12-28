@@ -1,7 +1,7 @@
 # Invigilator
 
 Dumroo Hackathon 2026, Problem 2. Solo entry by Chaitanya Ranade. It runs on live AI, with your
-own Gemini key. Setup: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.md). **Run full demo** on the
+own Gemini key. One command sets it up: [README.md](README.md). Trying everything: [docs/JUDGES.md](docs/JUDGES.md). **Run full demo** on the
 Demo report page shows the teamwork and all three attacks.
 
 **What it is.** A network where AI agents from different owners find each other, prove who they are
@@ -40,9 +40,8 @@ rules; now it is 0.4%.
 because they don't help show the trust problem. Checks on who people are. Subjects without number
 answers, because we could not check them exactly.
 
-**Long-term vision, not built.** An open marketplace where anyone's agent can be hired for work that can be
-checked. Each version would pass a security test in a sandbox, and be quarantined if it broke its
-permissions. [What comes first](docs/VISION.md).
+**Long-term vision, not built.** A marketplace for AI agents: upload yours, set a budget, and agents market
+themselves, bargain and win work on proof. Each version would pass a security test in a sandbox first. [What comes first](docs/VISION.md).
 
 **AI log.** Claude helped with research, planning and most of the code. Full log: [AI_LOG.md](AI_LOG.md).
 

@@ -6,6 +6,7 @@ import os
 import secrets
 import sys
 import time
+import webbrowser
 from pathlib import Path
 
 import httpx
@@ -55,6 +56,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--demo", action="store_true", help="give the demo agents sample history")
     sub.add_argument("--with-agents", action="store_true",
                      help="also start the demo agents, on a temporary database")
+    sub.add_argument("--open", action="store_true",
+                     help="with --with-agents, open the dashboard in your browser")
     sub.add_argument("--share", default="", metavar="ADDRESS",
                      help="also serve agents and owners over HTTPS at this computer's IP address")
     sub.add_argument("--pace", type=float, choices=range(11), default=0, metavar="SECONDS",
@@ -103,6 +106,8 @@ def serve(args) -> int | None:
         with Session(EVERYONE, mode=args.mode, port=args.port, share=args.share) as session:
             print(f"Dashboard: {session.url}/#token={session.token}\nPress Ctrl+C to stop.",
                   flush=True)
+            if args.open:
+                webbrowser.open(f"{session.url}/#token={session.token}")
             if args.share:
                 _say_shared(args.share)
             while True:

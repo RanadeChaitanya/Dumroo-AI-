@@ -3,10 +3,10 @@
 The submitted video is a shorter cut, 1 minute 45 seconds, of the same app. The app screens in it are real
 runs with the waiting cut out. The scenes between them are illustrations, and the voice is AI.
 
-Run this first, then open the link it prints. It needs a Gemini key in `.env`.
+Run this first. It opens the dashboard.
 
 ```
-python -m invigilator serve --with-agents --pace 1
+python start.py
 ```
 
 | Time | Do this | Say this |
