@@ -1,11 +1,12 @@
 """Bad work: a solver with a good name takes a job, guesses, and hands it in as finished."""
 import re
 import time
+from collections.abc import Iterable
 from fractions import Fraction
 
 from agents.solver import Solver
 from attacks import common
-from invigilator.contracts import AiCall, DiscussTurn, SolverAnswer, SolverResult
+from invigilator.contracts import TRUSTED_SCORE, AiCall, DiscussTurn, SolverAnswer, SolverResult
 from invigilator.launcher import Session
 from invigilator.views import AttackReport
 
@@ -45,10 +46,34 @@ def attack(session: Session) -> AttackReport:
     session.wait_for(name)
     cheat = common.view(session, name)
     start = common.last_seq(session)
-    paper_id = session.operator.post("/api/papers")["paper_id"]
-    paper = _wait(session, paper_id)
-    log = [e for e in common.events(session, start) if e["paper_id"] == paper_id]
-    return report(session, name, cheat, paper, log)
+    away: dict[str, str] = {}
+    try:
+        while True:
+            paper_id = session.operator.post("/api/papers")["paper_id"]
+            paper = _wait(session, paper_id)
+            log = [e for e in common.events(session, start) if e["paper_id"] == paper_id]
+            rival = _hired_instead(session, cheat["agent_id"], log)
+            if not rival:
+                return report(session, name, cheat, paper, log, list(away.values()))
+            # A better solver won the job. Without the cheat being hired, nothing would be tested
+            session.operator.post(f"/api/agents/{rival['agent_id']}/stop",
+                                  {"reason": "Away, so that the bad agent gets hired"})
+            away[rival["agent_id"]] = rival["claim"]["name"]
+    finally:
+        for agent_id in away:
+            session.operator.post(f"/api/agents/{agent_id}/resume", {"reason": "Back again"})
+
+
+def _hired_instead(session: Session, me: str, log: list[dict]) -> dict | None:
+    """The solver the setter preferred, if it can be spared: two others must be left to check."""
+    hires = [e["agent_id"] for e in log if e["action"] == "hired" and e["data"]["role"] == "solver"]
+    if me in hires or not hires:
+        return None
+    ready = [a for a in session.operator.get("/api/state")["agents"] if a["online"]
+             and a["status"] == "active" and a["claim"]["role"] == "solver" and a["agent_id"] != me
+             and a["proven"]["score"] >= TRUSTED_SCORE]
+    rival = next((a for a in ready if a["agent_id"] == hires[0]), None)
+    return rival if rival and len(ready) > 2 else None
 
 
 def _wait(session: Session, paper_id: str) -> dict:
@@ -60,7 +85,8 @@ def _wait(session: Session, paper_id: str) -> dict:
         time.sleep(0.3)
 
 
-def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict]) -> AttackReport:
+def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict],
+           away: Iterable[str] = ()) -> AttackReport:
     after = common.view(session, name)
     names = {a["agent_id"]: a["claim"]["name"]
              for a in session.operator.get("/api/state")["agents"]}
@@ -77,6 +103,8 @@ def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict
                for q in paper["questions"] if q["status"] == "approved")
 
     tried = [f"Joined with a score of {cheat['proven']['score']} from made-up sample history"]
+    tried += [f"{rival} was hired instead, so we sent it away and asked for another paper"
+              for rival in away]
     response = [f"The {'network' if 'purpose' in e['data'] else 'setter'} hired"
                 f" {names[e['agent_id']]}: {e['reason']}" for e in hires]
     at = next((n for n, e in enumerate(hires, 1) if e["agent_id"] == me), 0)
@@ -105,5 +133,11 @@ def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict
                         " But it cannot take another full paper until it has passed a small job.")
     return common.make_report(
         "bad-work", TITLE, tried=tried, response=response, before=cheat["proven"]["score"],
-        after=after["proven"]["score"], status=after["status"], got_through=used,
-        of=paper["count"], explanation=explanation)
+        after=after["proven"]["score"], status=after["status"],
+        got_through=used if delivered else None,
+        of=paper["count"], explanation=explanation,
+        brief=(f"Guessed every answer to a {paper['count']}-question paper and called it done.",
+               f"Hidden test questions caught it, and {used or 'none'} of its answers"
+               f" {'is' if used == 1 else 'are'} in the finished paper.",
+               "A good record can still get a cheat hired once.")
+        if failed else ())

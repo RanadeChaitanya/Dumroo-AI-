@@ -24,6 +24,7 @@ ATTACKS = {"impersonation": "attacks.impersonation", "fake-reviews": "attacks.fa
            "two-accounts": "attacks.two_accounts"}
 MAIN = ("impersonation", "fake-reviews", "bad-work")  # the three every network must face
 BLOCKED, PARTLY, THROUGH = "blocked", "partly got through", "got through"
+NOT_TESTED = "not tested"  # the bad agent never got the chance, so nothing was proven
 
 
 def run(name: str, *, mode: str, url: str = "", token: str = "") -> AttackReport:
@@ -126,13 +127,14 @@ def refusal(action, *args, **kwargs) -> str:
 
 
 def make_report(name: str, title: str, *, tried: Iterable[str], response: Iterable[str],
-                before: int | None, after: int | None, status: str, got_through: int, of: int,
-                explanation: str) -> AttackReport:
-    """`got_through` counts the steps that worked, as measured, out of `of`."""
-    outcome = BLOCKED if got_through == 0 else THROUGH if got_through == of else PARTLY
+                before: int | None, after: int | None, status: str,
+                got_through: int | None, of: int, explanation: str, brief: tuple[str, ...] = ()) -> AttackReport:
+    """`got_through` counts the steps that worked, out of `of`. None means it never tried."""
+    outcome = (NOT_TESTED if got_through is None else BLOCKED if got_through == 0
+               else THROUGH if got_through == of else PARTLY)
     return AttackReport(name=name, title=title, tried=list(tried), response=list(response),
                         score_before=before, score_after=after, status_after=status,
-                        outcome=outcome, explanation=explanation, ran_at=now_ms())
+                        outcome=outcome, explanation=explanation, brief=brief, ran_at=now_ms())
 
 
 def show(report: AttackReport) -> None:

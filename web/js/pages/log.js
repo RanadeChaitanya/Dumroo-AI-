@@ -19,7 +19,7 @@ export function setup(section) {
   health = el("div", { class: "health" });
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Audit log"),
-    el("p", {}, "Append-only and hash-chained.")),
+    el("p", {}, "Every entry is locked to the one before it, so a change breaks the chain.")),
   el("div", { class: "actions" }, el("button", { id: "log-save", type: "button", class: "plain", onclick: download }, "Export JSONL"))),
   health, controls, box);
 }
@@ -74,11 +74,9 @@ async function check() {
     found.first_bad || against ? badge("bad", "Integrity failed") : badge("ok", "Integrity verified"),
     el("p", {}, found.first_bad ? `Entry ${found.first_bad} was changed or removed after it was written.`
       : against ? `${plural(against, "agent")} ${against === 1 ? "holds a signed receipt" : "hold signed receipts"} that this log contradicts.`
-      : `${plural(found.events, "entry").replace("entrys", "entries")}, hash chain intact.`),
+      : "No entry has been changed or removed."),
     el("button", { id: "log-check", type: "button", class: "quiet", onclick: check }, "Recheck"),
-    el("p", { class: "hint" }, holders.length && !against
-      ? `${plural(holders.length, "agent")} ${holders.length === 1 ? "holds" : "hold"} matching signed receipts.`
-      : holders.length ? "" : "No agent holds a receipt yet, so a complete rewrite would go unnoticed.")]);
+    el("p", { class: "hint" }, holders.length ? "" : "No agent holds a receipt yet, so a complete rewrite would go unnoticed.")]);
 }
 
 // A model call that came without a step of its own, as from an agent somebody else wrote
@@ -118,9 +116,9 @@ function draw() {
     choice("agent", "Agent", "All agents", state.agents.map((a) => [a.agent_id, a.claim.name])),
     choice("paper", "Paper", "All papers", state.papers.map((p, i) => [p.paper_id, `Paper ${state.papers.length - i}, ${clock(p.created)}`])),
     view.full ? choice("component", "Component", "All components", COMPONENTS.map((c) => [c, c])) : "",
-    choice("level", "Level", "Debug and above", [["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]),
+    view.full || filter.level !== "INFO" ? choice("level", "Level", "Debug and above", [["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]) : "",
     choice("result", "Score", "Any", [["points", "Changed a score"]]),
-    el("label", { class: "check" }, el("input", { id: "log-sample", type: "checkbox", checked: filter.sample, onchange: (e) => set({ sample: e.target.checked }) }), "Sample history"),
+    view.full || filter.sample ? el("label", { class: "check" }, el("input", { id: "log-sample", type: "checkbox", checked: filter.sample, onchange: (e) => set({ sample: e.target.checked }) }), "Sample history") : "",
     switcher("log-columns", () => set({ component: "" }))]);
   // A link to one entry clears the level, and that entry must keep a line of its own
   const all = rows.filter(matches), found = view.full || !filter.level ? all : fold(all);
@@ -129,7 +127,7 @@ function draw() {
   box.classList.toggle("simple", !view.full);
   render(box, [view, found.length, found[0]?.id, found.at(-1)?.id, rows.length, limit, problem, [...open], state.names, filter], () => [
     problem ? el("p", { class: "error", role: "alert" }, problem) : "",
-    el("p", { class: "tally" }, `${all.length} of ${rows.length} entries${found.length < all.length ? ", with repeats on one line" : ""}`),
+    view.full ? el("p", { class: "tally" }, `${all.length} of ${rows.length} entries`) : "",
     found.length ? ledger("Audit log", view.full ? HEADINGS : SIMPLE, found.slice(0, limit).map(line), open, toggle)
       : el("p", { class: "empty" }, rows.length ? "Nothing matches these filters." : "Nothing has happened yet."),
     found.length > limit ? el("button", { id: "log-more", type: "button", class: "plain", onclick: () => { limit += PAGE; draw(); } }, "Show 100 more") : ""]);

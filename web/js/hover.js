@@ -1,4 +1,4 @@
-import { bar, dot, el, plural, role, sentence, steps } from "./dom.js";
+import { bar, dot, el, role, sentence, steps } from "./dom.js";
 import { preview } from "./workspace/selection.js";
 
 // A small card beside whatever names an agent or a decision. Shown on hover or keyboard focus.
@@ -56,5 +56,5 @@ function agentCard(a) {
     el("div", { class: "figures" }, figure(proven.jobs_passed, "jobs passed"), figure(proven.jobs_failed, "failed"),
       figure(proven.planted_total ? `${proven.planted_passed}/${proven.planted_total}` : "0", "planted passed")),
     el("p", { class: "tags" }, proved.length ? proved.map((s) => el("span", {}, sentence(s.skill))) : "No proven skills yet"),
-    el("p", { class: "hint" }, `${a.built_in ? "Built in" : "External"}. ${plural(claim.tools?.length ?? 0, "tool")}. ${proven.from_seed ? "Includes sample history." : ""}`)];
+    el("p", { class: "hint" }, proven.from_seed ? "Includes made-up sample history." : "")];
 }

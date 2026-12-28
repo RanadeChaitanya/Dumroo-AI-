@@ -175,14 +175,23 @@ export function ledger(label, headings, rows, open, toggle) {
 
 // What an agent claims next to what it has shown. "sure" is what so few tests can really support.
 export const skillTable = (skills) => skills.length
-  ? table(["Skill", "Standing", "Test questions right"], skills.map((s) => [sentence(s.skill),
+  ? [table(["Skill", "Standing", "Tests right"], skills.map((s) => [sentence(s.skill),
     s.verified ? badge("ok", "Proven") : s.tries_left ? badge("off", "Only claimed") : badge("part", "No tries left"),
-    s.asked ? el("span", {}, `${s.right} of ${s.asked}`, s.verified ? el("span", { class: "why" }, `Enough to trust it for ${s.sure}% of questions`) : null) : "None yet"]))
+    s.asked ? `${s.right} of ${s.asked}` : "None yet"])),
+    skills.some((s) => s.verified) ? el("p", { class: "hint" }, `Few tests prove little: these support trust in about ${Math.min(...skills.filter((s) => s.verified).map((s) => s.sure))}% of questions.`) : null]
   : el("p", { class: "empty" }, "It claims nothing that the network can test.");
 
 export const facts = (rows) => el("dl", { class: "facts" },
   rows.filter(([, value]) => value !== "" && value !== null && value !== undefined)
     .flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
+
+// Extra detail behind one click. It stays open when the page around it is rebuilt.
+const unfolded = new Set();
+export function fold(id, title, ...children) {
+  const box = el("details", { open: unfolded.has(id) }, el("summary", {}, title), ...children);
+  box.addEventListener("toggle", () => box.isConnected && (box.open ? unfolded.add(id) : unfolded.delete(id)));
+  return box;
+}
 
 export function toggler(set, redraw) {
   return (id) => {

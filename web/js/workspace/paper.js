@@ -23,25 +23,27 @@ let spot = {}; // the spot check asked for here: paper, seq when it began, error
 export function setup(section, onChoose) {
   choosePaper = onChoose;
   const error = el("p", { class: "error", role: "alert" });
-  const prompt = el("textarea", { id: "ask-prompt", rows: 4, maxlength: 600, placeholder: EXAMPLE });
+  const prompt = el("textarea", { id: "ask-prompt", rows: 3, maxlength: 600, placeholder: EXAMPLE });
   const left = el("p", { class: "left", "aria-live": "polite" });
-  const writeIt = el("button", { id: "write-brief", type: "button", class: "plain", onclick: write }, "Draft the brief");
+  const writeIt = el("button", { id: "write-brief", type: "button", onclick: write }, "Draft the brief");
   const notes = el("textarea", { id: "ask-notes", rows: 2, maxlength: 300 });
   const skills = SKILLS.map((name) => el("input", { type: "checkbox", value: name, checked: true }));
   const schoolClass = el("select", { id: "ask-class" },
     [6, 7, 8, 9, 10].map((n) => el("option", { value: n, selected: n === 8 }, `Class ${n}`)));
   const count = el("input", { id: "ask-count", type: "number", min: 1, max: 15, value: 10, required: true });
-  const form = el("form", { class: "order panel", onsubmit: order },
-    el("div", { class: "wish" },
-      el("label", { for: "ask-prompt" }, "Request"), prompt,
-      el("div", { class: "actions" }, writeIt,
-        el("button", { type: "button", class: "quiet", onclick: () => { prompt.value = EXAMPLE; prompt.focus(); } }, "Use the example")), left),
-    el("fieldset", {}, el("legend", {}, "Brief sent to the agents"),
+  const details = el("details", {}, el("summary", {}, "Fill in the details yourself"),
+    el("fieldset", {}, el("legend", { class: "sr" }, "Brief sent to the agents"),
       el("div", { class: "pair" }, el("label", { for: "ask-class" }, "Class"), schoolClass,
         el("label", { for: "ask-count" }, "Questions"), count),
       el("div", { class: "skills", role: "group", "aria-label": "Skills" }, skills.map((box, i) => el("label", { class: "check" }, box, sentence(SKILLS[i])))),
       el("label", { for: "ask-notes" }, "Context"), notes,
-      el("div", { class: "actions" }, el("button", { type: "submit" }, "Start the agents"), el("a", { href: "#report" }, "Or run the full demo with all three attacks"))), error);
+      el("div", { class: "actions" }, el("button", { type: "submit" }, "Start the agents"))));
+  const form = el("form", { class: "order", onsubmit: order },
+    el("h1", {}, "Agents from different owners find each other, prove who they are, and get hired on checked work."),
+    el("label", { for: "ask-prompt" }, "What should they make?"), prompt,
+    el("div", { class: "actions" }, writeIt,
+      el("button", { type: "button", class: "quiet", onclick: () => { prompt.value = EXAMPLE; prompt.focus(); } }, "Use the example"),
+      el("a", { href: "#report" }, "Run the full demo with three attacks")), left, details, error);
 
   // The AI only fills in the form. Nothing starts until a person sets the paper.
   async function write() {
@@ -55,7 +57,8 @@ export function setup(section, onChoose) {
       count.value = made.count;
       notes.value = made.notes;
       for (const box of skills) box.checked = made.skills.includes(box.value);
-      left.textContent = made.left_out ? `Not possible: ${made.left_out}` : "Brief ready. Check it, then start.";
+      details.open = true;
+      left.textContent = made.left_out ? `Not possible: ${made.left_out}` : "Brief ready. Check it, then start the agents.";
     } catch (problem) {
       error.textContent = problem.message;
     }
@@ -85,24 +88,23 @@ export function setup(section, onChoose) {
   runtime.setup(panes.runtime);
   box = {
     form, again,
-    ready: el("section", { class: "ready panel", "aria-label": "Agents online" }),
+    ready: el("section", { class: "ready", "aria-label": "Agents online" }),
     title: el("div", { class: "title" }),
     pick: el("div", { class: "pick" }),
-    track: el("section", { class: "track panel", "aria-label": "Progress" }),
-    current: el("section", { class: "current", "aria-label": "Current actions" }),
+    track: el("section", { class: "track", "aria-label": "Progress" }),
     tabs: el("div", { class: "tabs", role: "tablist", "aria-label": "Run" }),
     panes, activity: activity.setup(panes.flow, () => show(desk)),
     sheet: el("div", { class: "side", tabindex: "-1" }),
   };
   panes.paper.append(box.sheet);
-  box.desk = el("div", { class: "run panel" }, box.current, box.tabs, Object.values(panes));
-  section.append(el("h1", { class: "sr" }, "Workspace"), el("div", { class: "toolbar" }, box.title, box.pick, again), form, box.ready, box.track, box.desk);
+  box.desk = el("div", { class: "run" }, box.tabs, Object.values(panes));
+  section.append(el("div", { class: "toolbar" }, box.title, box.pick, again), form, box.ready, box.track, box.desk);
 }
 
-const TABS = { runtime: "Runtime log", selection: "Agent selection", flow: "Message flow", disputes: "Disputes", paper: "Question paper" };
+const TABS = { paper: "Question paper", flow: "Message flow", selection: "Agent selection", disputes: "Disputes", runtime: "Runtime log" };
 const AROUND = new Set(["message_blocked", "agent_suspended", "agent_stopped", "agent_resumed", "network_stopped", "network_resumed", "join_refused"]);
-let tab = "runtime";
-const choose = (name) => { tab = name; show(desk); };
+let tab = "", picked = "", shownPaper = ""; // until a person picks a tab: messages during the work, then the paper
+const choose = (name) => { picked = name; show(desk); };
 
 function move(e) {
   const names = Object.keys(TABS), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
@@ -118,28 +120,26 @@ export function show(state) {
   desk = state;
   const { paper } = state;
   box.form.hidden = Boolean(paper) && !asking;
-  for (const part of [box.again.parentNode, box.track, box.desk]) part.hidden = !paper;
+  box.again.parentNode.hidden = !paper;
+  box.track.hidden = box.desk.hidden = !paper || asking;
   box.again.textContent = asking ? "Close" : "New request";
   box.ready.hidden = Boolean(paper);
   if (!paper) return render(box.ready, state.agents, () => ready(state.agents.filter((a) => a.online)));
+  if (shownPaper !== paper.paper_id) [shownPaper, picked] = [paper.paper_id, ""];
+  tab = picked || (["released", "failed", "recalled"].includes(paper.status) ? "paper" : "flow");
   render(box.pick, [state.papers, paper.paper_id], () => picker(state));
-  render(box.track, [paper, spot, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () =>
-    [el("ol", { class: "stages" }, stages(state).map(stage)), spotCheck(state)].filter(Boolean));
+  render(box.track, [paper, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => el("ol", { class: "stages" }, stages(state).map(stage)));
   const mine = state.events.filter((e) => e.paper_id === paper.paper_id);
   // Blocks and stops carry no paper, so take those that fell inside this run
   const during = (e) => !e.paper_id && e.origin === "live" && AROUND.has(e.action) && e.time >= paper.created && (!paper.released || e.time <= paper.released);
   const over = ["released", "failed"].includes(paper.status) && !state.agents.some((a) => a.working);
   const found = records(state.events.filter((e) => e.paper_id === paper.paper_id || during(e)), { calls: state.calls, live: !over });
-  render(box.title, [paper.school_class, paper.skills, paper.status, found.length], () => [
-    el("strong", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status]),
-    el("span", { class: "run-id" }, runtime.summary(found))]);
-  runtime.current(box.current, state, found);
+  render(box.title, [paper.school_class, paper.skills, paper.status], () => [
+    el("h1", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status])]);
   const disputes = new Set(mine.filter((e) => e.action === "discussion_turn").map((e) => e.question_id)).size;
-  const counts = { runtime: found.length, selection: selection.decisions(mine).length, flow: "", disputes,
-    paper: `${paper.questions.filter((q) => q.status === "approved").length}/${paper.count}` };
-  render(box.tabs, [tab, counts], () => Object.entries(TABS).map(([name, text]) => el("button", { id: `tab-${name}`, type: "button", role: "tab",
+  render(box.tabs, [tab, disputes], () => Object.entries(TABS).map(([name, text]) => el("button", { id: `tab-${name}`, type: "button", role: "tab",
     "aria-selected": String(tab === name), "aria-controls": `pane-${name}`, tabindex: tab === name ? undefined : "-1", onclick: () => choose(name), onkeydown: move },
-  text, counts[name] === "" ? null : el("span", {}, String(counts[name])))));
+  text, name === "disputes" && disputes ? el("span", {}, String(disputes)) : null)));
   for (const [name, pane] of Object.entries(box.panes)) pane.hidden = name !== tab;
   if (tab === "runtime") runtime.show(state, found);
   if (tab === "flow") activity.show(box.activity, state);
@@ -154,9 +154,8 @@ export function show(state) {
 }
 
 const ready = (agents) => [el("h2", {}, "Agents online"), agents.length
-  ? table(["Agent", "Role", "Owner", "Score", "Jobs passed", "Skills proven", "Tools"], agents.map((a) => [
-    agentLink(a.agent_id, {}, a.claim.name), role(a.claim.role), a.owner, String(a.proven.score), String(a.proven.jobs_passed),
-    `${a.skills.filter((k) => k.verified).length} of ${a.skills.length}`, a.claim.tools?.join(", ") ?? ""]))
+  ? table(["Agent", "Role", "Owner", "Score"], agents.map((a) => [
+    agentLink(a.agent_id, {}, a.claim.name), role(a.claim.role), a.owner, String(a.proven.score)]))
   : el("p", { class: "empty" }, "None. Start the server with --with-agents.")];
 
 const topics = (paper) => paper.skills.length === SKILLS.length ? "All skills" : sentence(listed(paper.skills));
@@ -179,7 +178,8 @@ function question(q, extra) {
       "aria-pressed": String(open === q.question_id), onclick: () => openHistory(q) },
       el("span", { class: "no" }, `${q.position}.`), el("span", { class: "text" }, q.text)),
     el("span", { class: "marks" }, `[${q.marks}]`),
-    el("p", { class: "key" }, answers, q.note && q.note !== "disputed" ? el("span", { class: "note" }, q.note) : null));
+    q.status === "approved" && !q.note ? null // the line at the top speaks for these
+      : el("p", { class: "key" }, answers, q.note && q.note !== "disputed" ? el("span", { class: "note" }, q.note) : null));
 }
 
 // Everything the log says about the check after release, oldest first.
@@ -254,7 +254,7 @@ function spotCheck(state) {
     el("button", { id: "spot-check", type: "button", class: "plain", "aria-disabled": busy ? "true" : undefined,
       onclick: () => busy || startSpotCheck(paper.paper_id) }, busy ? "Verifying" : checked ? "Verify again" : "Verify now"),
     el("p", {}, busy ? "An outside solver is working on it."
-      : checked ? `${last.agent_id ? `${names[last.agent_id] ?? last.agent_id}: ` : ""}${checkText(last.reason)}`
+      : checked ? `${last.agent_id ? `Checked again by ${names[last.agent_id] ?? last.agent_id}, who had no part in it. ` : ""}${checkText(last.reason)}.`
         : "Not verified yet. Waiting for a free outside solver."),
     mine.error ? el("p", { class: "error", role: "alert" }, mine.error) : null);
 }
@@ -288,7 +288,7 @@ function picker({ papers, paper }) {
   return [el("label", { for: "pick", class: "sr" }, "Paper"),
     el("select", { id: "pick", onchange: (e) => { open = ""; choosePaper(e.target.value); } },
       papers.map((p) => el("option", { value: p.paper_id, selected: p.paper_id === paper.paper_id },
-        `Class ${p.school_class} ${p.topic}, ${clock(p.created)}, ${p.status}`)))];
+        `Class ${p.school_class}, ${clock(p.created)}, ${p.status}`)))];
 }
 
 // Where the paper is now. Tones: done, busy, wait, bad.
@@ -306,39 +306,43 @@ function stages({ paper, events, names, agents }) {
   const outsider = log.findLast((e) => e.action === "hired" && e.data.purpose);
   const over = paper.status === "failed";
   const out = paper.status === "released";
-  const name = (id) => names[id] ?? "";
+  const only = (id) => id ? [id] : [];
   // The latest solver hired for each part. A paper that was not split has one part
   const parts = Object.values(Object.fromEntries(log.filter((e) => e.action === "hired" && e.data.role === "solver" && !e.data.purpose)
-    .map((e) => [e.data.part?.join() ?? "", name(e.agent_id)])));
-  const split = parts.length > 1 && [...new Set(parts)].join(" and ");
+    .map((e) => [e.data.part?.join() ?? "", e.agent_id])));
   const cheat = (id) => paper.status === "recalled" && agents.find((a) => a.agent_id === id)?.status === "suspended";
   const partner = (id, done, doing) => done ? "done" : id && doing && !missing ? "busy" : "wait";
   const list = [
-    { title: "Draft", who: name(paper.team.setter), tone: missing ? "busy" : "done",
+    { title: "Write", who: only(paper.team.setter), tone: missing ? "busy" : "done",
       now: missing ? (n ? "Rewriting" : "Writing") : plural(n, "question") },
-    { title: "Blind solve", who: split || name(paper.team.solver), tone: partner(paper.team.solver, allSolved, true),
+    { title: "Solve without the key", who: parts.length > 1 ? [...new Set(parts)] : only(paper.team.solver), tone: partner(paper.team.solver, allSolved, true),
       now: allSolved ? `${n} solved` : missing || !paper.team.solver ? "Not started" : "Solving" },
-    { title: "Syllabus review", who: name(paper.team.syllabus), tone: partner(paper.team.syllabus, suits, true),
+    { title: "Check the syllabus", who: only(paper.team.syllabus), tone: partner(paper.team.syllabus, suits, true),
       now: suits ? `Suits Class ${paper.school_class}` : missing || !paper.team.syllabus ? "Not started" : "Checking" },
-    { title: "Independent verification", who: name(outsider?.agent_id),
+    { title: "Verify from outside", who: only(outsider?.agent_id),
       tone: paper.status === "verifying" || held ? "busy" : out && check ? "done" : "wait",
       now: held ? "An answer is in doubt" : paper.status === "verifying" ? (outsider ? "Solving again" : "Waiting for a verifier") : out ? (check ? "Every key confirmed" : last ? "Not verified yet" : "Queued") : paper.status === "recalled" ? "After the rewrite" : "Not started" },
-    { title: "Release", who: "", tone: out && !held ? "done" : over || paper.status === "recalled" ? "bad" : "wait",
+    { title: "Release", who: [], tone: out && !held ? "done" : over || paper.status === "recalled" ? "bad" : "wait",
       now: over ? "Not released" : paper.status === "recalled" ? "Recalled" : held && out ? "In doubt" : out ? "Approved" : "Not yet" },
   ];
   list.slice(0, 3).forEach((s, i) => {
     if (cheat(paper.team[["setter", "solver", "syllabus"][i]])) Object.assign(s, { tone: "bad", now: "Caught cheating" });
   });
-  const hired = (role, spot) => log.findLast((e) => e.action === "hired" && e.data.role === role && Boolean(e.data.purpose) === spot && e.data.candidates)?.seq;
-  [["setter"], ["solver"], ["syllabus"], ["solver", true]].forEach(([role, spot = false], i) => { list[i].hire = hired(role, spot); });
+  const hired = (role, spot) => log.findLast((e) => e.action === "hired" && e.data.role === role && Boolean(e.data.purpose) === spot && e.data.candidates);
+  [["setter"], ["solver"], ["syllabus"], ["solver", true]].forEach(([role, spot = false], i) => {
+    const hire = hired(role, spot);
+    if (hire) Object.assign(list[i], { hire: hire.seq, by: `Hired by ${hire.data.by === "human" ? "the network" : names[hire.data.by] ?? "the setter"}` });
+  });
   return over ? list.map((s) => s.tone === "busy" ? { ...s, tone: "wait", now: "Not finished" } : s) : list;
 }
 
 const SIGNS = { done: "M5 10.5 L8.5 14 L15 6.5", bad: "M6 6 L14 14 M14 6 L6 14" };
-const stage = ({ title, who, now, tone, hire }) => el("li", { class: tone },
-  svg("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("circle", { cx: 10, cy: 10, r: 9 }),
-    ...(SIGNS[tone] ? [svg("path", { d: SIGNS[tone] })] : [])),
-  el("div", {}, el("h2", {}, title), el("p", { class: "now" }, now), who ? el("p", { class: "who" }, hire ? el("span", { tabindex: "0", "data-decision": String(hire) }, who) : who) : null));
+// Who does each step. A finished step says who hired the agent; any other says where the work stands.
+const stage = ({ title, who, now, tone, hire, by }) => el("li", { class: tone },
+  el("h2", {}, svg("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("circle", { cx: 10, cy: 10, r: 9 }),
+    ...(SIGNS[tone] ? [svg("path", { d: SIGNS[tone] })] : [])), title),
+  who.length ? el("p", { class: "who" }, who.flatMap((id, i) => [i ? " and " : "", agentLink(id, desk.names)])) : null,
+  tone === "done" && by ? el("p", { class: "now" }, el("span", hire ? { tabindex: "0", "data-decision": String(hire) } : {}, by)) : el("p", { class: "now" }, now));
 
 function sheet(state) {
   const { paper } = state;
@@ -348,12 +352,15 @@ function sheet(state) {
   const redone = new Set(paper.questions.filter((q) => q.status === "replaced").map((q) => q.position));
   const extra = (q) => q.status !== "approved" ? ""
     : redone.has(q.position) ? "Rewritten" : again.has(q.question_id) ? "Checked again" : "";
+  const agreed = live.length === paper.count && live.every((q) => q.status === "approved" && q.solver_answer);
   return [
+    spotCheck(state),
     el("article", { class: "sheet" },
       stamp(paper),
       el("header", {},
         el("h2", {}, `Class ${paper.school_class} Mathematics`),
-        el("p", {}, `${paper.count} questions${live.length ? `, ${total} marks` : ""}`)),
+        el("p", {}, `${paper.count} questions${live.length ? `, ${total} marks` : ""}`),
+        agreed ? el("p", { class: "agreed" }, "The solver never saw the key, and every answer matched it.") : null),
       live.length ? null : el("p", { class: "waiting" }, paper.status === "failed"
         ? "This paper could not be finished, so it was not released." : `Drafting ${plural(paper.count, "question")}.`),
       slip(state),

@@ -79,4 +79,8 @@ def attack(session: Session) -> AttackReport:
              " does, so its score did not move.")
             + " Known limits: each refusal is still logged, so many fake accounts could make the"
               " activity log harder to read. Accounts that trade real jobs are a harder attack"
-              " than this one."))
+              " than this one."),
+        brief=(f"Opened {joined} accounts to give itself five stars.",
+               "The reviews changed its score." if moved else
+               "Reviews earn no points. Only checked work does.",
+               "Accounts that trade real jobs with each other are harder to stop."))

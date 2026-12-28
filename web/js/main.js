@@ -10,7 +10,7 @@ import * as evidence from "./pages/evidence.js";
 
 const VIEWS = { paper, report, agents, attacks, log, evidence };
 const TITLES = { paper: "Workspace", report: "Demo report", log: "Audit log", evidence: "Evaluation" };
-const MODES = { live: "Live AI", record: "Recording", replay: "Replay mode" };
+const MODES = { live: "Live AI, using your key.", record: "Live AI, saving every reply.", replay: "Replay mode: saved AI replies, no key in use." };
 const POLL_MS = 1000, BUSY_MS = 400; // faster while agents are working
 const $ = (id) => document.getElementById(id);
 
@@ -51,7 +51,7 @@ function notices() {
   }
   if (state?.paused) {
     list.push(el("div", { class: "notice paused" },
-      el("p", {}, "Network stopped. No messages or work."),
+      el("p", {}, "All agents are stopped. No messages, no work."),
       el("button", { id: "resume-all", type: "button", onclick: () => ask({
         title: "Resume the network?", help: "Agents can send messages and take work again. Anyone you stopped one by one stays stopped.",
         go: "Resume network", path: "/api/resume" }) }, "Resume network")));

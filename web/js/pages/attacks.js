@@ -1,5 +1,6 @@
 import { api } from "../api.js";
-import { BAD, badge, clock, describe, el, facts, ledger, plural, render, sentence, together, toggler } from "../dom.js";
+import { BAD, badge, clock, describe, el, ledger, listed, render, together, toggler } from "../dom.js";
+import { account, change, outcome } from "./report.js";
 
 const ATTACKS = [
   ["impersonation", "Impersonation", "Pretends to be a trusted agent"],
@@ -19,11 +20,13 @@ const ATTACKS = [
   ["two-accounts", "One person, two accounts", "Signs up twice to look like two owners"],
 ];
 const TITLE = { ...Object.fromEntries(ATTACKS), teamwork: "Three agents make a paper" };
-const HEADINGS = [{ text: "Attack" }, { text: "Result" }, { text: "Attacker's score", minor: true }, { text: "Last run", minor: true }, { text: "Run" }];
+const HEADINGS = [{ text: "Attack" }, { text: "Result" }, { text: "Attacker's score", minor: true }, { text: "Run" }];
 const NOTABLE = new Set([...BAD, "agent_stopped", "question_held", "question_reinstated", "paper_released", "spot_check", "hired"]);
 
 let started, box, live, top, latest;
 let reports = null, problem = "", starting = false, fetched = "";
+const REQUIRED = 3; // the first three are the ones the problem asks for
+let more = false;
 const open = new Set();
 const toggle = toggler(open, draw);
 
@@ -33,7 +36,7 @@ export function setup(section, onStart) {
   live = el("div", { "aria-live": "polite" });
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Attacks"),
-    el("p", {}, "Real attack programs, run against this network.")), top), live, box);
+    el("p", {}, "Each one is a real program that attacks this network.")), top), live, box);
 }
 
 const isRunning = () => starting || latest.attack?.state === "running";
@@ -81,18 +84,27 @@ function button(id, text, choice, plain) {
 function draw() {
   const { attack } = latest;
   const busy = isRunning();
-  render(top, busy, () => [button("run-main", "Run the main three", "main"), button("run-all", `Run all ${ATTACKS.length}`, "all", true), button("run-surprise", "Surprise attack", "surprise", true)]);
+  render(top, busy, () => [button("run-main", "Run the main three", "main"), button("run-surprise", "Surprise attack", "surprise", true)]);
   const seen = attack ? together(latest.events.filter((e) => e.time >= attack.started && e.origin === "live" && NOTABLE.has(e.action))).slice(-6) : [];
   render(live, [attack, problem, starting, busy && seen], () => [
     problem ? el("p", { class: "error", role: "alert" }, problem) : "", attack ? banner(attack, seen) : ""]);
-  render(box, [reports, busy, attack, [...open]], () => ledger("Attacks", HEADINGS, ATTACKS.map(row), open, toggle));
+  render(box, [reports, busy, attack, [...open]], () => [
+    ledger("Required attacks", HEADINGS, ATTACKS.slice(0, REQUIRED).map(row), open, toggle), others()]);
+}
+
+function others() {
+  const rest = ATTACKS.slice(REQUIRED);
+  if (rest.some(([name]) => open.has(name) || latest.attack?.name === name)) more = true;
+  const details = el("details", { class: "more", open: more }, el("summary", {}, `${rest.length} more attacks`),
+    el("div", { class: "actions" }, button("run-all", `Run all ${ATTACKS.length}`, "all", true)), ledger("More attacks", HEADINGS, rest.map(row), open, toggle));
+  details.addEventListener("toggle", () => { if (details.isConnected) more = details.open; });
+  return details;
 }
 
 function banner(attack, seen) {
   if (attack.state !== "running") {
     if (attack.total > 1) {
-      const got = attack.failed.length ? ` ${plural(attack.failed.length, "attack")} stopped before reporting.` : "";
-      return el("p", { class: "banner" }, `All ${attack.total} have run.${got} Open a row to see what happened.`);
+      return attack.failed.length ? el("p", { class: "banner" }, `Stopped before reporting: ${listed(attack.failed.map((name) => TITLE[name] ?? name))}.`) : "";
     }
     if (!attack.surprise) return "";
     return el("p", { class: "banner" }, `The surprise was: ${TITLE[attack.name]}. ${attack.failed.length ? "It stopped before reporting." : "Its report is open below."}`);
@@ -105,33 +117,21 @@ function banner(attack, seen) {
       : el("p", { class: "empty" }, "Nothing detected yet."));
 }
 
-const TONES = { blocked: "ok", "got through": "bad", "partly got through": "part" };
-
 function row([name, title, about]) {
   const { attack } = latest;
   const report = reports?.find((r) => r.name === name);
   const now = attack?.state === "running" && attack.name === name;
   const failed = attack?.failed.includes(name);
-  const { score_before: before, score_after: after } = report ?? {};
   return {
     id: name,
     cells: [
       el("span", {}, el("strong", {}, title), el("span", { class: "why" }, about)),
       now ? badge("busy", "Running") : failed ? badge("bad", "Did not finish")
-        : report ? badge(TONES[report.outcome], sentence(report.outcome)) : badge("off", "Not run"),
-      !report ? "" : before === null || after === null ? "Never got one"
-        : before === after ? `Stayed at ${after}` : el("span", {}, `${before} to `, el("strong", { class: after < before ? "loss" : undefined }, String(after))),
-      report ? clock(report.ran_at) : "",
+        : report ? outcome(report) : badge("off", "Not run"),
+      report ? change(report) : "",
       button(`run-${name}`, report ? "Run again" : "Run", name, true),
     ],
     detail: () => failed ? el("p", { class: "error" }, "This attack stopped before it could report. Look in the server window for the cause.")
-      : report ? result(report) : el("p", { class: "empty" }, "Not run yet."),
+      : report ? account(report) : el("p", { class: "empty" }, "Not run yet."),
   };
-}
-
-function result(r) {
-  const list = (title, lines) => el("div", {}, el("h3", {}, title), el("ol", {}, lines.map((line) => el("li", {}, line))));
-  return el("div", { class: "result" },
-    el("div", { class: "two" }, list("Attempted", r.tried), list("Network response", r.response)),
-    facts([["Attacker's status", sentence(r.status_after)], ["Assessment", r.explanation]]));
 }

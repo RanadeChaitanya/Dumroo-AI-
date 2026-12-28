@@ -22,6 +22,12 @@ def test_guessing_is_usually_but_not_always_wrong():
     assert 0.6 < wrong / len(planted) < 1
 
 
+def test_an_attack_that_never_ran_is_not_called_blocked():
+    report = common.make_report("x", "X", tried=[], response=[], before=90, after=90,
+                                status="active", got_through=None, of=10, explanation="")
+    assert report.outcome == common.NOT_TESTED
+
+
 def test_caught_and_replaced_in_replay(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "")
     report = common.run("bad-work", mode="replay")

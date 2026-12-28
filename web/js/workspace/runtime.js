@@ -7,11 +7,11 @@ const HEADINGS = ["Seq", "Timestamp", "Elapsed", "Level", "Component", "Operatio
   .map((text) => ({ text, class: `c-${text.toLowerCase()}` }));
 // Both logs open with a few readable columns. Every field is one click away.
 export const view = { full: false };
-const SIMPLE = ["Time", "Agent", "What happened", "Result", "Took"].map((text) => ({ text, class: `s-${text.split(" ")[0].toLowerCase()}` }));
+const SIMPLE = ["Time", "Agent", "What happened", "Status"].map((text) => ({ text, class: `s-${text.split(" ")[0].toLowerCase()}` }));
 export const switcher = (id, redraw) => el("button", { id, type: "button", class: "quiet", onclick: () => { view.full = !view.full; redraw(); } }, view.full ? "Show fewer columns" : "Show all columns");
 const filter = { level: "INFO", component: "", agent: "", search: "" };
 const open = new Set();
-let follow = true, latest, rows = [];
+let latest, rows = [];
 const toggle = toggler(open, () => draw());
 const parts = {};
 
@@ -24,14 +24,14 @@ export function setup(box) {
 }
 
 const FOLD = { applied: "agents applied", passed_over: "agents did not apply", question_approved: "questions approved", question_rejected: "questions rejected", planted_passed: "planted questions passed",
-  question_held: "questions put on hold", question_reinstated: "questions checked again and kept", question_replaced: "questions withdrawn", joined: "agents registered" };
+  question_held: "questions put on hold", question_reinstated: "questions checked again and kept", question_replaced: "questions withdrawn", joined: "agents registered", job_declined: "declined jobs and marked auditions", audition_marked: "declined jobs and marked auditions" };
 
 // Five approvals in a row read better as one line
 export function fold(all) {
   const lines = [];
   for (const row of all) {
     const last = lines.at(-1), action = row.event?.action;
-    if (FOLD[action] && !row.change && last?.event?.action === action) lines[lines.length - 1] = { ...last, group: [...(last.group ?? [last]), row] };
+    if (FOLD[action] && !row.change && FOLD[last?.event?.action] === FOLD[action] && !last.change) lines[lines.length - 1] = { ...last, group: [...(last.group ?? [last]), row] };
     else lines.push(row);
   }
   return lines;
@@ -64,7 +64,7 @@ export function simple(row, names) {
   const [title, note] = plain(row, names), hire = row.event?.action === "hired" && row.event.data.candidates;
   const who = row.group?.some((r) => r.agent !== row.agent) ? "Several" : row.agent && row.agent !== NETWORK && row.agent !== "human" ? agentLink(row.agent, names) : "Network";
   return [clock(row.time), who, el("span", { class: "what" }, hire ? el("a", { class: "decision", href: `#log/${row.seq}`, "data-decision": String(row.seq) }, title) : el("strong", {}, title), note ? el("span", {}, note) : null),
-    row.running ? el("span", { class: "going" }, "Working") : TONES[row.level] ? badge(TONES[row.level], sentence(row.status)) : el("span", { class: "fine" }, "Done")];
+    row.running ? el("span", { class: "going" }, "Working") : TONES[row.level] ? badge(TONES[row.level], sentence(row.status)) : ""];
 }
 
 const set = (change) => { Object.assign(filter, change); draw(); };
@@ -90,20 +90,20 @@ function draw() {
   const team = [...new Set(rows.flatMap((r) => [r.agent, r.target]))].filter((id) => id && id !== NETWORK && id !== "human");
   const found = rows.filter(matches), shown = view.full ? found : fold(found);
   const { search, ...rest } = filter; // typing must not rebuild the box being typed in
-  render(parts.bar, [rest, team, follow, view], () => [
-    pick("level", "Level", [["DEBUG", "Debug and above"], ["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]),
+  render(parts.bar, [rest, team, view], () => [
+    view.full ? pick("level", "Level", [["DEBUG", "Debug and above"], ["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]) : "",
     view.full ? pick("component", "Component", [["", "All"], ...COMPONENTS.map((c) => [c, c])]) : "",
     pick("agent", "Agent", [["", "All"], ...team.map((id) => [id, nameOf(id, names)])]),
     el("label", { class: "wide" }, el("span", {}, "Search"), el("input", { id: "rt-search", type: "search", value: search, oninput: (e) => set({ search: e.target.value }) })),
-    el("label", { class: "check" }, el("input", { id: "rt-follow", type: "checkbox", checked: follow, onchange: (e) => { follow = e.target.checked; draw(); } }), "Follow"),
-    switcher("rt-columns", () => { filter.component = ""; draw(); }),
+    switcher("rt-columns", () => { Object.assign(filter, { component: "", level: "INFO" }); draw(); }),
     el("p", { class: "count", id: "rt-count" })]);
   const debug = rows.filter((r) => r.level === "DEBUG").length;
-  document.getElementById("rt-count").textContent = view.full ? `${found.length} of ${plural(rows.length, "record")}${filter.level !== "DEBUG" && debug ? `, ${debug} debug hidden` : ""}` : plural(shown.length, "step");
+  document.getElementById("rt-count").textContent = view.full ? `${found.length} of ${plural(rows.length, "record")}${filter.level !== "DEBUG" && debug ? `, ${debug} debug hidden` : ""}, ${summary(rows)}` : "";
   parts.body.classList.toggle("simple", !view.full);
   const before = parts.body.firstElementChild, at = before && [before.scrollTop, before.scrollLeft];
+  const follow = !before || before.scrollHeight - before.scrollTop - before.clientHeight < 60; // a reader who scrolled up stays there
   const changed = render(parts.body, [paper.paper_id, view, shown.map((r) => [r.seq, r.status, r.tokens, r.group?.length]), [...open], names], () => shown.length
-    ? ledger("Runtime log", view.full ? HEADINGS : SIMPLE, shown.map((row) => ({ id: `rt${row.seq}`, tone: `${row.level.toLowerCase()}${row.running ? " running" : ""}`, cells: view.full ? cells(row) : [...simple(row, names), took(row)], detail: () => row.group ? el("ul", { class: "bullets" }, row.group.map((r) => el("li", {}, r.message))) : detail(row) })), open, toggle)
+    ? ledger("Runtime log", view.full ? HEADINGS : SIMPLE, shown.map((row) => ({ id: `rt${row.seq}`, tone: `${row.level.toLowerCase()}${row.running ? " running" : ""}`, cells: view.full ? cells(row) : simple(row, names), detail: () => row.group ? el("ul", { class: "bullets" }, row.group.map((r) => el("li", {}, r.message))) : detail(row) })), open, toggle)
     : el("p", { class: "empty" }, rows.length ? "No records match these filters." : "Waiting for the first record."));
   const table = parts.body.firstElementChild;
   if (changed && at) [table.scrollTop, table.scrollLeft] = at;
@@ -137,27 +137,7 @@ export function detail(row, names = latest.names) {
     row.component.startsWith("agent.") ? el("p", { class: "hint" }, "Reported by the agent itself. Durations are measured by the server.") : null);
 }
 
-// One cell for each agent on this paper: its current action, or its last one.
-export function current(box, state, found) {
-  const { names, agents } = state;
-  const team = [...new Set(found.filter((r) => r.event.action === "hired").map((r) => r.target))];
-  const doing = team.map((id) => {
-    const agent = agents.find((a) => a.agent_id === id);
-    const mine = found.filter((r) => r.agent === id && r.level !== "DEBUG" && r.operation !== "partner.apply");
-    return { id, agent, now: mine.findLast((r) => r.running && r.component !== "matcher") ?? mine.findLast((r) => r.running), last: mine.at(-1) };
-  });
-  render(box, [doing.map(({ id, agent, now, last }) => [id, agent?.status, agent?.working, now?.seq, last?.seq]), names], () => !doing.length
-    ? el("p", { class: "empty" }, "No agent has been selected yet.")
-    : el("ul", {}, doing.map(({ id, agent, now, last }) => {
-      const out = agent && agent.status !== "active";
-      return el("li", { class: out ? "bad" : now ? "on" : "" }, agentLink(id, names),
-        el("span", {}, role(agent?.claim.role)), el("strong", {}, out ? sentence(agent.status) : (now && plain(now, names)[0]) ?? (agent?.working ? "Working" : "Idle")),
-        now ? since(now) : el("span", {}, last ? `Last: ${plain(last, names)[0].toLowerCase()}` : ""));
-    })));
-  tick(box, state.now);
-}
-
-export const summary = (found) => {
+const summary = (found) => {
   const calls = found.filter((r) => r.component === "agent.model");
   return listed([plural(calls.length, "model call"), `${calls.reduce((sum, r) => sum + (r.tokens ?? 0), 0).toLocaleString("en-IN")} tokens`]);
 };

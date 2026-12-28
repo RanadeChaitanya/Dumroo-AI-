@@ -13,16 +13,16 @@ Open the whole link it prints.
 
 | Page | Do this | What you see |
 |---|---|---|
-| **Workspace** | **Use the example**, **Draft the brief**, **Start the agents** | What each agent is doing now, and a log of every step in plain words. Work in progress is blue and counts up |
-| **Anywhere** | Point at an agent's name, or at **Hired ...** in the log | The agent's card, or why it was chosen and who it was up against |
+| **Workspace** | **Use the example**, **Draft the brief**, **Start the agents** | Who does each step and who hired them, with their messages to each other. The finished paper opens by itself |
+| **Anywhere** | Point at an agent's name, or at **Hired by ...** | The agent's card, or why it was chosen and who it was up against |
 | **Runtime log** tab | **Show all columns**, set **Level** to **Debug and above**, then open a row | 14 columns, every signed message, and the raw record behind the row |
-| **Agent selection** tab | Read any selection | A card for each agent considered: its score, its record and why it was or was not chosen. **Full comparison** has every figure, and whether the setter's stated facts are true |
-| **Message flow** tab | Click any arrow or box | Messages between agents, with their tools (light) and AI calls (dark) |
+| **Agent selection** tab | Read any selection | Why that agent was hired, beside everyone else considered. **Full comparison** has every figure, and whether the setter's stated facts are true |
+| **Message flow** tab | Click any arrow. **Everything** adds tools and AI calls | Messages between agents, with the signed type of each |
 | **Question paper** tab | Click a question | Everything that happened to that question |
 | **Agents** | Click an agent | Owner, permissions and tools. Claims are kept apart from proven skills |
-| **Demo report** | **Run full demo** | One paper by three agents, then the three required attacks, with a report you can print |
-| **Attacks** | Run any attack, then open its row | What was attempted, how the network responded, and the score before and after |
-| **Audit log** | Filter by agent, component or level | Every entry, with a check that nobody rewrote it |
+| **Demo report** | **Run full demo** | One paper by three agents, then the three required attacks, with a report you can print. **Every attempt** has the detail |
+| **Attacks** | Run any attack, then open its row. The other twelve are under **12 more attacks** | What was attempted, how the network responded, and the score before and after |
+| **Audit log** | Filter by agent or paper. **Show all columns** adds component and level | Every entry, with a check that nobody rewrote it |
 | **Any page** | **Stop network**, then **Resume network** | No message is delivered while it is stopped |
 
 ## 2. The same from the command line

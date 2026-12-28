@@ -47,15 +47,19 @@ def test_the_main_path_through_every_page():
             assert not page.get_by_label("Percentages").is_checked()
             assert "school fair" in page.get_by_label("Context").input_value()
             page.get_by_role("button", name="Start the agents").click()
-            page.locator(".running").first.wait_for()  # the runtime log shows work in progress
+            page.locator(".lane.on").first.wait_for()  # opens on the messages while agents work
             page.locator(".title .badge", has_text="Released").wait_for()
+            # The finished paper takes over by itself, and one line says the answers agreed
+            page.locator(".stamp.ok").wait_for()
+            page.get_by_text("every answer matched it").wait_for()
+            page.get_by_role("tab", name="Runtime log").click()
             log = page.locator("#pane-runtime")
             log.locator("tr", has_text="Hired PaperSetter").wait_for()
             # Pointing at a hire says why, and pointing at an agent shows its card
             card = page.locator("#hover")
             log.locator(".decision").first.hover()
             card.get_by_text("Why PaperSetter?").wait_for()
-            page.locator(".current .agent", has_text="PaperSetter").hover()
+            page.locator(".stages .agent", has_text="PaperSetter").hover()
             card.get_by_text("jobs passed").wait_for()
             page.keyboard.press("Escape")
             card.wait_for(state="hidden")
@@ -68,11 +72,12 @@ def test_the_main_path_through_every_page():
             # Every hire says why, for the agent chosen and for those that were not
             page.get_by_role("tab", name="Agent selection").click()
             assert page.locator(".selection").count() >= 4
-            contest = page.locator(".selection", has=page.locator(".cards .badge.off")).first
+            contest = page.locator(".selection", has=page.locator(".cards li + li")).first
             contest.get_by_text("Full comparison").click()
             contest.get_by_text("Behind on score").first.wait_for()
             page.get_by_role("tab", name="Message flow").click()
             # Tools, model calls and messages between two agents, not only through the coordinator
+            page.get_by_role("button", name="Everything").click()
             page.locator(".step.tool", has_text="Calculator").first.click()
             page.get_by_text("Every key equals its formula").wait_for()
             for asks in ("Ask: answer units", "Reply: steps of working"):
@@ -141,7 +146,10 @@ def test_one_button_runs_the_full_demo_and_reports_it():
             page.get_by_role("button", name="Run full demo").click()
             page.get_by_text("Step 1 of 4: Teamwork").wait_for()
             page.get_by_role("button", name="Print or save as PDF").wait_for(timeout=120_000)
-            page.locator(".chapter", has_text="Bad work").wait_for()
+            bad_work = page.locator(".chapter", has_text="Bad work")
+            bad_work.get_by_text("Hidden test questions caught it").wait_for()
+            bad_work.get_by_text("Every attempt").click()
+            bad_work.get_by_text("Joined with a score of 90").wait_for()
             assert page.locator(".chapter").count() == 4
             assert page.get_by_text("What happened to its reputation").count() == 3
             assert problems == []

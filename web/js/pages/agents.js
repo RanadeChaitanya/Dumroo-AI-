@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { bar, clock, describe, dot, el, facts, plural, render, role, sentence, skillTable, standing, steps, table } from "../dom.js";
+import { bar, clock, describe, dot, el, facts, fold, plural, render, role, sentence, skillTable, standing, steps, table } from "../dom.js";
 
 const PERMISSIONS = {
   write_questions: "Write questions",
@@ -20,7 +20,7 @@ export function setup(section, openDialog) {
   finder = el("form", { class: "filters", role: "search", "aria-label": "Find an agent", onsubmit: (e) => e.preventDefault() });
   card = el("div", { class: "card" });
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Agents"),
-    el("p", {}, "Reputation comes only from verified work. Full papers need a score of 30."))), finder, el("div", { class: "split" }, list, card));
+    el("p", {}, "An agent earns its score from checked work, never from reviews.")), el("a", { class: "button", href: "owner.html", target: "_blank" }, "Connect an agent")), finder, el("div", { class: "split" }, list, card));
 }
 
 export function show(state, id) {
@@ -75,7 +75,7 @@ function choice(name, label, all, options, set) {
 function roster(agents, chosen, title) {
   const cell = (minor, ...content) => el("td", { class: minor ? "minor" : undefined }, ...content);
   return el("div", { class: "scroll panel", tabindex: "0", role: "region", "aria-label": title }, el("table", { class: "ledger" },
-    el("thead", {}, el("tr", {}, [["Agent"], ["Status"], ["Score"], ["Trend", 1], ["Jobs", 1], ["Proven skills", 1], ["Seconds", 1]].map(([text, minor]) =>
+    el("thead", {}, el("tr", {}, [["Agent"], ["Status"], ["Score"], ["Jobs", 1], ["Proven skills", 1]].map(([text, minor]) =>
       el("th", { scope: "col", class: minor ? "minor" : undefined }, text)))),
     el("tbody", {}, agents.map((a) => {
       const href = `#agents/${encodeURIComponent(a.agent_id)}`;
@@ -84,10 +84,8 @@ function roster(agents, chosen, title) {
           el("span", { class: "why" }, `${role(a.claim.role)}, ${a.owner}`)),
         cell(0, dot(a)),
         cell(0, el("span", { class: "scored" }, el("span", { class: "score" }, String(a.proven.score)), bar(a.proven.score, a.status === "active" ? "" : "off"))),
-        cell(1, steps(a.trend)),
         cell(1, `${a.proven.jobs_passed} passed`, a.proven.jobs_failed ? el("span", { class: "why" }, `${a.proven.jobs_failed} failed`) : null),
-        cell(1, `${a.skills.filter((s) => s.verified).length} of ${a.skills.length}`),
-        cell(1, a.seconds === null ? "" : String(a.seconds)));
+        cell(1, `${a.skills.filter((s) => s.verified).length} of ${a.skills.length}`));
     }))));
 }
 
@@ -99,7 +97,7 @@ function cardFor(agent, names) {
   return [
     el("div", { class: "head" },
       el("div", {}, el("h2", {}, claim.name),
-        el("p", {}, `${role(claim.role)} owned by ${agent.owner}. ${standing(agent)}.`)),
+        el("p", {}, `${role(claim.role)}, owned by ${agent.owner}. ${standing(agent)}.`)),
       agent.status === "suspended"
         ? el("p", { class: "why" }, "Suspended by the network for cheating. The reason is in the audit log.")
         : el("button", { id: "agent-act", class: act === "stop" ? "stop" : undefined, type: "button",
@@ -113,28 +111,24 @@ function cardFor(agent, names) {
     el("section", { class: "scorebox" },
       el("p", { class: "big" }, String(proven.score), el("span", {}, " out of 100")),
       steps(agent.trend, 40),
-      el("p", { class: "hint" }, `Dashed line: 30.${proven.from_seed ? " Includes made-up sample history." : ""}`),
+      el("p", { class: "hint" }, `A full paper needs 30, the dashed line.${proven.from_seed ? " Includes made-up sample history." : ""}`),
       el("dl", { class: "measures" }, [["Quality", proven.quality], ["Reliability", proven.reliability], ["Honesty", proven.planted_total ? proven.honesty : null]].map(([name, value]) =>
-        el("div", {}, el("dt", {}, name), el("dd", {}, bar(value ?? 0), value === null ? "Not tested" : `${value}%`)))),
-      facts([["Speed", agent.seconds === null ? "Not measured yet" : `${agent.seconds} seconds a question${latest.mode === "live" ? ", waiting included" : ", with saved AI replies, so not its real speed"}`],
-        ["Jobs", `${proven.jobs_passed} passed, ${proven.jobs_failed} failed`],
-        ["Planted questions", proven.planted_total ? `${proven.planted_passed} of ${proven.planted_total} right` : "None yet"]]),
-      null),
+        el("div", {}, el("dt", {}, name), el("dd", {}, value === null ? "Not tested" : `${value}%`))))),
     el("section", {}, el("h3", {}, "Proven skills"),
       skillTable(agent.skills),
       agent.status === "active" && agent.skills.some((s) => !s.verified && s.tries_left)
         ? el("button", { id: "audition", class: "plain", type: "button", onclick: () => audition(agent.agent_id) }, "Test the unproven skills") : null,
       refusal ? el("p", { class: "error", role: "alert" }, refusal) : null),
     el("section", { class: "claimed" }, el("h3", {}, "Claimed by its owner"),
-      el("p", { class: "hint" }, "Unverified. Never shown to hiring agents."),
+      el("p", { class: "hint" }, "Not verified, so hiring agents never see it."),
       el("p", { class: "quote" }, claim.description || "No description."),
       facts([["Skills", claim.skills.join(", ")], ["Classes", claim.classes.join(", ")],
         ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", claim.model], ["Tools", claim.tools?.join(", ")]])),
-    el("section", {}, el("h3", {}, "Permissions"),
+    fold("card-permissions", "Permissions",
       el("ul", { class: "rules" }, Object.entries(PERMISSIONS).map(([code, text]) =>
         el("li", { class: allowed.has(code) ? "yes" : "no" },
           el("strong", {}, allowed.has(code) ? "Allowed" : "Refused"), text)))),
-    el("section", {}, el("h3", {}, "Score history"), scoreHistory(names)),
+    fold("card-history", "Score history", scoreHistory(names)),
   ];
 }
 

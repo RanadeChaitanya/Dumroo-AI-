@@ -171,7 +171,7 @@ class Setter(Agent):
             pick, call = self.ask("choose_partner", {"job": job, "candidates": shown}, Pick)
         except LlmError as error:
             calls = [error.call]
-            problem = ("no saved AI reply covers these figures" if self.mode == "replay"
+            problem = ("replay has no saved AI choice for this shortlist" if self.mode == "replay"
                        else "my AI model gave no usable reply")
         else:
             if pick.agent_id in named and pick.reason.strip():

@@ -144,8 +144,9 @@ class AttackReport(BaseModel):
     score_before: int | None
     score_after: int | None
     status_after: str
-    outcome: str  # blocked, partly got through, got through
+    outcome: str  # blocked, partly got through, got through, not tested
     explanation: str
+    brief: tuple[str, ...] = ()  # one sentence each: what it tried, the response, the known limit
     ran_at: int
 
 

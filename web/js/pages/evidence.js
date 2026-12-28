@@ -1,7 +1,7 @@
 import { api } from "../api.js";
-import { badge, el, ledger, plural, render, sentence, svg, table, toggler, words } from "../dom.js";
+import { badge, el, facts, ledger, plural, render, sentence, svg, table, toggler, words } from "../dom.js";
 
-const HEADINGS = [{ text: "Question" }, { text: "Target", minor: true }, { text: "Measured", minor: true }, { text: "Result" }];
+const HEADINGS = [{ text: "Question" }, { text: "Measured", minor: true }, { text: "Result" }];
 let box, evals = null;
 const open = new Set();
 const toggle = toggler(open, draw);
@@ -9,7 +9,7 @@ const toggle = toggler(open, draw);
 export function setup(section) {
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Evaluation"),
-    el("p", {}, "Targets, measured results and limits."))), box);
+    el("p", {}, "Targets were fixed before the first run. Misses stay on the page."))), box);
 }
 
 export async function show(state, id, entered) {
@@ -29,11 +29,12 @@ function draw() {
     : el("p", { class: "empty" }, "No results yet. Run python -m invigilator eval, then come back."));
 }
 
+const brief = (measured) => measured.split(/[;.] /)[0]; // the first result; the rest is in the opened row
 const row = (e) => ({
   id: e.id,
-  cells: [el("strong", {}, e.question), e.target, e.measured, badge(e.met ? "ok" : "bad", e.met ? "Met" : "Missed")],
+  cells: [el("strong", {}, e.question), brief(e.measured), badge(e.met ? "ok" : "bad", e.met ? "Met" : "Missed")],
   detail: () => el("div", { class: "result" },
-    el("p", { class: "major" }, `Target: ${e.target}. Measured: ${e.measured}.`),
+    facts([["Target", e.target], ["Measured", e.measured]]),
     e.note ? el("p", {}, e.note) : null,
     chart(e.details),
     e.details.length ? el("details", {}, el("summary", {}, `Show ${plural(e.details.length, "result")}`),

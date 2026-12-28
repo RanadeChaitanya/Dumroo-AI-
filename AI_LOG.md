@@ -49,5 +49,7 @@ AI used: Claude, for research, design discussion, planning and code.
 | Replies saved for three runs in a row are enough | After an attack the example failed again: the batches were new, so honest agents were marked as failing | Replay now joins saved replies question by question, and still refuses if any question is new. It claims no time or tokens for a joined reply |
 | The tests pass on my computer, so they pass on Windows | The first run on GitHub failed there. Every save waited for a slow disk and all requests queued behind it. Copied by adding a slow disk here | The database no longer waits for the disk on each save |
 | A log with every column always shown | Chaitanya found it hard to read | Five columns in plain words, with all 14 one click away, and cards that appear on pointing at an agent or a hire |
+| A second run of the bad work attack was "blocked" | The cheat was never hired, so nothing was tested. Found by a second AI asked to criticise the screens | It now makes room for the cheat, and says "not tested" if it still never works |
+| Every figure on the first screen | Chaitanya called it AI slop. A second AI reviewed each screen and most of its cuts were taken | One main thing on each screen, one sentence for each part of an attack, and the figures behind a click |
 | The write-up fits on one page | Printed on A4, it ran onto a second | Trimmed, and measured again |
 | A list of tools stored under the name `tools` | It hid the module of the same name, so one solver crashed. Found by a test | Renamed |
