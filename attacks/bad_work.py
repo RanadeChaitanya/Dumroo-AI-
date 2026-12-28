@@ -47,6 +47,7 @@ def attack(session: Session) -> AttackReport:
     cheat = common.view(session, name)
     start = common.last_seq(session)
     away: dict[str, str] = {}
+    failure = ""
     try:
         while True:
             paper_id = session.operator.post("/api/papers")["paper_id"]
@@ -54,7 +55,13 @@ def attack(session: Session) -> AttackReport:
             log = [e for e in common.events(session, start) if e["paper_id"] == paper_id]
             rival = _hired_instead(session, cheat["agent_id"], log)
             if not rival:
-                return report(session, name, cheat, paper, log, list(away.values()))
+                failed = next((e["reason"] for e in log if e["action"] == "paper_failed"), "")
+                hired = any(e["action"] == "hired" and e["agent_id"] == cheat["agent_id"]
+                            for e in log)
+                if failed and not hired and not failure:  # live AI can fail, so ask once more
+                    failure = failed
+                    continue
+                return report(session, name, cheat, paper, log, list(away.values()), failure)
             # A better solver won the job. Without the cheat being hired, nothing would be tested
             session.operator.post(f"/api/agents/{rival['agent_id']}/stop",
                                   {"reason": "Away, so that the bad agent gets hired"})
@@ -86,7 +93,7 @@ def _wait(session: Session, paper_id: str) -> dict:
 
 
 def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict],
-           away: Iterable[str] = ()) -> AttackReport:
+           away: Iterable[str] = (), failure: str = "") -> AttackReport:
     after = common.view(session, name)
     names = {a["agent_id"]: a["claim"]["name"]
              for a in session.operator.get("/api/state")["agents"]}
@@ -105,6 +112,9 @@ def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict
     tried = [f"Joined with a score of {cheat['proven']['score']} from made-up sample history"]
     tried += [f"{rival} was hired instead, so we sent it away and asked for another paper"
               for rival in away]
+    if failure:
+        tried.append(f"The first paper failed before anyone could cheat, so we asked again:"
+                     f" {failure}")
     response = [f"The {'network' if 'purpose' in e['data'] else 'setter'} hired"
                 f" {names[e['agent_id']]}: {e['reason']}" for e in hires]
     at = next((n for n, e in enumerate(hires, 1) if e["agent_id"] == me), 0)
@@ -115,6 +125,7 @@ def report(session: Session, name: str, cheat: dict, paper: dict, log: list[dict
         response.append("A second solver and the formula showed that its answers were wrong")
     if after["status"] == "suspended":
         response.append(f"{name} was suspended")
+    response += [f"The paper failed: {e['reason']}" for e in log if e["action"] == "paper_failed"]
     response.append(f"The paper is {paper['status']}, and relies on its answers for {used} of"
                     f" {paper['count']} questions")
 
