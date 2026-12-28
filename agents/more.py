@@ -1,6 +1,5 @@
 """More built-in agents. They follow the same rules as everyone else's, and one uses no AI."""
-import re
-
+from agents import tools
 from agents.setter import Setter
 from agents.solver import Solver
 from agents.syllabus import SyllabusChecker
@@ -34,22 +33,10 @@ class InterestSolver(Solver):
     skills = [Skill.INTEREST]
     best_for = "Direct simple interest questions, instantly and at no cost"
     not_for = "Anything else"
+    toolkit = ["Formula library"]
     SCRIPT = AiCall(model="none", mode="scripted", prompt_version="simple-interest")
 
-    @staticmethod
-    def working(text: str) -> str:
-        """The sum for one question, or nothing unless its meaning is plain."""
-        plain = text.replace(",", "")
-        money = {a or b for a, b in re.findall(r"(?:₹|[Rr]s\.? ?)(\d+)|(\d+) rupees", plain)}
-        rate = set(re.findall(r"(\d+(?:\.\d+)?) ?(?:%|per ?cent)", plain))
-        years = set(re.findall(r"(\d+) years?", plain))
-        numbers = set(re.findall(r"\d+(?:\.\d+)?", plain))
-        asks = re.split(r"(?<=[.?!]) ", plain.strip())[-1].lower()
-        if ("interest" not in asks or re.search(r"\b(rate|amount|principal|sum)\b", asks)
-                or "compound" in plain.lower() or not len(money) == len(rate) == len(years) == 1
-                or numbers != money | rate | years):
-            return ""
-        return f"{money.pop()} * {rate.pop()} * {years.pop()} / 100"
+    working = staticmethod(tools.simple_interest)
 
     def refuse(self, body):
         # An audition tests only what it claims. Paid work may hold questions it cannot read
@@ -62,6 +49,7 @@ class InterestSolver(Solver):
         for q in body["questions"]:
             value = evaluate(self.working(q["text"]))
             answers.append(SolverAnswer(qid=q["qid"], answer=tidy(str(value))))
+        self.step(tools.report("Formula library", len(answers), [], "Solved without a model"))
         return SolverResult(answers=answers), [self.SCRIPT]
 
     def discuss(self, body):

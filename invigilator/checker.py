@@ -121,6 +121,31 @@ def _is_a_count(text: str) -> bool:
     return bool(asked) and not _MEASURED.fullmatch(asked[-1])
 
 
+_PERCENT = re.compile(r"(?:what|find the|which|calculate the)[^.?]*\bper ?cent|percentage|\brate\b",
+                      re.IGNORECASE)
+_MONEY = re.compile(r"₹|\b(?:rupees?|rs|price|cost|amount|interest|profit|loss|discount|salary|tax|"
+                    r"bill|paid|pay|money|savings?|earn(?:ed|s)?)\b", re.IGNORECASE)
+
+
+def unit_of(text: str) -> str:
+    """What the answer is measured in, read from the last thing asked."""
+    asked = re.split(r"(?<=[.!]) ", text.strip())[-1]
+    if re.search(r"how many years|time in years", asked, re.IGNORECASE):
+        return "years"
+    if _is_a_count(text):
+        return "count"
+    if re.search(r"\bin rupees\b", asked, re.IGNORECASE):
+        return "rupees"
+    if _PERCENT.search(asked):
+        return "percent"
+    return "rupees" if _MONEY.search(asked) else "number"
+
+
+def step_count(formula: str) -> int:
+    """How many operations the working takes."""
+    return len(re.findall(r"[+\-*/]", formula))
+
+
 def check_question(question: Question) -> str:
     """Return what is wrong with the setter's own maths, or an empty string."""
     try:

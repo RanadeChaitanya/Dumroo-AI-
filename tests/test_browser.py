@@ -42,18 +42,25 @@ def test_the_main_path_through_every_page():
             page.goto(f"{session.url}/#token={session.token}")
 
             page.get_by_role("button", name="Use the example").click()
-            page.get_by_role("button", name="Write the brief").click()
+            page.get_by_role("button", name="Draft the brief").click()
             page.get_by_text("Not possible: Diagrams").wait_for()
             assert not page.get_by_label("Percentages").is_checked()
-            assert "school fair" in page.get_by_label("Setting and style").input_value()
-            page.get_by_role("button", name="Set a paper").click()
+            assert "school fair" in page.get_by_label("Context").input_value()
+            page.get_by_role("button", name="Start the agents").click()
             page.locator(".stamp.ok").wait_for()
+            # Tools, model calls and messages between two agents, not only through the coordinator
+            page.locator(".step.tool", has_text="Calculator").first.click()
+            page.get_by_text("Every key equals its formula").wait_for()
+            for asks in ("Ask: answer units", "Reply: steps of working"):
+                assert page.get_by_role("button", name=asks).count()
+            page.get_by_role("button", name="Log", exact=True).click()
+            assert page.locator(".lines code", has_text="QUERY").count() >= 2
             assert session.token not in page.url
 
             page.locator(".questions button").first.click()
-            page.get_by_text("AI calls, as reported by the agents").wait_for()
+            page.get_by_text("Model calls, as reported by the agents").wait_for()
 
-            for button in ("Stop everything", "Resume everything"):
+            for button in ("Stop network", "Resume network"):
                 page.get_by_role("button", name=button).click()
                 page.get_by_label("Reason, kept in the audit log").fill("testing")
                 page.locator("#ask-go").click()
@@ -62,12 +69,12 @@ def test_the_main_path_through_every_page():
             assert session.operator.get("/api/state")["paused"] is False
 
             page.get_by_role("link", name="Audit log").click()
-            page.get_by_text("Not tampered with").wait_for()
-            page.get_by_label("Result").select_option(label="Changed a score")
+            page.get_by_text("Integrity verified").wait_for()
+            page.locator("#log-result").select_option(label="Changed a score")
             page.locator("#view-log .toggle").first.click()
             page.get_by_text("Exact time").wait_for()
             with page.expect_download() as saved:
-                page.get_by_role("button", name="Download these entries").click()
+                page.get_by_role("button", name="Export JSONL").click()
             lines = Path(saved.value.path()).read_text("utf-8").splitlines()
             assert lines and all(json.loads(line)["change"] for line in lines)
 

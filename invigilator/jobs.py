@@ -36,6 +36,7 @@ from invigilator.contracts import (
 )
 from invigilator.db import Store, now_ms
 from invigilator.discussion import Discussions
+from invigilator.peers import Peers
 from invigilator.postoffice import send
 from invigilator.recall import REPAIRING, Recall
 
@@ -74,6 +75,7 @@ class Network:
         self.store, self.mode, self.seed = store, mode, seed
         self.recall, self.auditions = Recall(self), Auditions(self)
         self.discussions, self.board = Discussions(self), Board(self)
+        self.peers = Peers(self)
 
     # ---- requests from people ----
 
@@ -108,6 +110,9 @@ class Network:
             MessageType.REVIEW: self._review,
             MessageType.DISCUSS: self.discussions.reply,
             MessageType.APPLY: self.board.reply,
+            MessageType.QUERY: self.peers.ask,
+            MessageType.ANSWER: self.peers.answer,
+            MessageType.STEP: self.peers.step,
         }[envelope.type]
         with self.store.tx():
             try:
@@ -572,6 +577,7 @@ class Network:
                     self._abandon(job, "Ran out of time")
             self.discussions.tick(now)
             self.board.tick(now)
+            self.peers.tick(now)
             self.recall.tick()
 
     def give_more_time(self) -> None:

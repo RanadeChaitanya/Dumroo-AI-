@@ -19,7 +19,7 @@ const ATTACKS = [
   ["two-accounts", "One person, two accounts", "Signs up twice to look like two owners"],
 ];
 const TITLE = Object.fromEntries(ATTACKS);
-const HEADINGS = [{ text: "Attack" }, { text: "Result" }, { text: "Cheat's score", minor: true }, { text: "Last run", minor: true }, { text: "Run" }];
+const HEADINGS = [{ text: "Attack" }, { text: "Result" }, { text: "Attacker's score", minor: true }, { text: "Last run", minor: true }, { text: "Run" }];
 const NOTABLE = new Set([...BAD, "agent_stopped", "question_held", "question_reinstated", "paper_released", "spot_check", "hired"]);
 
 let started, box, live, top, latest;
@@ -33,7 +33,7 @@ export function setup(section, onStart) {
   live = el("div", { "aria-live": "polite" });
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Attacks"),
-    el("p", {}, "Each one starts a real cheating program on this network. Results come from the server, including when a cheat gets through.")), top), live, box);
+    el("p", {}, "Real attack programs, run against this network.")), top), live, box);
 }
 
 const isRunning = () => starting || latest.attack?.state === "running";
@@ -99,10 +99,10 @@ function banner(attack, seen) {
   }
   const title = attack.surprise ? "A cheat is loose. Which attack is it?"
     : `Running ${attack.total > 1 ? `${attack.done + 1} of ${attack.total}: ` : ""}${TITLE[attack.name]}`;
-  return el("section", { class: "live panel" }, el("h2", {}, title),
+  return el("section", { class: "live panel" }, el("div", { class: "row" }, el("h2", {}, title), el("a", { href: "#paper" }, "Watch the agents")),
     seen.length ? el("ol", {}, seen.toReversed().map((e) => el("li", { class: BAD.has(e.action) ? "bad" : undefined },
       el("time", {}, clock(e.time)), el("a", { href: `#log/${e.seq}` }, describe(e, latest.names)), el("span", { class: "why" }, e.reason))))
-      : el("p", { class: "empty" }, "The network has not noticed anything yet."));
+      : el("p", { class: "empty" }, "Nothing detected yet."));
 }
 
 const TONES = { blocked: "ok", "got through": "bad", "partly got through": "part" };
@@ -125,13 +125,13 @@ function row([name, title, about]) {
       button(`run-${name}`, report ? "Run again" : "Run", name, true),
     ],
     detail: () => failed ? el("p", { class: "error" }, "This attack stopped before it could report. Look in the server window for the cause.")
-      : report ? result(report) : el("p", { class: "empty" }, "Run it to see what the cheat tries and how the network responds."),
+      : report ? result(report) : el("p", { class: "empty" }, "Not run yet."),
   };
 }
 
 function result(r) {
   const list = (title, lines) => el("div", {}, el("h3", {}, title), el("ol", {}, lines.map((line) => el("li", {}, line))));
   return el("div", { class: "result" },
-    el("div", { class: "two" }, list("What the cheat tried", r.tried), list("What the network did", r.response)),
-    facts([["Cheat's status", sentence(r.status_after)], ["Why", r.explanation]]));
+    el("div", { class: "two" }, list("Attempted", r.tried), list("Network response", r.response)),
+    facts([["Attacker's status", sentence(r.status_after)], ["Assessment", r.explanation]]));
 }

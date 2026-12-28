@@ -39,6 +39,7 @@ class FakeServer:
 
     def __init__(self):
         self.sent, self.inbox, self.refusals, self.public = [], [], [], ""
+        self.aside = []
 
     def __call__(self, request):
         data = json.loads(request.content)
@@ -53,6 +54,9 @@ class FakeServer:
                 "receipt_key": crypto.public_key(RECEIPT_KEY)})
         envelope = Envelope.model_validate(data)
         assert crypto.envelope_ok(self.public, envelope)
+        if envelope.type in ("STEP", "QUERY"):  # work never depends on these getting through
+            self.aside.append(envelope)
+            return httpx.Response(409, json={"code": "not_needed", "message": "No."})
         if self.refusals:
             refusal = self.refusals.pop(0)
             if isinstance(refusal, Exception):

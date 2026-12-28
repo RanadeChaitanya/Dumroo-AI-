@@ -2,7 +2,7 @@
   "id": "E4",
   "question": "Are honest agents punished?",
   "target": "Under 5% of jobs penalised, for a solver that slips on 3% of questions",
-  "measured": "0.4% of 240 jobs penalised; 0 of 12 solvers suspended and 0 more locked out of full papers",
+  "measured": "0.4% of 230 jobs penalised; 1 of 12 solvers suspended and 0 more locked out of full papers",
   "met": true,
   "details": [
     {
@@ -15,8 +15,8 @@
     {
       "solver": 2,
       "full_jobs_done": 20,
-      "jobs_penalised": 1,
-      "final_score": 92,
+      "jobs_penalised": 0,
+      "final_score": 100,
       "ended": "did all 20"
     },
     {
@@ -56,10 +56,10 @@
     },
     {
       "solver": 8,
-      "full_jobs_done": 20,
-      "jobs_penalised": 0,
-      "final_score": 100,
-      "ended": "did all 20"
+      "full_jobs_done": 10,
+      "jobs_penalised": 1,
+      "final_score": 35,
+      "ended": "suspended"
     },
     {
       "solver": 9,
@@ -90,8 +90,8 @@
       "ended": "did all 20"
     }
   ],
-  "note": "This eval changed the design twice, so the target is no longer an independent test. First every slip was penalised for good: 30.2% of jobs. Then two or more wrong answers in a job: 5.2%, just over the target. Now it takes more than a fifth of the job, or both planted questions. The cost is that careless solvers get away with more: one that is wrong 30% of the time was still penalised in 53 of 60 first jobs. On the jobs in this run, the first rule would have penalised 35.0%.",
+  "note": "This eval changed the design twice, so the target is no longer an independent test. First every slip was penalised for good: 30.2% of jobs. Then two or more wrong answers in a job: 5.2%, just over the target. Now it takes more than a fifth of the job, or both planted questions. The cost is that careless solvers get away with more: one that is wrong 30% of the time was still penalised in 55 of 60 first jobs. On the jobs in this run, the first rule would have penalised 33.0%.",
   "seed": 2026,
-  "ran_at": 1798407476973,
-  "commit": "a6f730c with changes"
+  "ran_at": 1798444606953,
+  "commit": "552dbc9 with changes"
 }

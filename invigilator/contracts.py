@@ -59,6 +59,7 @@ class CardClaim(Strict):
     best_for: LongText = ""
     not_for: LongText = ""
     model: ShortText
+    tools: Annotated[list[ShortText], Field(max_length=8)] = Field(default_factory=list)
 
 
 class AgentStatus(StrEnum):
@@ -81,6 +82,9 @@ class MessageType(StrEnum):
     DISCUSS = "DISCUSS"
     OPENING = "OPENING"
     APPLY = "APPLY"
+    QUERY = "QUERY"  # one agent asks another
+    ANSWER = "ANSWER"
+    STEP = "STEP"  # an agent reports what it is doing
 
 
 class Envelope(Strict):
@@ -176,6 +180,36 @@ class DiscussBody(Strict):
 
     turns: Annotated[list[DiscussTurn], Field(min_length=1, max_length=20)]
     ai_calls: Annotated[list[AiCall], Field(max_length=5)] = Field(default_factory=list)
+
+
+Unit = Literal["rupees", "percent", "years", "count", "number"]
+
+
+class Query(Strict):
+    """Body of QUERY. Only these two things can be asked, so a query cannot carry an order."""
+
+    about: Literal["answer_unit", "working_steps"]
+    qids: Annotated[list[ShortText], Field(min_length=1, max_length=30)]
+
+
+class Answer(Strict):
+    """Body of ANSWER: a unit from a fixed list or a small number, never free text."""
+
+    query_id: ShortText
+    values: Annotated[dict[ShortText, Unit | Annotated[int, Field(ge=0, le=20)]],
+                      Field(max_length=30)]
+
+
+class Step(Strict):
+    """Body of STEP: one thing an agent did while working. Its own report, shown to people only."""
+
+    kind: Literal["tool", "model"]
+    name: ShortText
+    detail: Annotated[str, Field(max_length=200)] = ""
+    checked: Annotated[int, Field(ge=0, le=1000)] = 0
+    flagged: Annotated[int, Field(ge=0, le=1000)] = 0
+    items: Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=12)] = Field(
+        default_factory=list)
 
 
 class Measure(StrEnum):
@@ -316,6 +350,9 @@ class Action(StrEnum):
     DISCUSSION_TURN = "discussion_turn"
     DISCUSSION_CLOSED = "discussion_closed"
     LOG_MISMATCH = "log_mismatch"
+    AGENT_STEP = "agent_step"
+    QUERY_SENT = "query_sent"
+    QUERY_ANSWERED = "query_answered"
 
 
 class Receipt(Strict):

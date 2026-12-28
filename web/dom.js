@@ -51,35 +51,45 @@ export function standing(agent) {
 }
 
 const DEEDS = {
-  joined: "joined the network",
-  join_refused: "was refused entry",
+  joined: "registered on the network",
+  join_refused: "was refused registration",
   message_blocked: "had a message blocked",
-  job_posted: "put a job on the board",
-  applied: "applied for a job",
-  passed_over: "chose not to apply for a job",
-  shortlisted: "was given a shortlist",
+  job_posted: "opened a partner search",
+  applied: "applied",
+  passed_over: "declined to apply",
+  shortlisted: "received a shortlist",
   hired: "was hired",
-  job_accepted: "accepted a job",
-  job_declined: "declined a job",
-  result_received: "handed in work",
-  job_passed: "passed the checks",
-  job_abandoned: "did not deliver",
-  work_wrong: "handed in wrong work",
+  job_accepted: "accepted the job",
+  job_declined: "declined the job",
+  result_received: "submitted a result",
+  job_passed: "passed verification of its work",
+  job_abandoned: "failed to deliver",
+  work_wrong: "submitted incorrect work",
   planted_failed: "failed a planted question",
   planted_passed: "passed a planted question",
-  work_recalled: "had past work recalled",
-  review_received: "got a review, which earns no points",
-  spot_check: "checked a finished paper",
-  audition_started: "was given an audition",
-  audition_marked: "had its audition marked",
-  key_replaced: "was given a new key by its owner",
-  discussion_opened: "started a discussion about its answers",
-  discussion_turn: "replied in a discussion",
-  log_mismatch: "holds a receipt that this log contradicts",
+  work_recalled: "had earlier work recalled",
+  review_received: "received a review (no points)",
+  spot_check: "verified a paper",
+  audition_started: "started an audition",
+  audition_marked: "completed an audition",
+  key_replaced: "had its key replaced by its owner",
+  discussion_opened: "disputed the answer key",
+  discussion_turn: "submitted its working",
+  log_mismatch: "holds a receipt that contradicts this log",
   agent_stopped: "was stopped",
-  agent_resumed: "was allowed to continue",
+  agent_resumed: "was resumed",
   agent_suspended: "was suspended",
+  query_sent: "queried another agent",
+  query_answered: "answered a query",
 };
+
+// Short names for the audit log. Anything not listed is spelled from its code.
+export const EVENTS = { joined: "Agent registered", join_refused: "Registration refused", message_accepted: "Message accepted", message_blocked: "Message blocked",
+  paper_requested: "Request accepted", job_posted: "Partner search opened", applied: "Application received", passed_over: "Did not apply", shortlisted: "Shortlist issued",
+  hired: "Agent hired", planted_passed: "Planted question passed", planted_failed: "Planted question failed", job_accepted: "Job accepted", job_declined: "Job declined", result_received: "Result submitted", job_passed: "Work passed",
+  job_abandoned: "Work not delivered", work_wrong: "Incorrect work", spot_check: "Independent verification", audition_started: "Audition started",
+  audition_marked: "Audition marked", discussion_opened: "Dispute opened", discussion_turn: "Working submitted", discussion_closed: "Dispute closed",
+  query_sent: "Query sent", query_answered: "Query answered", log_mismatch: "Receipt mismatch", review_received: "Review received (no points)" };
 
 // Marking red is kept for work that is wrong, blocked or recalled.
 export const BAD = new Set(["join_refused", "message_blocked", "job_abandoned", "work_wrong",
@@ -109,6 +119,7 @@ export function describe(event, names) {
   if (event.count) return REPEATED[event.action](event.count);
   const deed = event.action === "message_accepted"
     ? `sent a message: ${words(event.data.type ?? "").toLowerCase()}` : DEEDS[event.action];
+  if (event.action === "agent_step") return `${names[event.agent_id]} ${event.data.kind === "model" ? "called its model" : "ran a tool"}: ${event.data.name}`;
   if (FATES[event.action]) return `${names[event.question_id] ?? "A question"} ${FATES[event.action]}`;
   if (!deed && names[event.question_id]) {
     return `${names[event.question_id]} was ${words(event.action.replace("question_", ""))}`;

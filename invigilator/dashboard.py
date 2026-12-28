@@ -27,7 +27,7 @@ from invigilator.views import (
     StateView,
 )
 
-FIRST_EVENTS = 200
+FIRST_EVENTS = 600
 TREND_POINTS = 30
 
 
@@ -42,7 +42,7 @@ def state(store: Store, mode: str, after: int, paper_id: str = "") -> StateView:
         agents=[_agent(store, row) for row in store.all("SELECT * FROM agents ORDER BY joined")],
         papers=[PaperSummary(**{k: p[k] for k in PaperSummary.model_fields}) for p in papers],
         paper=_paper(store, chosen) if chosen else None,
-        events=store.events(after=after, limit=500), counts=_counts(store))
+        events=store.events(after=after, limit=1000), counts=_counts(store))
 
 
 def agent(store: Store, agent_id: str) -> dict:

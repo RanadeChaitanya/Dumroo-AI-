@@ -71,6 +71,6 @@
   ],
   "note": "Full papers use 2 planted questions, so a solver that is wrong 30% of the time gets past them in 46% of jobs. The other checks still compare its answers with the formula. The miss looks like chance: 4,000 fresh runs of the worst case, 60% wrong with 1 planted question, gave 60.5% against 60.0% in theory. With 200 runs, a 7-point target across nine cases was too tight.",
   "seed": 2026,
-  "ran_at": 1798407443231,
-  "commit": "a6f730c with changes"
+  "ran_at": 1798444574182,
+  "commit": "552dbc9 with changes"
 }

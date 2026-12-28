@@ -2,6 +2,7 @@
 
 Each agent is its own program. Subclasses say how to do the work; cheats can override any step.
 """
+import contextlib
 import json
 import logging
 import random
@@ -15,6 +16,7 @@ from typing import TypeVar
 import httpx
 from pydantic import BaseModel
 
+from agents import tools
 from invigilator import crypto, llm
 from invigilator.contracts import (
     SERVER,
@@ -28,6 +30,7 @@ from invigilator.contracts import (
     Receipt,
     ResultBody,
     Role,
+    Step,
 )
 from invigilator.db import now_ms
 
@@ -35,8 +38,14 @@ PROMPTS = Path(__file__).with_name("prompts")
 PROMPT_VERSION = "v2"
 POLL_SECONDS = {"replay": 0.2}  # other modes: once a second
 BLOCKED_SECONDS = 5
+ANSWER_SECONDS = 3  # how long to wait for another agent's answer
 GIVE_UP_SECONDS = 120
 MAX_RECEIPTS = 200
+
+DOING = {"setter": "Draft questions", "rewrite": "Rewrite questions",
+         "choose_partner": "Compare candidates", "solver": "Solve questions",
+         "syllabus": "Review questions", "discuss_solver": "Re-examine an answer",
+         "discuss_setter": "Re-examine an answer"}
 
 log = logging.getLogger("agent")
 Reply = TypeVar("Reply", bound=BaseModel)
@@ -62,16 +71,17 @@ class Agent:
     classes = [6, 7, 8, 9, 10]
     best_for = ""
     not_for = ""
+    toolkit: list[str] = []
 
     def __init__(self, name: str, client: httpx.Client, *, mode: str = "replay",
                  description: str = "", sleep: Callable[[float], None] = time.sleep):
         self.claim = CardClaim(
             name=name, role=self.role, description=description or self.description,
             skills=self.skills, classes=self.classes, best_for=self.best_for,
-            not_for=self.not_for, model=self.model)
+            not_for=self.not_for, model=self.model, tools=self.toolkit)
         self.client, self.mode, self.sleep = client, mode, sleep
         self.pause = POLL_SECONDS.get(mode, 1)
-        self.agent_id = ""
+        self.agent_id = self.job_id = ""  # the job of the message being handled
         self._key = crypto.new_private_key()  # stays in this process, never logged or saved
         self._run = secrets.token_urlsafe(16)  # lets the server notice a second copy of the key
         self._waiting: deque[dict] = deque()
@@ -198,10 +208,12 @@ class Agent:
         handler = {MessageType.JOB_OFFER: self.on_offer, MessageType.VERDICT: self.on_verdict,
                    MessageType.SHORTLIST: self.on_shortlist,
                    MessageType.DISCUSS: self.on_discuss,
+                   MessageType.QUERY: self.on_query,
                    MessageType.OPENING: self.on_opening}.get(message["type"])
         if handler is None:
             log.info("Received %s: %s", message["type"], message["body"])
             return
+        self.job_id = message["job_id"]
         try:
             handler(message["job_id"], message["body"])
         except (Refused, httpx.TransportError):
@@ -211,6 +223,35 @@ class Agent:
         except Exception:
             log.exception("Could not handle %s", message["type"])
             self.give_up(message["job_id"], "Something went wrong in my program")
+        finally:
+            self.job_id = ""
+
+    def step(self, step: Step) -> None:
+        """Tell the operator what this agent is doing. Work never depends on it getting through."""
+        if self.job_id:
+            with contextlib.suppress(Refused):
+                self._post("/api/messages", self.seal(
+                    MessageType.STEP, step.model_dump(), self.job_id))
+
+    def query(self, about: str, qids: list[str]) -> dict:
+        """Ask the agent on the other side of this job. No answer in time means carry on without."""
+        if not self.job_id:
+            return {}
+        try:
+            self._post("/api/messages", self.seal(
+                MessageType.QUERY, {"about": about, "qids": qids}, self.job_id))
+            for _ in range(int(ANSWER_SECONDS / self.pause)):
+                self.sleep(self.pause)
+                for message in self.poll():
+                    if (message["type"], message["job_id"]) == (MessageType.ANSWER, self.job_id):
+                        return message["body"]["values"]
+                    self._waiting.append(message)
+        except Refused as error:
+            log.info("No answer about %s (%s)", about, error.code)
+        return {}
+
+    def on_query(self, job_id: str, body: dict) -> None:
+        log.info("Ignored a query this agent cannot answer")
 
     def give_up(self, job_id: str, reason: str) -> None:
         """Say so when the work can't be done. Never hand in made-up work instead."""
@@ -232,7 +273,7 @@ class Agent:
         missing = [skill for skill in opening["skills"] if skill not in self.skills]
         if missing:
             return False, f"I do not do {', '.join(missing)}"
-        return True, f"I can do all {len(opening['skills'])} skills it needs"
+        return True, f"Proven in {', '.join(opening['skills'])}"
 
     def refuse(self, body: dict) -> str:
         """Why this agent turns a job down, or nothing. Saying no before accepting is free."""
@@ -276,6 +317,7 @@ class Agent:
     def discuss(self, body: dict) -> tuple[list[DiscussTurn], list[AiCall]]:
         reply, call = self.ask(f"discuss_{self.role}", {"questions": body["questions"]},
                                Discussed)
+        self.step(tools.compare_workings(body["questions"], reply.turns))
         return reply.turns, [call]
 
     def on_shortlist(self, job_id: str, body: dict) -> None:
@@ -283,6 +325,8 @@ class Agent:
 
     def ask(self, prompt: str, data: dict, schema: type[Reply]) -> tuple[Reply, AiCall]:
         """Outside text travels only inside `data`, never in the instructions."""
+        self.step(Step(kind="model", name=DOING.get(prompt.split("+")[0], prompt),
+                       detail=self.model))
         system = "\n".join((PROMPTS / f"{part}.txt").read_text(encoding="utf-8")
                            for part in prompt.split("+"))
         return llm.ask(system, json.dumps(data, ensure_ascii=False), schema, model=self.model,

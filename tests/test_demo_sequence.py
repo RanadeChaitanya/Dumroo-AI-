@@ -4,7 +4,7 @@ import time
 import pytest
 
 from attacks import common
-from invigilator.launcher import Session
+from invigilator.launcher import EVERYONE, Session
 
 OUTCOMES = {
     "impersonation": "blocked", "fake-reviews": "blocked", "fake-skills": "blocked",
@@ -25,7 +25,7 @@ def test_every_attack_is_in_the_sequence():
                          ids=["first", "second", "third"])
 def test_attacks_run_one_after_another_on_the_same_server(monkeypatch, names):
     monkeypatch.setenv("GEMINI_API_KEY", "")
-    with Session() as network:
+    with Session(EVERYONE) as network:  # the same agents as in the dashboard
         paper = network.operator.post("/api/papers")["paper_id"]
         deadline = time.monotonic() + 30
         while (status := network.operator.get("/api/state", paper=paper)["paper"]["status"]

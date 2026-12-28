@@ -1,6 +1,7 @@
 import { api } from "./api.js";
-import { bar, clock, describe, dot, el, entries, listed, plural, render, role, sentence, svg, together } from "./dom.js";
-import { gossip, hires, talks } from "./team.js";
+import * as activity from "./activity.js";
+import { badge, bar, clock, describe, el, entries, listed, plural, render, role, sentence, svg } from "./dom.js";
+import { hires, talks } from "./team.js";
 
 const MARKS = {
   approved: { label: "Correct", path: "M3 13 L9 20 L22 3" },
@@ -11,7 +12,7 @@ const MARKS = {
 };
 const SKILLS = ["percentages", "percentage change", "discounts and tax", "profit and loss", "simple interest"];
 const EXAMPLE = "5 questions for Class 7 on profit and loss and simple interest, all set at a school fair. Add a diagram to each one.";
-let box, desk, choosePaper, open = "", showAll = false, lastStatus = {};
+let box, desk, choosePaper, open = "", lastStatus = {};
 let asking = false;
 let spot = {}; // the spot check asked for here: paper, seq when it began, error
 
@@ -20,7 +21,7 @@ export function setup(section, onChoose) {
   const error = el("p", { class: "error", role: "alert" });
   const prompt = el("textarea", { id: "ask-prompt", rows: 4, maxlength: 600, placeholder: EXAMPLE });
   const left = el("p", { class: "left", "aria-live": "polite" });
-  const writeIt = el("button", { id: "write-brief", type: "button", class: "plain", onclick: write }, "Write the brief");
+  const writeIt = el("button", { id: "write-brief", type: "button", class: "plain", onclick: write }, "Draft the brief");
   const notes = el("textarea", { id: "ask-notes", rows: 2, maxlength: 300 });
   const skills = SKILLS.map((name) => el("input", { type: "checkbox", value: name, checked: true }));
   const schoolClass = el("select", { id: "ask-class" },
@@ -28,22 +29,21 @@ export function setup(section, onChoose) {
   const count = el("input", { id: "ask-count", type: "number", min: 1, max: 15, value: 10, required: true });
   const form = el("form", { class: "order panel", onsubmit: order },
     el("div", { class: "wish" },
-      el("label", { for: "ask-prompt" }, "Describe the paper you need"), prompt,
+      el("label", { for: "ask-prompt" }, "Request"), prompt,
       el("div", { class: "actions" }, writeIt,
         el("button", { type: "button", class: "quiet", onclick: () => { prompt.value = EXAMPLE; prompt.focus(); } }, "Use the example")), left),
-    el("fieldset", {}, el("legend", {}, "The brief agents will get"),
+    el("fieldset", {}, el("legend", {}, "Brief sent to the agents"),
       el("div", { class: "pair" }, el("label", { for: "ask-class" }, "Class"), schoolClass,
         el("label", { for: "ask-count" }, "Questions"), count),
       el("div", { class: "skills", role: "group", "aria-label": "Skills" }, skills.map((box, i) => el("label", { class: "check" }, box, sentence(SKILLS[i])))),
-      el("label", { for: "ask-notes" }, "Setting and style"), notes,
-      el("div", { class: "actions" }, el("button", { type: "submit" }, "Set a paper"),
-        el("p", { class: "hint" }, "Only agents that have proven every ticked skill can be hired."))), error);
+      el("label", { for: "ask-notes" }, "Context"), notes,
+      el("div", { class: "actions" }, el("button", { type: "submit" }, "Start the agents"))), error);
 
   // The AI only fills in the form. Nothing starts until a person sets the paper.
   async function write() {
     if (writeIt.hasAttribute("aria-disabled") || !prompt.value.trim()) return prompt.focus();
     writeIt.setAttribute("aria-disabled", "true");
-    writeIt.textContent = "Writing";
+    writeIt.textContent = "Drafting";
     error.textContent = left.textContent = "";
     try {
       const made = await api.post("/api/brief", { prompt: prompt.value }, 90000);
@@ -51,18 +51,18 @@ export function setup(section, onChoose) {
       count.value = made.count;
       notes.value = made.notes;
       for (const box of skills) box.checked = made.skills.includes(box.value);
-      left.textContent = made.left_out ? `Not possible: ${made.left_out}` : "Check the brief, then set the paper.";
+      left.textContent = made.left_out ? `Not possible: ${made.left_out}` : "Brief ready. Check it, then start.";
     } catch (problem) {
       error.textContent = problem.message;
     }
     writeIt.removeAttribute("aria-disabled");
-    writeIt.textContent = "Write the brief";
+    writeIt.textContent = "Draft the brief";
   }
 
   async function order(submit) {
     submit.preventDefault();
     const wanted = skills.filter((box) => box.checked).map((box) => box.value);
-    error.textContent = wanted.length ? "" : "Tick at least one skill.";
+    error.textContent = wanted.length ? "" : "Choose at least one skill.";
     if (!wanted.length) return;
     try {
       const made = await api.post("/api/papers", { school_class: Number(schoolClass.value), count: Number(count.value),
@@ -75,68 +75,55 @@ export function setup(section, onChoose) {
     }
   }
 
-  const again = el("button", { id: "new-paper", type: "button", onclick: () => { asking = !asking; show(desk); if (asking) prompt.focus(); } }, "New paper");
+  const again = el("button", { id: "new-paper", type: "button", onclick: () => { asking = !asking; show(desk); if (asking) prompt.focus(); } }, "New request");
+  const live = el("section", { "aria-label": "Agent activity" });
   box = {
     form, again,
+    ready: el("section", { class: "ready panel", "aria-label": "Agents online" }),
+    title: el("div", { class: "title" }),
     pick: el("div", { class: "pick" }),
-    track: el("section", { class: "track panel", "aria-label": "Progress of this paper" }),
-    register: el("aside", { class: "register", "aria-label": "Agents present" }),
-    sheet: el("div", {}),
-    team: el("div", {}),
-    side: el("aside", { class: "daybook", "aria-label": "Live feed", tabindex: "-1" }),
+    track: el("section", { class: "track panel", "aria-label": "Progress" }),
+    live, activity: activity.setup(live, () => show(desk)),
+    sheet: el("div", { class: "side", tabindex: "-1" }),
+    team: el("div", { class: "below" }),
   };
-  section.append(el("h1", { class: "sr" }, "Paper"), el("div", { class: "toolbar" }, again, box.pick), form, box.track,
-    el("div", { class: "desk" }, box.register, el("div", { class: "middle" }, box.sheet, box.team), box.side));
+  box.desk = el("div", { class: "desk" }, live, box.sheet);
+  section.append(el("h1", { class: "sr" }, "Workspace"), el("div", { class: "toolbar" }, box.title, box.pick, again), form, box.ready, box.track, box.desk, box.team);
 }
+
+const TONE = { released: "ok", failed: "bad", recalled: "bad" };
+const STATUS = { writing: "Drafting", checking: "In review", verifying: "Verifying", released: "Released", recalled: "Recalled", failed: "Not released" };
 
 export function show(state) {
   desk = state;
-  box.form.hidden = Boolean(state.paper) && !asking;
-  box.again.parentNode.hidden = !state.paper;
-  box.again.textContent = asking ? "Close" : "New paper";
-  render(box.register, state.agents, () => register(state.agents));
-  render(box.pick, state.papers, () => picker(state));
-  box.track.hidden = !state.paper;
-  render(box.track, [state.paper, spot, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () => state.paper
-    ? [el("ol", { class: "stages" }, stages(state).map(stage)), spotCheck(state)].filter(Boolean) : []);
-  const mine = state.paper ? state.events.filter((e) => e.paper_id === state.paper.paper_id) : [];
+  const { paper } = state;
+  box.form.hidden = Boolean(paper) && !asking;
+  for (const part of [box.again.parentNode, box.track, box.desk, box.team]) part.hidden = !paper;
+  box.again.textContent = asking ? "Close" : "New request";
+  box.ready.hidden = Boolean(paper);
+  if (!paper) return render(box.ready, state.agents, () => ready(state.agents.filter((a) => a.online)));
+  render(box.title, [paper.school_class, paper.skills, paper.status], () => [
+    el("strong", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status])]);
+  render(box.pick, [state.papers, paper.paper_id], () => picker(state));
+  render(box.track, [paper, spot, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () =>
+    [el("ol", { class: "stages" }, stages(state).map(stage)), spotCheck(state)].filter(Boolean));
+  activity.show(box.activity, state);
+  const mine = state.events.filter((e) => e.paper_id === paper.paper_id);
   render(box.team, mine.filter((e) => e.action === "hired" || e.action.startsWith("discussion")).map((e) => e.seq), () => {
-    const numbers = Object.fromEntries((state.paper?.questions ?? []).map((q) => [q.question_id, `Question ${q.position}`]));
+    const numbers = Object.fromEntries(paper.questions.map((q) => [q.question_id, `Question ${q.position}`]));
     return [hires(mine, state.names), talks(mine, state.names, numbers)].filter(Boolean);
   });
-  render(box.sheet, [state.paper, state.papers, open, spot, checks(state), state.agents.map((a) => a.status)], () => sheet(state));
-  if (state.paper) lastStatus[state.paper.paper_id] = state.paper.status;
-  if (!open) showBook();
+  if (!open) render(box.sheet, [paper, spot, checks(state), state.agents.map((a) => a.status)], () => sheet(state));
+  lastStatus[paper.paper_id] = paper.status;
 }
 
-function showBook() {
-  // Sample history never happened here. It is on each agent's own page, labelled.
-  const events = desk.events.filter((e) => e.origin === "live" && (showAll || !QUIET.has(e.action))).slice(-150);
-  render(box.side, [events, showAll], () => [
-    el("div", { class: "row" }, el("h2", {}, "Live feed"), el("a", { href: "#log" }, "Open the full log")),
-    el("label", { class: "check" },
-      el("input", { id: "show-all", type: "checkbox", checked: showAll,
-        onchange: (e) => { showAll = e.target.checked; showBook(); } }), "Include routine steps"),
-    events.length ? entries((showAll ? events : together(events)).toReversed(), desk.names, showAll ? describe : gossip)
-      : el("p", { class: "empty" }, "Nothing has happened yet. Set a paper to begin."),
-  ]);
-}
+const ready = (agents) => [el("h2", {}, "Agents online"), agents.length ? el("ul", {}, agents.map((a) => el("li", {},
+  el("a", { href: `#agents/${encodeURIComponent(a.agent_id)}` }, a.claim.name), el("span", { class: "score" }, el("span", { class: "sr" }, "Score "), String(a.proven.score)),
+  el("span", { class: "sub" }, `${role(a.claim.role)}, ${a.owner}`), bar(a.proven.score),
+  el("span", { class: "tools" }, a.claim.tools?.length ? a.claim.tools.map((t) => el("span", {}, t)) : ""))))
+  : el("p", { class: "empty" }, "None. Start the server with --with-agents.")];
 
-function register(all) {
-  // Suspended agents stay listed, because who was thrown out matters
-  const agents = all.filter((a) => a.online || a.status !== "active");
-  const away = all.length - agents.length;
-  return [el("h2", {}, "Agents present"),
-    away ? el("p", { class: "hint" }, `${away} more offline, listed under Agents.`) : "",
-    agents.length ? el("ul", {}, agents.map((agent) =>
-      el("li", { class: agent.status === "suspended" ? "out" : undefined },
-        el("a", { id: `reg-${agent.agent_id}`, href: `#agents/${encodeURIComponent(agent.agent_id)}` },
-          agent.claim.name),
-        el("span", { class: "score" }, el("span", { class: "sr" }, "Score "), String(agent.proven.score)),
-        bar(agent.proven.score),
-        el("span", { class: "sub" }, role(agent.claim.role)), dot(agent))))
-      : el("p", { class: "empty" }, "No agents are online. Start one to see it here.")];
-}
+const topics = (paper) => paper.skills.length === SKILLS.length ? "All skills" : sentence(listed(paper.skills));
 
 function mark(status, extra) {
   const { label, path } = MARKS[status];
@@ -149,14 +136,14 @@ function mark(status, extra) {
 }
 
 function question(q, extra) {
-  const answers = q.solver_answer ? `Key ${q.answer}, solver got ${q.solver_answer}` : `Key ${q.answer}, not solved yet`;
+  const answers = q.solver_answer ? `Key ${q.answer}. Solver ${q.solver_answer}` : `Key ${q.answer}. Not solved yet`;
   return el("li", { class: `q ${q.status}${open === q.question_id ? " open" : ""}` },
     mark(q.status, extra),
     el("button", { id: `q-${q.question_id}`, class: "ask", type: "button",
       "aria-pressed": String(open === q.question_id), onclick: () => openHistory(q) },
       el("span", { class: "no" }, `${q.position}.`), el("span", { class: "text" }, q.text)),
     el("span", { class: "marks" }, `[${q.marks}]`),
-    el("p", { class: "key" }, answers, q.note ? el("span", { class: "note" }, q.note) : null));
+    el("p", { class: "key" }, answers, q.note && q.note !== "disputed" ? el("span", { class: "note" }, q.note) : null));
 }
 
 // Everything the log says about the check after release, oldest first.
@@ -229,10 +216,10 @@ function spotCheck(state) {
   const busy = mine.seq !== undefined && !mine.error && !(checked && last.seq > mine.seq);
   return el("div", { class: "spot" },
     el("button", { id: "spot-check", type: "button", class: "plain", "aria-disabled": busy ? "true" : undefined,
-      onclick: () => busy || startSpotCheck(paper.paper_id) }, busy ? "Checking" : checked ? "Check it again" : "Check it now"),
-    el("p", {}, busy ? "An agent that never worked on this paper is solving it again."
-      : checked ? `${last.agent_id ? `Last checked by ${names[last.agent_id] ?? last.agent_id}. ` : ""}${last.reason}.`
-        : "No outsider has solved this paper yet. It will be checked as soon as one is free."),
+      onclick: () => busy || startSpotCheck(paper.paper_id) }, busy ? "Verifying" : checked ? "Verify again" : "Verify now"),
+    el("p", {}, busy ? "An outside solver is working on it."
+      : checked ? `${last.agent_id ? `${names[last.agent_id] ?? last.agent_id}: ` : ""}${last.reason}`
+        : "Not verified yet. Waiting for a free outside solver."),
     mine.error ? el("p", { class: "error", role: "alert" }, mine.error) : null);
 }
 
@@ -262,7 +249,7 @@ function stamp(paper) {
 
 function picker({ papers, paper }) {
   if (papers.length < 2) return [];
-  return [el("label", { for: "pick" }, "Showing"),
+  return [el("label", { for: "pick", class: "sr" }, "Paper"),
     el("select", { id: "pick", onchange: (e) => { open = ""; choosePaper(e.target.value); } },
       papers.map((p) => el("option", { value: p.paper_id, selected: p.paper_id === paper.paper_id },
         `Class ${p.school_class} ${p.topic}, ${clock(p.created)}, ${p.status}`)))];
@@ -278,7 +265,8 @@ function stages({ paper, events, names, agents }) {
   const solved = live.filter((q) => q.solver_answer).length;
   const allSolved = n > 0 && solved === n;
   const suits = n > 0 && !live.some((q) => q.status === "pending");
-  const check = log.findLast((e) => e.action === "spot_check");
+  const last = log.findLast((e) => e.action === "spot_check");
+  const check = last && !last.reason.startsWith("Not finished");
   const outsider = log.findLast((e) => e.action === "hired" && e.data.purpose);
   const over = paper.status === "failed";
   const out = paper.status === "released";
@@ -290,15 +278,15 @@ function stages({ paper, events, names, agents }) {
   const cheat = (id) => paper.status === "recalled" && agents.find((a) => a.agent_id === id)?.status === "suspended";
   const partner = (id, done, doing) => done ? "done" : id && doing && !missing ? "busy" : "wait";
   const list = [
-    { title: "Setter writes", who: name(paper.team.setter), tone: missing ? "busy" : "done",
+    { title: "Draft", who: name(paper.team.setter), tone: missing ? "busy" : "done",
       now: missing ? (n ? "Rewriting" : "Writing") : plural(n, "question") },
-    { title: "Solver answers", who: split || name(paper.team.solver), tone: partner(paper.team.solver, allSolved, true),
-      now: allSolved ? `${n} solved, key hidden` : missing || !paper.team.solver ? "Not started" : "Solving" },
-    { title: "Syllabus check", who: name(paper.team.syllabus), tone: partner(paper.team.syllabus, suits, true),
+    { title: "Blind solve", who: split || name(paper.team.solver), tone: partner(paper.team.solver, allSolved, true),
+      now: allSolved ? `${n} solved` : missing || !paper.team.solver ? "Not started" : "Solving" },
+    { title: "Syllabus review", who: name(paper.team.syllabus), tone: partner(paper.team.syllabus, suits, true),
       now: suits ? `Suits Class ${paper.school_class}` : missing || !paper.team.syllabus ? "Not started" : "Checking" },
-    { title: "Outside check", who: name(outsider?.agent_id),
+    { title: "Independent verification", who: name(outsider?.agent_id),
       tone: paper.status === "verifying" || held ? "busy" : out && check ? "done" : "wait",
-      now: held ? "An answer is in doubt" : paper.status === "verifying" ? (outsider ? "Solving it all again" : "Waiting for a trusted outsider") : out ? (check ? "Every key agrees" : "When someone is free") : paper.status === "recalled" ? "After the rewrite" : "Not started" },
+      now: held ? "An answer is in doubt" : paper.status === "verifying" ? (outsider ? "Solving again" : "Waiting for a verifier") : out ? (check ? "Every key confirmed" : last ? "Not verified yet" : "Queued") : paper.status === "recalled" ? "After the rewrite" : "Not started" },
     { title: "Release", who: "", tone: out && !held ? "done" : over || paper.status === "recalled" ? "bad" : "wait",
       now: over ? "Not released" : paper.status === "recalled" ? "Recalled" : held && out ? "In doubt" : out ? "Approved" : "Not yet" },
   ];
@@ -312,14 +300,10 @@ const SIGNS = { done: "M5 10.5 L8.5 14 L15 6.5", bad: "M6 6 L14 14 M14 6 L6 14" 
 const stage = ({ title, who, now, tone }) => el("li", { class: tone },
   svg("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("circle", { cx: 10, cy: 10, r: 9 }),
     ...(SIGNS[tone] ? [svg("path", { d: SIGNS[tone] })] : [])),
-  el("h2", {}, title), el("p", { class: "now" }, now), el("p", { class: "who" }, who || "\u00a0"));
+  el("div", {}, el("h2", {}, title), el("p", { class: "now" }, now), who ? el("p", { class: "who" }, who) : null));
 
 function sheet(state) {
   const { paper } = state;
-  if (!paper) {
-    return el("div", { class: "sheet blank" }, el("h2", {}, "No paper yet"),
-      el("p", {}, "Describe a paper above, or fill in the brief yourself. The agents will find each other and start work."));
-  }
   const live = paper.questions.filter((q) => q.status !== "replaced");
   const total = live.reduce((sum, q) => sum + q.marks, 0);
   const again = new Set(checks(state).filter((e) => e.action === "question_reinstated").map((e) => e.question_id));
@@ -331,10 +315,9 @@ function sheet(state) {
       stamp(paper),
       el("header", {},
         el("h2", {}, `Class ${paper.school_class} Mathematics`),
-        el("p", {}, `${paper.skills.length === SKILLS.length ? sentence(paper.topic) : sentence(listed(paper.skills))}${live.length ? `, ${total} marks` : ""}`),
-        paper.notes ? el("p", { class: "asked" }, `Asked for: ${paper.notes}`) : null),
+        el("p", {}, `${paper.count} questions${live.length ? `, ${total} marks` : ""}`)),
       live.length ? null : el("p", { class: "waiting" }, paper.status === "failed"
-        ? "This paper could not be finished, so it was not released." : `The setter is writing ${plural(paper.count, "question")}.`),
+        ? "This paper could not be finished, so it was not released." : `Drafting ${plural(paper.count, "question")}.`),
       slip(state),
       el("ol", { class: "questions" }, paper.questions.map((q) => question(q, extra(q))))),
   ].filter(Boolean);
@@ -343,12 +326,12 @@ function sheet(state) {
 async function openHistory(q) {
   open = q.question_id;
   show(desk);
-  const side = (data, ...children) => render(box.side, data, () => [
-    el("div", { class: "row" }, el("h2", {}, `Question ${q.position} history`),
-      el("button", { id: "close-history", class: "quiet", type: "button", onclick: closeHistory }, "Close")),
-    ...children]);
+  const side = (data, ...children) => render(box.sheet, data, () => [
+    el("div", { class: "history panel" }, el("div", { class: "row" }, el("h2", {}, `Question ${q.position}`),
+      el("button", { id: "close-history", class: "quiet", type: "button", onclick: closeHistory }, "Back to the paper")),
+      el("p", { class: "text" }, q.text), ...children)]);
   side([q.question_id, "loading"], el("p", { class: "empty" }, "Loading."));
-  box.side.focus();
+  box.sheet.focus();
   try {
     const trace = await api.trace(q.question_id);
     if (open !== q.question_id) return; // another question was opened meanwhile
@@ -365,11 +348,8 @@ function closeHistory() {
   document.getElementById(`q-${last}`)?.focus();
 }
 
-// The feed keeps what agents do with each other. The rest is one tick away.
-const QUIET = new Set(["message_accepted", "job_accepted", "shortlisted", "planted_passed", "job_passed", "discussion_opened"]);
-
 // A question's log, told in the order it happened. Routine messages are left out.
-const ROUTINE = new Set(["message_accepted", "job_accepted", "shortlisted", "job_passed"]);
+const ROUTINE = new Set(["message_accepted", "job_accepted", "shortlisted", "job_passed", "job_posted", "applied", "passed_over"]);
 const WORK = {
   setter: "wrote it, with an answer and a formula",
   solver: "solved it from the wording, without seeing the key",
@@ -390,7 +370,7 @@ function tell(event, names) {
 
 const PURPOSE = { setter: "Wrote questions", rewrite: "Rewrote questions", choose_partner: "Chose a partner",
   solver: "Solved questions", discuss_solver: "Discussed an answer", discuss_setter: "Discussed an answer", syllabus: "Checked the syllabus" };
-const purpose = (version) => PURPOSE[version.replace(/-[^-]*$/, "")] ?? version;
+const purpose = (version) => PURPOSE[version.replace(/(\+brief)?-[^-]*$/, "")] ?? version;
 
 function historyOf({ question: q, events, ai_calls: calls }) {
   return [
@@ -398,8 +378,8 @@ function historyOf({ question: q, events, ai_calls: calls }) {
       el("dt", {}, "Formula"), el("dd", {}, q.formula),
       el("dt", {}, "Setter's answer"), el("dd", {}, q.answer),
       el("dt", {}, "Solver's answer"), el("dd", {}, q.solver_answer || "None yet")),
-    entries(events.filter((e) => !ROUTINE.has(e.action)), desk.names, tell),
-    el("h3", {}, "AI calls, as reported by the agents"),
+    entries(events.filter((e) => !ROUTINE.has(e.action) && e.data.kind !== "model"), desk.names, tell),
+    el("h3", {}, "Model calls, as reported by the agents"),
     calls.length ? el("ul", { class: "calls" }, calls.map((c) =>
       el("li", {}, el("strong", {}, desk.names[c.agent_id] ?? c.agent_id),
         ...(c.mode === "scripted" ? [el("span", {}, "Followed a script, no AI used")] : [

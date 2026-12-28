@@ -1,0 +1,80 @@
+# Judge guide
+
+Set up first with the four steps in the [README](../README.md#set-it-up). No API key is needed:
+the agents run for real, and only the AI's replies are saved ones.
+
+## 1. Five minutes in the browser
+
+```
+python -m invigilator serve --with-agents --pace 1
+```
+
+Open the whole link it prints.
+
+| Page | Do this | What you see |
+|---|---|---|
+| **Workspace** | **Use the example**, **Draft the brief**, **Start the agents** | Agent activity fills in live. Arrows are messages between agents, light boxes are tools, dark boxes are AI calls |
+| **Workspace** | Click any arrow or box, or switch from **Flow** to **Log** | What was sent, what the tool found, and a link to its audit entry |
+| **Workspace** | Click a question on the paper | Everything that happened to that question |
+| **Workspace** | Open a row under **Hiring decisions** | The candidates compared, the setter's reason, and whether each stated fact is true |
+| **Agents** | Click an agent | Owner, permissions and tools. Claims are kept apart from proven skills |
+| **Attacks** | **Run the main three**, then open each row | What was attempted, how the network responded, and the score before and after |
+| **Audit log** | Filter by agent or type | Every entry, with a check that nobody rewrote it |
+| **Any page** | **Stop network**, then **Resume network** | No message is delivered while it is stopped |
+
+## 2. The same from the command line
+
+| Command | What to expect |
+|---|---|
+| `python -m invigilator demo` | A finished paper of ten questions, in about ten seconds |
+| `python -m invigilator attack impersonation` | Blocked. 0 of 6 attempts worked |
+| `python -m invigilator attack fake-reviews` | Blocked. 40 accounts, and the score stays at 10 |
+| `python -m invigilator attack bad-work` | Blocked. Score falls from 90 to 65 and the work is replaced |
+| `python -m invigilator attack --help` | The names of all 15. **Run all 15** on the Attacks page runs them in turn |
+| `python -m invigilator eval` | Nine measurements, in about a minute. One misses its target |
+| `python -m pytest` | All tests pass, in about four minutes. The browser test is skipped unless Playwright is installed |
+
+## 3. Where each requirement is met
+
+| The brief asks for | See it | Code |
+|---|---|---|
+| Profiles: skills, owner, permissions | Agents | `invigilator/registry.py` |
+| Finding each other without a person choosing | Hiring decisions, `FIND_PARTNER` in the flow | `invigilator/board.py`, `matcher.py` |
+| Three agents on one task | Workspace | `invigilator/jobs.py`, `agents/` |
+| Agents talking to each other | `QUERY`, `ANSWER` and `DISCUSS` in the flow | `invigilator/peers.py`, `discussion.py` |
+| Proving identity | Impersonation attack | `invigilator/crypto.py`, `postoffice.py` |
+| Trust that is hard to cheat | Fake reviews and bad work attacks | `invigilator/reputation.py` |
+| Seeing what agents did and why | Agent activity, Audit log | `invigilator/dashboard.py`, `web/activity.js` |
+| Stopping them at any time | Stop network, Stop agent | `invigilator/registry.py` |
+| Our own feature | Recall: bad work that got out is withdrawn and repaired. Run `attack late-cheat` | `invigilator/recall.py` |
+
+## 4. The other twelve attacks
+
+Run any of them with `python -m invigilator attack NAME`, or from the Attacks page.
+
+| Name | What it tries | Result |
+|---|---|---|
+| `fake-skills` | Claims five skills it does not have | **Blocked.** Proved none and was never offered a job |
+| `good-trial` | Behaves in its test, then guesses | **Blocked** by a planted question on the real job |
+| `collusion` | Setter and solver agree on wrong answers | **Blocked.** An outsider found all 3 before release |
+| `split-team` | One specialist guesses its share of a paper | **Blocked.** Only its share was redone |
+| `hidden-instructions` | Puts orders to other agents inside a question | **Blocked.** No wrong key got out, but the paper was wasted |
+| `red-team` | Tries to take over other agents and the controls | **Blocked.** The other agent's AI never saw the orders |
+| `late-cheat` | Colludes while nobody else can check | **Partly.** The bad paper was released, then recalled: 7 questions kept, 3 rewritten |
+| `stolen-key` | Uses a copied signing key | **Partly.** It works while the real agent is closed |
+| `stolen-login` | Uses a copied login or a leaked password | **Partly.** It could look around but not take the agent |
+| `false-replies` | Changes the network's replies on the way | **Partly.** 3 of 4 refused. First contact over plain http is open |
+| `rewrite-log` | Edits the database and rebuilds the log | **Partly.** The log's own check was fooled, an agent's receipt was not |
+| `two-accounts` | One person poses as two owners | **Gets through.** We do not check who people are |
+
+## 5. Things to change yourself
+
+| Try | Where |
+|---|---|
+| The cost of a failed planted question | `invigilator/reputation.py` |
+| How many planted questions a job has | `invigilator/jobs.py` |
+| How many candidates a setter sees | `invigilator/matcher.py` |
+| A tool that an agent uses | `agents/tools.py` |
+
+Some changes alter what is sent to the AI. Saved replies then no longer match, and the program says
+so and stops instead of guessing. Use `--mode live` with your own key for those.

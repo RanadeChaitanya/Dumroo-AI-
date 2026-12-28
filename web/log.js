@@ -1,15 +1,16 @@
 import { api } from "./api.js";
-import { BAD, badge, clock, describe, el, facts, ledger, plural, render, role, sentence, toggler, words } from "./dom.js";
+import { BAD, badge, clock, describe, el, EVENTS, facts, ledger, plural, render, role, sentence, toggler, words } from "./dom.js";
 
 // The audit log: every event and AI call, newest first.
-const HEADINGS = [{ text: "What happened" }, { text: "Why" , minor: true }, { text: "Points" }, { text: "Time" }];
+const HEADINGS = [{ text: "Event" }, { text: "Agent" }, { text: "Detail", minor: true }, { text: "Score" }, { text: "Time" }];
 const KINDS = {
-  hiring: ["Hiring", ["paper_requested", "job_posted", "applied", "passed_over", "shortlisted", "hired", "job_accepted", "job_declined"]],
-  talk: ["Discussions", ["discussion_opened", "discussion_turn", "discussion_closed"]],
-  checks: ["Work and checks", ["audition_started", "audition_marked", "result_received", "question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "planted_passed", "planted_failed", "spot_check", "job_passed", "work_wrong", "job_abandoned", "work_recalled", "paper_released", "paper_failed", "paper_recalled"]],
+  hiring: ["Discovery and hiring", ["paper_requested", "job_posted", "applied", "passed_over", "shortlisted", "hired", "job_accepted", "job_declined"]],
+  talk: ["Agent to agent", ["query_sent", "query_answered", "discussion_opened", "discussion_turn", "discussion_closed"]],
+  tools: ["Agent steps", ["agent_step"]],
+  checks: ["Results and checks", ["audition_started", "audition_marked", "result_received", "question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "planted_passed", "planted_failed", "spot_check", "job_passed", "work_wrong", "job_abandoned", "work_recalled", "paper_released", "paper_failed", "paper_recalled"]],
   identity: ["Identity and messages", ["joined", "join_refused", "message_accepted", "message_blocked", "review_received", "agent_suspended", "owner_joined", "owner_signed_in", "login_refused", "login_changed", "key_replaced", "log_mismatch"]],
-  people: ["Stops and resumes", ["agent_stopped", "agent_resumed", "agent_suspended", "network_stopped", "network_resumed"]],
-  ai: ["AI calls", []],
+  people: ["Operator actions", ["agent_stopped", "agent_resumed", "agent_suspended", "network_stopped", "network_resumed"]],
+  ai: ["Model calls", []],
 };
 const ROUTINE = new Set(["message_accepted", "job_accepted"]);
 const PAGE = 100;
@@ -24,8 +25,8 @@ export function setup(section) {
   health = el("div", { class: "health" });
   box = el("div", {});
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Audit log"),
-    el("p", {}, "Everything the network accepted, refused, checked or decided. Entries are never edited or deleted.")),
-  el("div", { class: "actions" }, el("button", { id: "log-save", type: "button", class: "plain", onclick: download }, "Download these entries"))),
+    el("p", {}, "Append-only and hash-chained.")),
+  el("div", { class: "actions" }, el("button", { id: "log-save", type: "button", class: "plain", onclick: download }, "Export JSONL"))),
   health, controls, box);
 }
 
@@ -75,18 +76,21 @@ async function check() {
   const holders = Object.values(found.holders);
   const against = holders.filter((h) => !h.fits).length;
   render(health, found, () => [
-    found.first_bad || against ? badge("bad", "Tampered with") : badge("ok", "Not tampered with"),
+    found.first_bad || against ? badge("bad", "Integrity failed") : badge("ok", "Integrity verified"),
     el("p", {}, found.first_bad ? `Entry ${found.first_bad} was changed or removed after it was written.`
       : against ? `${plural(against, "agent")} ${against === 1 ? "holds a signed receipt" : "hold signed receipts"} that this log contradicts.`
-      : `All ${plural(found.events, "entry").replace("entrys", "entries")} are as they were written.`),
-    el("button", { id: "log-check", type: "button", class: "quiet", onclick: check }, "Check again"),
+      : `${plural(found.events, "entry").replace("entrys", "entries")}, hash chain intact.`),
+    el("button", { id: "log-check", type: "button", class: "quiet", onclick: check }, "Recheck"),
     el("p", { class: "hint" }, holders.length && !against
-      ? `${plural(holders.length, "agent")} ${holders.length === 1 ? "keeps" : "keep"} signed receipts of this log, and they all match. Rewriting it would contradict them.`
+      ? `${plural(holders.length, "agent")} ${holders.length === 1 ? "holds" : "hold"} matching signed receipts.`
       : holders.length ? "" : "No agent holds a receipt yet, so a complete rewrite would go unnoticed.")]);
 }
 
 const what = (row) => row.call ? `${state.names[row.call.agent_id] ?? row.call.agent_id} ${row.call.mode === "scripted" ? "followed a script, no AI" : "asked the AI"}`
   : describe(row.event, state.names);
+const label = ({ call, event }) => call ? (call.mode === "scripted" ? "Script run" : "Model call")
+  : event.action === "agent_step" ? `${event.data.kind === "model" ? "Model step" : "Tool"}: ${event.data.name}`
+  : EVENTS[event.action] ?? sentence(words(event.action));
 const why = (row) => row.call ? row.call.error || (row.call.mode === "scripted" ? "" : `${row.call.model}, ${(row.call.latency_ms / 1000).toFixed(1)} seconds, ${row.call.tokens_in + row.call.tokens_out} tokens`)
   : row.event.reason;
 const isBad = (row) => row.call ? Boolean(row.call.error) : BAD.has(row.event.action);
@@ -125,7 +129,7 @@ function draw() {
     choice("paper", "Paper", "All papers", state.papers.map((p, i) => [p.paper_id, `Paper ${state.papers.length - i}, ${clock(p.created)}`])),
     choice("kind", "Type", "All types", Object.entries(KINDS).map(([key, [text]]) => [key, text])),
     choice("result", "Result", "Any result", [["bad", "Problems only"], ["points", "Changed a score"]]),
-    el("label", { class: "check" }, el("input", { id: "log-routine", type: "checkbox", checked: filter.routine, onchange: (e) => set({ routine: e.target.checked }) }), "Routine messages and sample history")]);
+    el("label", { class: "check" }, el("input", { id: "log-routine", type: "checkbox", checked: filter.routine, onchange: (e) => set({ routine: e.target.checked }) }), "Routine entries and sample history")]);
   const found = rows.filter(matches);
   const at = target ? found.findIndex((r) => r.id === target) : -1;
   if (at >= limit) limit = at + PAGE;
@@ -146,7 +150,7 @@ function draw() {
 const line = (row) => ({
   id: row.id,
   tone: isBad(row) ? "bad" : row.call ? "ai" : "",
-  cells: [what(row), why(row), row.change ? el("span", { class: `points ${row.change < 0 ? "loss" : ""}` }, row.change > 0 ? `+${row.change}` : String(row.change)) : "",
+  cells: [label(row), state.names[(row.event ?? row.call).agent_id] ?? "Coordinator", why(row), row.change ? el("span", { class: `points ${row.change < 0 ? "loss" : ""}` }, row.change > 0 ? `+${row.change}` : String(row.change)) : "",
     el("time", { datetime: new Date(row.time).toISOString() }, clock(row.time))],
   detail: () => detail(row),
 });
@@ -169,8 +173,8 @@ function detail(row) {
   const link = event ? facts([["This entry's link", row.hash], ["Built on", previous?.hash ?? "Nothing, this is the first entry"]]) : null;
   const only = (id, text) => id ? el("button", { type: "button", class: "plain", onclick: () => set({ search: id, agent: "", paper: "", kind: "", result: "", routine: true }) }, text) : null;
   return el("div", { class: "result" },
-    el("div", { class: "two" }, about, more.length ? el("div", {}, el("h3", {}, event ? "Recorded with it" : "As reported by the agent"), facts(more)) : null),
-    link ? el("details", { class: "links" }, el("summary", {}, "Tamper check"), el("p", { class: "hint" }, "Each link is made from this entry and the link before it, so changing any entry breaks every later link."), link) : null,
+    el("div", { class: "two" }, about, more.length ? el("div", {}, el("h3", {}, event ? "Payload" : "As reported by the agent"), facts(more)) : null),
+    link ? el("details", { class: "links" }, el("summary", {}, "Hash chain"), el("p", { class: "hint" }, "Each link is made from this entry and the link before it, so changing any entry breaks every later link."), link) : null,
     el("div", { class: "actions" }, only(job, "Show this whole job"), only(question, "Show this question")));
 }
 

@@ -3,7 +3,7 @@
     pip install httpx cryptography
     python starter_agent.py --url http://127.0.0.1:8000 --name "My Solver"
 
-It prints a code. Sign in on the network's "Bring your agent" page and approve that code. Your
+It prints a code. Sign in on the network's "Connect an agent" page and approve that code. Your
 prompt, your AI key and your code never leave this computer: the network sees only the answers.
 
 From another computer, add --cert with the certificate file from the person who runs the network.

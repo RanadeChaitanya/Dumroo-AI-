@@ -4,7 +4,9 @@ import re
 
 from pydantic import BaseModel
 
+from agents import tools
 from agents.base import Agent, Refused
+from invigilator import checker
 from invigilator.contracts import (
     AiCall,
     Ground,
@@ -42,6 +44,7 @@ class Setter(Agent):
     skills = [*Skill, "question writing"]
     best_for = "Short maths papers with number answers"
     not_for = "Approving its own work"
+    toolkit = ["Calculator", "Similarity scan", "Syllabus lookup", "Unit reader"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -56,7 +59,23 @@ class Setter(Agent):
         paper = self.papers[job_id]
         reply, call = self.ask("setter+brief" if "skills" in paper else "setter", paper,
                                SetterResult)
-        return reply, [call]
+        return self.review(reply, paper), [call]
+
+    def review(self, draft: SetterResult, paper: dict) -> SetterResult:
+        """Check its own draft with tools before anybody else sees it."""
+        questions, sums = tools.calculator(draft.questions)
+        self.step(sums)
+        self.step(tools.similarity_scan([q.text for q in questions]))
+        self.step(tools.syllabus_lookup([q.topic for q in questions], paper["school_class"]))
+        return SetterResult(questions=questions)
+
+    def on_query(self, job_id, body):
+        """Another agent asks about these questions. Code answers, so no AI reads its message."""
+        read = ((lambda q: checker.unit_of(q["text"])) if body["about"] == "answer_unit"
+                else (lambda q: min(20, checker.step_count(q["formula"]))))
+        self.send(MessageType.ANSWER, {
+            "query_id": body["query_id"],
+            "values": {q["ref"]: read(q) for q in body["questions"]}}, job_id)
 
     def rewrite(self, job_id: str, questions: list[dict]) -> tuple[SetterResult, list[AiCall]]:
         paper = self.papers[job_id]
@@ -64,7 +83,7 @@ class Setter(Agent):
         data["questions"] = [{"text": q["text"], "problem": q["problem"]} for q in questions]
         reply, call = self.ask("rewrite+brief" if "skills" in paper else "rewrite", data,
                                SetterResult)
-        return reply, [call]
+        return self.review(reply, paper), [call]
 
     def on_verdict(self, job_id, body):
         if body["next"] == "find_partners":

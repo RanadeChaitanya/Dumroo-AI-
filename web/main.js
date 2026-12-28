@@ -7,9 +7,9 @@ import * as log from "./log.js";
 import * as evidence from "./evidence.js";
 
 const VIEWS = { paper, agents, attacks, log, evidence };
-const TITLES = { log: "Audit log" };
-const MODES = { live: "Live AI", record: "Recording AI replies", replay: "Saved AI replies" };
-const POLL_MS = 1000;
+const TITLES = { paper: "Workspace", log: "Audit log", evidence: "Evaluation" };
+const MODES = { live: "Live AI", record: "Recording", replay: "Replay mode" };
+const POLL_MS = 1000, BUSY_MS = 400; // faster while agents are working
 const $ = (id) => document.getElementById(id);
 
 let state = null, events = [], lastSeq = 0, paperId = "", trouble = null, timer = 0, turn = 0, shown = false;
@@ -49,10 +49,10 @@ function notices() {
   }
   if (state?.paused) {
     list.push(el("div", { class: "notice paused" },
-      el("p", {}, "Everything is stopped. No messages are delivered and no work can start."),
+      el("p", {}, "Network stopped. No messages or work."),
       el("button", { id: "resume-all", type: "button", onclick: () => ask({
         title: "Resume the network?", help: "Agents can send messages and take work again. Anyone you stopped one by one stays stopped.",
-        go: "Resume everything", path: "/api/resume" }) }, "Resume everything")));
+        go: "Resume network", path: "/api/resume" }) }, "Resume network")));
   }
   return list;
 }
@@ -75,7 +75,7 @@ async function poll() {
   }
   draw();
   // A wrong token stays wrong, so wait for a new link instead of asking again.
-  if (!document.hidden && !sample && trouble?.code !== "token") timer = setTimeout(poll, POLL_MS);
+  if (!document.hidden && !sample && trouble?.code !== "token") timer = setTimeout(poll, state?.agents.some((a) => a.working) ? BUSY_MS : POLL_MS);
 }
 
 let action = null;
@@ -103,8 +103,8 @@ $("ask").querySelector("form").addEventListener("submit", async (submit) => {
 });
 $("ask-cancel").addEventListener("click", () => $("ask").close());
 $("stop-all").addEventListener("click", () => ask({
-  title: "Stop everything?", help: "No messages will be delivered and no work can start until you resume.",
-  go: "Stop everything", path: "/api/stop" }));
+  title: "Stop the network?", help: "No messages will be delivered and no work can start until you resume.",
+  go: "Stop network", path: "/api/stop" }));
 
 paper.setup($("view-paper"), (id) => {
   paperId = id;

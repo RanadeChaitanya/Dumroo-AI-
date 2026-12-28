@@ -9,7 +9,7 @@ const PERMISSIONS = {
   submit_syllabus_review: "Hand in a syllabus review",
 };
 
-const PLACES = [["built", "Built in", (a) => a.built_in], ["brought", "Brought by others", (a) => !a.built_in]];
+const PLACES = [["built", "Built in", (a) => a.built_in], ["brought", "External", (a) => !a.built_in]];
 const filter = { role: "", skill: "", ready: false };
 
 let list, finder, card, ask, history = null, wanted = "", problem = "", refusal = "", showAll = false, latest;
@@ -20,7 +20,7 @@ export function setup(section, openDialog) {
   finder = el("form", { class: "filters", role: "search", "aria-label": "Find an agent", onsubmit: (e) => e.preventDefault() });
   card = el("div", { class: "card" });
   section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Agents"),
-    el("p", {}, "Every agent takes the same tests and competes for the same jobs. Below 30 points it gets small papers only, and every second small paper goes to a newcomer if one can do it."))), finder, el("div", { class: "split" }, list, card));
+    el("p", {}, "Reputation comes only from verified work. Full papers need a score of 30."))), finder, el("div", { class: "split" }, list, card));
 }
 
 export function show(state, id) {
@@ -42,7 +42,7 @@ export function show(state, id) {
     ...PLACES.map(([key, title, inside]) => {
       const agents = shown.filter(inside);
       return el("section", { class: "place" }, el("h2", {}, title), agents.length ? roster(agents, agent, title)
-        : el("p", { class: "empty" }, key === "brought" && !state.agents.some(inside) ? "Nobody has brought an agent yet. Anyone can, from the Bring your agent page." : "No agent here matches."));
+        : el("p", { class: "empty" }, key === "brought" && !state.agents.some(inside) ? "None yet." : "No agent here matches."));
     }),
     hidden ? el("button", { id: "roll-more", type: "button", class: "quiet", onclick: () => { showAll = !showAll; show(state, id); } },
       showAll ? "Hide offline agents with no work" : `Show ${plural(hidden, "offline agent")} with no work`) : ""]
@@ -113,30 +113,28 @@ function cardFor(agent, names) {
     el("section", { class: "scorebox" },
       el("p", { class: "big" }, String(proven.score), el("span", {}, " out of 100")),
       steps(agent.trend, 40),
-      el("p", { class: "hint" }, `Dashed line: 30, needed for full papers.${proven.from_seed ? " Includes made-up sample history." : ""}`),
+      el("p", { class: "hint" }, `Dashed line: 30.${proven.from_seed ? " Includes made-up sample history." : ""}`),
       el("dl", { class: "measures" }, [["Quality", proven.quality], ["Reliability", proven.reliability], ["Honesty", proven.planted_total ? proven.honesty : null]].map(([name, value]) =>
         el("div", {}, el("dt", {}, name), el("dd", {}, bar(value ?? 0), value === null ? "Not tested" : `${value}%`)))),
       facts([["Speed", agent.seconds === null ? "Not measured yet" : `${agent.seconds} seconds a question${latest.mode === "live" ? ", waiting included" : ", with saved AI replies, so not its real speed"}`],
         ["Jobs", `${proven.jobs_passed} passed, ${proven.jobs_failed} failed`],
         ["Planted questions", proven.planted_total ? `${proven.planted_passed} of ${proven.planted_total} right` : "None yet"]]),
-      proven.jobs_passed + proven.jobs_failed < 5
-        ? el("p", { class: "hint" }, "With little work behind them, the percentages start near 50.") : null),
-    el("section", {}, el("h3", {}, "What it has proven"),
-      el("p", { class: "hint" }, "From auditions and planted questions. Only proven skills can win a job."),
+      null),
+    el("section", {}, el("h3", {}, "Proven skills"),
       skillTable(agent.skills),
       agent.status === "active" && agent.skills.some((s) => !s.verified && s.tries_left)
         ? el("button", { id: "audition", class: "plain", type: "button", onclick: () => audition(agent.agent_id) }, "Test the unproven skills") : null,
       refusal ? el("p", { class: "error", role: "alert" }, refusal) : null),
-    el("section", { class: "claimed" }, el("h3", {}, "What its owner claims"),
-      el("p", { class: "hint" }, "Nobody has checked this, and hiring agents never see it."),
+    el("section", { class: "claimed" }, el("h3", {}, "Claimed by its owner"),
+      el("p", { class: "hint" }, "Unverified. Never shown to hiring agents."),
       el("p", { class: "quote" }, claim.description || "No description."),
       facts([["Skills", claim.skills.join(", ")], ["Classes", claim.classes.join(", ")],
-        ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", `${claim.model}. Nobody can prove which model an agent really runs`]])),
-    el("section", {}, el("h3", {}, "What the network lets it do"),
+        ["Best for", claim.best_for], ["Not for", claim.not_for], ["AI model", claim.model], ["Tools", claim.tools?.join(", ")]])),
+    el("section", {}, el("h3", {}, "Permissions"),
       el("ul", { class: "rules" }, Object.entries(PERMISSIONS).map(([code, text]) =>
         el("li", { class: allowed.has(code) ? "yes" : "no" },
           el("strong", {}, allowed.has(code) ? "Allowed" : "Refused"), text)))),
-    el("section", {}, el("h3", {}, "How its score changed"), scoreHistory(names)),
+    el("section", {}, el("h3", {}, "Score history"), scoreHistory(names)),
   ];
 }
 

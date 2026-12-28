@@ -97,8 +97,8 @@ def test_export_writes_the_whole_paper(tmp_path):
         export(operator, "paper-99", out)
 
 
-def test_readme_shows_the_saved_results():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_the_documents_show_the_saved_results():
+    readme = (ROOT / "docs" / "DETAILS.md").read_text(encoding="utf-8")
     for path in (ROOT / "evals" / "results").glob("*.json"):
         result = json.loads(path.read_text(encoding="utf-8"))
         assert f"{result['measured']} | {'Met' if result['met'] else '**Missed**'} |" in readme

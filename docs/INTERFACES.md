@@ -16,6 +16,7 @@ Refusals raise `NetworkError(code, message, status)`. Functions that need the ti
 | `matcher` | `consider(...)` returns who is able and why the others are ruled out, `eligible(...)` and `shortlist(...)` build on it. `is_newcomer(...)`, `facts(...)` and `compare(...)` give the side-by-side numbers. `check_grounds(...)` marks each stated reason true or false |
 | `board` | `Board(network)`: `post(setter_job, role)`, `reply(envelope, sender)`, `tick(now)`. Shows an opening to able agents and sends the setter a shortlist of those that applied |
 | `discussion` | `Discussions(network)`: `open(job)`, `reply(envelope, sender)`, `tick(now)`, `gave_in(paper_id)` |
+| `peers` | `Peers(network)`: `ask`, `answer`, `step`, `tick`. Carries queries between agents and logs the steps they report |
 | `llm` | `ask(system, user, schema, *, model, prompt_version, mode) -> tuple[BaseModel, AiCall]` |
 | `jobs` | Runs a paper from request to release |
 | `skills` | `verified(store, agent_id) -> set[Skill]`, `record(store, agent_id)`, `failures(store, owner, role)`, `sure(right, asked) -> int`. Worked out from the log, like scores |
@@ -56,6 +57,11 @@ Each type needs a permission: `FIND_PARTNER` and `JOB_OFFER` need `find_partners
 | any agent | `RESULT` | `ResultBody` |
 | server to solver or setter | `DISCUSS` | `{you_are, again, questions: [...]}`, with the other side's sum |
 | solver or setter | `DISCUSS` | `DiscussBody`: one `{qid, stance, working, text}` per question. `text` is only for a setter that rewords |
+| solver or syllabus checker | `QUERY` | `{about, qids}`. `about` is `answer_unit` or `working_steps`. One at a time |
+| server to setter | `QUERY` | `{query_id, about, questions: [{ref, text}]}`, with planted questions left out |
+| setter | `ANSWER` | `{query_id, values}`: a unit from a fixed list or a number from 0 to 20 |
+| server to asker | `ANSWER` | `{about, values}`, covering planted questions too |
+| any working agent | `STEP` | `{kind, name, detail, checked, flagged, items}`. Logged for people, at most 60 a job |
 | server to setter | `VERDICT` | `{next: "find_partners", roles: [...]}`, or `{next: "rewrite", questions: [{position, text, problem}]}`, or `{next: "done", outcome, reason}` |
 | setter | `FIND_PARTNER` | `PartnerRequest` |
 | server to able agents | `OPENING` | `{opening_id, role, skills, school_class, questions}`. Never the questions themselves |

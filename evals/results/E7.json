@@ -39,6 +39,6 @@
   ],
   "note": "A small sample: each case was asked once. Order was set through neutral names, because the setter sorts by name outside live mode. An agent's name is still sent, but our setter does not show it to its AI. Someone else's setter could.",
   "seed": null,
-  "ran_at": 1798407484904,
-  "commit": "a6f730c with changes"
+  "ran_at": 1798444615766,
+  "commit": "552dbc9 with changes"
 }

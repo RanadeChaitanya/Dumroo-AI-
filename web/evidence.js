@@ -8,8 +8,8 @@ const toggle = toggler(open, draw);
 
 export function setup(section) {
   box = el("div", {});
-  section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Evidence"),
-    el("p", {}, "Every target was set before the first run. Open a row for the method, the numbers and what they do not prove."))), box);
+  section.append(el("div", { class: "pagehead" }, el("div", {}, el("h1", {}, "Evaluation"),
+    el("p", {}, "Targets, measured results and limits."))), box);
 }
 
 export async function show(state, id, entered) {

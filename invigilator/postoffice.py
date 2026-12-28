@@ -23,7 +23,8 @@ QUIET_MS = 6_000  # how long an idle agent must be silent before another program
 UNPROVEN = {"bad_signature", "unknown_sender"}  # nobody can say who sent these
 
 ANY_AGENT = {MessageType.POLL, MessageType.ACCEPT, MessageType.DECLINE, MessageType.REVIEW,
-             MessageType.DISCUSS, MessageType.APPLY}
+             MessageType.DISCUSS, MessageType.APPLY, MessageType.QUERY, MessageType.ANSWER,
+             MessageType.STEP}
 NEEDS_FIND_PARTNERS = {MessageType.FIND_PARTNER, MessageType.JOB_OFFER}
 RESULT_PERMISSION = {
     Role.SETTER: Permission.WRITE_QUESTIONS,
@@ -74,7 +75,7 @@ def receive(store: Store, envelope: Envelope, now: int | None = None,
             store.log(Action.MESSAGE_BLOCKED, time=now, reason=error.message,
                       data={"code": error.code, "type": envelope.type}, **known)
         raise
-    if not is_poll:
+    if not is_poll and envelope.type != MessageType.STEP:  # a step gets its own entry
         store.log(Action.MESSAGE_ACCEPTED, time=now,
                   data={"type": envelope.type, "recipient": envelope.recipient}, **known)
     return sender
