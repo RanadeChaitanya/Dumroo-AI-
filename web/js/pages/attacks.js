@@ -46,6 +46,7 @@ const isRunning = () => starting || latest.attack?.state === "running";
 // Reports change only when an attack ends, so ask again on arrival and after each one.
 export async function show(state, id, entered) {
   latest = state;
+  if (entered && id) open.add(id); // a link to one report opens it
   draw();
   const { attack } = state;
   const key = JSON.stringify([attack?.started, attack?.done, attack?.state]);

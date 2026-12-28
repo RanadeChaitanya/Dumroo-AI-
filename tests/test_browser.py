@@ -94,7 +94,8 @@ def test_the_main_path_through_every_page():
             # An attack started here is named on the same page
             page.get_by_role("button", name="Impersonate an agent").click()
             page.locator(".detected li", has_text="Forged identity").first.wait_for()
-            page.get_by_role("link", name="Read the full report").wait_for()
+            page.get_by_role("link", name="Read the full report").click()
+            assert page.locator("#row-impersonation").get_attribute("aria-expanded") == "true"
 
             for button in ("Stop network", "Resume network"):
                 page.get_by_role("button", name=button).click()
