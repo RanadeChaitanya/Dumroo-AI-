@@ -43,3 +43,22 @@ def test_attacks_run_one_after_another_on_the_same_server(monkeypatch, names):
         assert "now released with 0 of those wrong keys" in "\n".join(
             reports["late-cheat"].response), logs
     assert left == []  # finished cheats are offered no more work
+
+
+def test_the_example_can_be_run_three_times_without_a_key(monkeypatch):
+    """Scores rise after each paper, so every run asks the AI something new."""
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    wish = {"school_class": 7, "count": 5, "skills": ["profit and loss", "simple interest"],
+            "notes": "All questions must be set at a school fair."}
+    with Session(EVERYONE) as network:
+        for _ in range(3):
+            paper = network.operator.post("/api/papers", wish)["paper_id"]
+            deadline = time.monotonic() + 40
+            while True:
+                state = network.operator.get("/api/state", paper=paper)
+                if (state["paper"]["status"] == "released"
+                        and not any(a["working"] for a in state["agents"])):
+                    break
+                assert time.monotonic() < deadline, network.logs()
+                time.sleep(0.2)
+            assert state["calls"] and not [c["error"] for c in state["calls"] if c["error"]]

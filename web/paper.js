@@ -1,7 +1,10 @@
 import { api } from "./api.js";
 import * as activity from "./activity.js";
-import { badge, bar, clock, describe, el, entries, listed, plural, render, role, sentence, svg } from "./dom.js";
-import { hires, talks } from "./team.js";
+import { badge, clock, describe, el, entries, listed, plural, render, role, sentence, svg, table } from "./dom.js";
+import { checkText, records } from "./records.js";
+import * as runtime from "./runtime.js";
+import * as selection from "./selection.js";
+import { talks } from "./team.js";
 
 const MARKS = {
   approved: { label: "Correct", path: "M3 13 L9 20 L22 3" },
@@ -76,19 +79,35 @@ export function setup(section, onChoose) {
   }
 
   const again = el("button", { id: "new-paper", type: "button", onclick: () => { asking = !asking; show(desk); if (asking) prompt.focus(); } }, "New request");
-  const live = el("section", { "aria-label": "Agent activity" });
+  const pane = (name) => el("section", { id: `pane-${name}`, role: "tabpanel", "aria-labelledby": `tab-${name}` });
+  const panes = Object.fromEntries(Object.keys(TABS).map((name) => [name, pane(name)]));
+  runtime.setup(panes.runtime);
   box = {
     form, again,
     ready: el("section", { class: "ready panel", "aria-label": "Agents online" }),
     title: el("div", { class: "title" }),
     pick: el("div", { class: "pick" }),
     track: el("section", { class: "track panel", "aria-label": "Progress" }),
-    live, activity: activity.setup(live, () => show(desk)),
+    current: el("section", { class: "current", "aria-label": "Current actions" }),
+    tabs: el("div", { class: "tabs", role: "tablist", "aria-label": "Run" }),
+    panes, activity: activity.setup(panes.flow, () => show(desk)),
     sheet: el("div", { class: "side", tabindex: "-1" }),
-    team: el("div", { class: "below" }),
   };
-  box.desk = el("div", { class: "desk" }, live, box.sheet);
-  section.append(el("h1", { class: "sr" }, "Workspace"), el("div", { class: "toolbar" }, box.title, box.pick, again), form, box.ready, box.track, box.desk, box.team);
+  panes.paper.append(box.sheet);
+  box.desk = el("div", { class: "run panel" }, box.current, box.tabs, Object.values(panes));
+  section.append(el("h1", { class: "sr" }, "Workspace"), el("div", { class: "toolbar" }, box.title, box.pick, again), form, box.ready, box.track, box.desk);
+}
+
+const TABS = { runtime: "Runtime log", selection: "Agent selection", flow: "Message flow", disputes: "Disputes", paper: "Question paper" };
+const AROUND = new Set(["message_blocked", "agent_suspended", "agent_stopped", "agent_resumed", "network_stopped", "network_resumed", "join_refused"]);
+let tab = "runtime";
+const choose = (name) => { tab = name; show(desk); };
+
+function move(e) {
+  const names = Object.keys(TABS), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  choose(names[(names.indexOf(tab) + step + names.length) % names.length]);
+  document.getElementById(`tab-${tab}`).focus();
 }
 
 const TONE = { released: "ok", failed: "bad", recalled: "bad" };
@@ -98,29 +117,45 @@ export function show(state) {
   desk = state;
   const { paper } = state;
   box.form.hidden = Boolean(paper) && !asking;
-  for (const part of [box.again.parentNode, box.track, box.desk, box.team]) part.hidden = !paper;
+  for (const part of [box.again.parentNode, box.track, box.desk]) part.hidden = !paper;
   box.again.textContent = asking ? "Close" : "New request";
   box.ready.hidden = Boolean(paper);
   if (!paper) return render(box.ready, state.agents, () => ready(state.agents.filter((a) => a.online)));
-  render(box.title, [paper.school_class, paper.skills, paper.status], () => [
-    el("strong", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status])]);
   render(box.pick, [state.papers, paper.paper_id], () => picker(state));
   render(box.track, [paper, spot, state.agents.map((a) => a.status), state.events.at(-1)?.seq], () =>
     [el("ol", { class: "stages" }, stages(state).map(stage)), spotCheck(state)].filter(Boolean));
-  activity.show(box.activity, state);
   const mine = state.events.filter((e) => e.paper_id === paper.paper_id);
-  render(box.team, mine.filter((e) => e.action === "hired" || e.action.startsWith("discussion")).map((e) => e.seq), () => {
+  // Blocks and stops carry no paper, so take those that fell inside this run
+  const during = (e) => !e.paper_id && e.origin === "live" && AROUND.has(e.action) && e.time >= paper.created && (!paper.released || e.time <= paper.released);
+  const over = ["released", "failed"].includes(paper.status) && !state.agents.some((a) => a.working);
+  const found = records(state.events.filter((e) => e.paper_id === paper.paper_id || during(e)), { calls: state.calls, live: !over });
+  render(box.title, [paper.school_class, paper.skills, paper.status, found.length], () => [
+    el("strong", {}, `Class ${paper.school_class} Mathematics`), el("span", {}, topics(paper)), badge(TONE[paper.status] ?? "busy", STATUS[paper.status]),
+    el("span", { class: "run-id" }, `${paper.paper_id}: ${runtime.summary(found)}`)]);
+  runtime.current(box.current, state, found);
+  const disputes = new Set(mine.filter((e) => e.action === "discussion_turn").map((e) => e.question_id)).size;
+  const counts = { runtime: found.length, selection: selection.decisions(mine).length, flow: "", disputes,
+    paper: `${paper.questions.filter((q) => q.status === "approved").length}/${paper.count}` };
+  render(box.tabs, [tab, counts], () => Object.entries(TABS).map(([name, text]) => el("button", { id: `tab-${name}`, type: "button", role: "tab",
+    "aria-selected": String(tab === name), "aria-controls": `pane-${name}`, tabindex: tab === name ? undefined : "-1", onclick: () => choose(name), onkeydown: move },
+  text, counts[name] === "" ? null : el("span", {}, String(counts[name])))));
+  for (const [name, pane] of Object.entries(box.panes)) pane.hidden = name !== tab;
+  if (tab === "runtime") runtime.show(state, found);
+  if (tab === "flow") activity.show(box.activity, state);
+  if (tab === "selection") render(box.panes.selection, selection.decisions(mine).map((e) => e.seq), () => selection.show(mine, state));
+  if (tab === "disputes") {
     const numbers = Object.fromEntries(paper.questions.map((q) => [q.question_id, `Question ${q.position}`]));
-    return [hires(mine, state.names), talks(mine, state.names, numbers)].filter(Boolean);
-  });
+    render(box.panes.disputes, mine.filter((e) => e.action.startsWith("discussion")).map((e) => e.seq), () =>
+      talks(mine, state.names, numbers) ?? el("p", { class: "empty" }, "None. The setter and solvers agreed on every answer."));
+  }
   if (!open) render(box.sheet, [paper, spot, checks(state), state.agents.map((a) => a.status)], () => sheet(state));
   lastStatus[paper.paper_id] = paper.status;
 }
 
-const ready = (agents) => [el("h2", {}, "Agents online"), agents.length ? el("ul", {}, agents.map((a) => el("li", {},
-  el("a", { href: `#agents/${encodeURIComponent(a.agent_id)}` }, a.claim.name), el("span", { class: "score" }, el("span", { class: "sr" }, "Score "), String(a.proven.score)),
-  el("span", { class: "sub" }, `${role(a.claim.role)}, ${a.owner}`), bar(a.proven.score),
-  el("span", { class: "tools" }, a.claim.tools?.length ? a.claim.tools.map((t) => el("span", {}, t)) : ""))))
+const ready = (agents) => [el("h2", {}, "Agents online"), agents.length
+  ? table(["Agent", "Role", "Owner", "Score", "Jobs passed", "Skills proven", "Tools"], agents.map((a) => [
+    el("a", { href: `#agents/${encodeURIComponent(a.agent_id)}` }, a.claim.name), role(a.claim.role), a.owner, String(a.proven.score), String(a.proven.jobs_passed),
+    `${a.skills.filter((k) => k.verified).length} of ${a.skills.length}`, a.claim.tools?.join(", ") ?? ""]))
   : el("p", { class: "empty" }, "None. Start the server with --with-agents.")];
 
 const topics = (paper) => paper.skills.length === SKILLS.length ? "All skills" : sentence(listed(paper.skills));
@@ -218,7 +253,7 @@ function spotCheck(state) {
     el("button", { id: "spot-check", type: "button", class: "plain", "aria-disabled": busy ? "true" : undefined,
       onclick: () => busy || startSpotCheck(paper.paper_id) }, busy ? "Verifying" : checked ? "Verify again" : "Verify now"),
     el("p", {}, busy ? "An outside solver is working on it."
-      : checked ? `${last.agent_id ? `${names[last.agent_id] ?? last.agent_id}: ` : ""}${last.reason}`
+      : checked ? `${last.agent_id ? `${names[last.agent_id] ?? last.agent_id}: ` : ""}${checkText(last.reason)}`
         : "Not verified yet. Waiting for a free outside solver."),
     mine.error ? el("p", { class: "error", role: "alert" }, mine.error) : null);
 }

@@ -61,13 +61,13 @@ export function trace(events, setter) {
   return rows;
 }
 
-let kind = "", view = "flow", seen = 0, paper = "";
+let kind = "", seen = 0, paper = "";
 const open = new Set();
 
 export function setup(box, redraw) {
   const set = (change) => () => { change(); redraw(); };
-  box.classList.add("activity", "panel");
-  const parts = { bar: el("div", { class: "activity-bar" }), body: el("div", { class: "activity-body", tabindex: "0", role: "region", "aria-label": "Agent activity" }) };
+  box.classList.add("activity");
+  const parts = { bar: el("div", { class: "activity-bar" }), body: el("div", { class: "activity-body", tabindex: "0", role: "region", "aria-label": "Message flow" }) };
   box.append(parts.bar, parts.body);
   return { ...parts, set };
 }
@@ -79,17 +79,14 @@ export function show(parts, state) {
   if (paper !== state.paper.paper_id) { paper = state.paper.paper_id; seen = 0; open.clear(); }
   const busy = !["released", "failed"].includes(state.paper.status);
   const count = (k) => rows.filter((r) => r.kind === k).length;
-  render(bar, [rows.length, kind, view, busy], () => [
-    el("h2", {}, "Agent activity", el("span", { class: `pulse ${busy ? "on" : ""}` }, busy ? "Live" : "Complete")),
+  render(bar, [rows.length, kind], () => [
     el("div", { class: "chips", role: "group", "aria-label": "Show" }, [["", "All", rows.length], ...Object.entries(KINDS).map(([k, t]) => [k, t, count(k)])].map(([k, text, n]) =>
-      el("button", { id: `kind-${k || "all"}`, type: "button", class: `chip ${k}`, "aria-pressed": String(kind === k), onclick: set(() => { kind = k; }) }, text, el("b", {}, String(n))))),
-    el("div", { class: "switch", role: "group", "aria-label": "View" }, ["flow", "log"].map((v) =>
-      el("button", { id: `view-as-${v}`, type: "button", "aria-pressed": String(view === v), onclick: set(() => { view = v; }) }, sentence(v))))]);
+      el("button", { id: `kind-${k || "all"}`, type: "button", class: `chip ${k}`, "aria-pressed": String(kind === k), onclick: set(() => { kind = k; }) }, text, el("b", {}, String(n)))))]);
   const lanes = [HUB, ...new Set(rows.filter((r) => r.action === "hired").map((r) => r.to))];
   const shown = rows.filter((r) => !kind || r.kind === kind);
   const following = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
-  render(body, [shown.map((r) => [r.seq, r.events.length]), view, [...open], lanes, state.names, state.agents.map((a) => [a.status, a.working]), busy], () =>
-    !shown.length ? el("p", { class: "empty" }, "Waiting for the first event.") : view === "flow" ? flow(shown, rows, lanes, state, set, busy) : list(shown, state, set));
+  render(body, [shown.map((r) => [r.seq, r.events.length]), [...open], lanes, state.names, state.agents.map((a) => [a.status, a.working]), busy], () =>
+    !shown.length ? el("p", { class: "empty" }, "Waiting for the first event.") : flow(shown, rows, lanes, state, set, busy));
   if (following && !open.size) body.scrollTop = body.scrollHeight;
   seen = rows.at(-1)?.seq ?? 0;
 }
@@ -127,16 +124,6 @@ function head(id, rows, state, busy) {
   return el("div", { class: `lane ${out ? "bad" : active ? "on" : ""}` },
     id === HUB ? el("strong", {}, "Coordinator") : el("a", { href: `#agents/${encodeURIComponent(id)}` }, nameOf(id, state)),
     el("span", {}, id === HUB ? "Network" : role(agent?.claim.role)), el("em", {}, doing));
-}
-
-function list(shown, state, set) {
-  return el("ol", { class: "lines" }, shown.map((row) => el("li", { class: row.tone },
-    el("button", { id: `ev-${row.seq}`, type: "button", "aria-expanded": String(open.has(row.seq)), onclick: set(() => open.delete(row.seq) || open.add(row.seq)) },
-      el("time", {}, `${clock(row.time)}.${String(row.time % 1000).padStart(3, "0")}`),
-      el("code", { class: row.kind }, row.type || (row.kind === "decision" ? "CHECK" : row.kind.toUpperCase())),
-      el("span", {}, nameOf(row.from, state), row.to ? ` \u2192 ${nameOf(row.to, state)}` : ""),
-      el("span", {}, row.title, row.kind === "tool" ? `: ${result(row)}` : "")),
-    open.has(row.seq) ? payload(row, state) : null)));
 }
 
 function payload(row, state) {

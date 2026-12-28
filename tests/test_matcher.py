@@ -141,3 +141,17 @@ def test_on_a_newcomers_turn_established_agents_stand_aside(store):
     assert names() == ["good"]  # nobody new, so the job still gets done
     add(store, "new", passes=0)
     assert names() == ["new"]
+
+
+@pytest.mark.parametrize("others, seconds, says", [
+    ([], 1, "The only eligible agent"),
+    ([(40, 1)], 9, "Highest score of 2 eligible agents, 60 against 40"),
+    ([(60, 5), (60, None)], 2, "Equal highest score of 3 eligible agents, 60, and the fastest"),
+    ([(60, 2)], 2, "Equal highest score of 2 eligible agents, 60"),
+])
+def test_the_networks_own_choice_gives_its_reason_in_numbers(others, seconds, says):
+    listed = [{"agent_id": str(n), "proven": {"score": score}, "seconds": speed}
+              for n, (score, speed) in enumerate([(60, seconds), *others])]
+    reason = matcher.why_best(listed, "0")
+    assert reason.startswith(says)
+    assert ("fastest" in reason) == ("fastest" in says)

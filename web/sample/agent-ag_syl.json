@@ -28,7 +28,8 @@
    ],
    "best_for": "Classes 6 to 10",
    "not_for": "Judging whether an answer is right",
-   "model": "gemini-3.5-flash-lite"
+   "model": "gemini-3.5-flash-lite",
+   "tools": []
   },
   "proven": {
    "score": 71,

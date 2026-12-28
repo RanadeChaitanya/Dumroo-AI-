@@ -121,11 +121,17 @@ class Recall:
         payload, secret = self.net.mix(paper, Role.SOLVER, real)
         secret |= {"purpose": purpose, "after": after, "settled": True}
         job_id = self.net.new_job(paper, Role.SOLVER, HUMAN, best["agent_id"], payload, secret)
+        compared = self.net.explain(paper, free, ruled_out, best)
+        same_model = [row["agent_id"] for row in free if other_model and row not in other_model]
+        rivals = [c for c in compared["candidates"] if c["agent_id"] not in same_model]
         self.store.log(Action.HIRED, agent_id=best["agent_id"], paper_id=paper_id, job_id=job_id,
-                       reason="Its owner had no part in these questions",
+                       reason="Its owner had no part in these questions"
+                       + (", and it claims a different AI model from the solver"
+                          if other_model else "")
+                       + f". {matcher.why_best(rivals, best['agent_id'])}",
                        data={"by": HUMAN, "role": Role.SOLVER, "purpose": purpose,
-                             "other_model": bool(other_model),
-                             **self.net.explain(paper, free, ruled_out, best)})
+                             "other_model": bool(other_model), "same_model": same_model,
+                             **compared})
         return job_id
 
     def refill(self, job: sqlite3.Row) -> None:

@@ -1,22 +1,15 @@
 import { api } from "./api.js";
-import { BAD, badge, clock, describe, el, EVENTS, facts, ledger, plural, render, role, sentence, toggler, words } from "./dom.js";
+import { badge, clock, el, facts, ledger, plural, render, role, sentence, toggler, words } from "./dom.js";
+import { COMPONENTS, LEVELS, records, shortJob, span, stamp } from "./records.js";
+import { nameOf } from "./runtime.js";
 
-// The audit log: every event and AI call, newest first.
-const HEADINGS = [{ text: "Event" }, { text: "Agent" }, { text: "Detail", minor: true }, { text: "Score" }, { text: "Time" }];
-const KINDS = {
-  hiring: ["Discovery and hiring", ["paper_requested", "job_posted", "applied", "passed_over", "shortlisted", "hired", "job_accepted", "job_declined"]],
-  talk: ["Agent to agent", ["query_sent", "query_answered", "discussion_opened", "discussion_turn", "discussion_closed"]],
-  tools: ["Agent steps", ["agent_step"]],
-  checks: ["Results and checks", ["audition_started", "audition_marked", "result_received", "question_approved", "question_rejected", "question_held", "question_reinstated", "question_replaced", "planted_passed", "planted_failed", "spot_check", "job_passed", "work_wrong", "job_abandoned", "work_recalled", "paper_released", "paper_failed", "paper_recalled"]],
-  identity: ["Identity and messages", ["joined", "join_refused", "message_accepted", "message_blocked", "review_received", "agent_suspended", "owner_joined", "owner_signed_in", "login_refused", "login_changed", "key_replaced", "log_mismatch"]],
-  people: ["Operator actions", ["agent_stopped", "agent_resumed", "agent_suspended", "network_stopped", "network_resumed"]],
-  ai: ["Model calls", []],
-};
-const ROUTINE = new Set(["message_accepted", "job_accepted"]);
+// The audit log: every record of every paper, newest first, with its score change and its link in the hash chain.
+const HEADINGS = ["Seq", "Timestamp", "Level", "Component", "Operation", "Agent", "Target", "Job", "Status", "Duration", "Tokens", "Score", "Hash", "Message"]
+  .map((text) => ({ text, class: `c-${text.toLowerCase()}` }));
 const PAGE = 100;
 
-let box, controls, health, state, rows = [], lastEvent = 0, lastCall = 0, loading = false, problem = "", limit = PAGE;
-const filter = { search: "", agent: "", paper: "", kind: "", result: "", routine: false };
+let box, controls, health, state, rows = [], entries = [], calls = [], lastEvent = 0, lastCall = 0, loading = false, problem = "", limit = PAGE;
+const filter = { search: "", agent: "", paper: "", component: "", level: "INFO", result: "", sample: false };
 const open = new Set();
 const toggle = toggler(open, draw);
 
@@ -40,7 +33,7 @@ export function show(next, id, entered) {
 
 // Arriving from a link elsewhere: clear the filters, so the entry cannot be hidden.
 function focusOn(seq) {
-  Object.assign(filter, { search: "", agent: "", paper: "", kind: "", result: "", routine: true });
+  Object.assign(filter, { search: "", agent: "", paper: "", component: "", level: "", result: "", sample: true });
   open.clear();
   open.add(`e${seq}`);
   target = `e${seq}`;
@@ -51,13 +44,14 @@ async function load() {
   if (loading) return;
   loading = true;
   try {
-    const { events, ai_calls: calls } = await api.log(lastEvent, lastCall);
-    rows = rows.concat(
-      events.filter(({ event }) => event.seq > lastEvent).map(({ event, change, score, hash }) => ({ id: `e${event.seq}`, time: event.time, event, change, score, hash })),
-      calls.filter((call) => call.id > lastCall).map((call) => ({ id: `a${call.id}`, time: call.time, call })),
-    ).sort((a, b) => b.time - a.time || (b.event?.seq ?? 0) - (a.event?.seq ?? 0));
-    lastEvent = Math.max(lastEvent, ...events.map((e) => e.event.seq));
-    lastCall = Math.max(lastCall, ...calls.map((c) => c.id));
+    const next = await api.log(lastEvent, lastCall);
+    entries = entries.concat(next.events.filter(({ event }) => event.seq > lastEvent));
+    calls = calls.concat(next.ai_calls.filter((call) => call.id > lastCall));
+    lastEvent = Math.max(lastEvent, ...entries.slice(-1).map((e) => e.event.seq));
+    lastCall = Math.max(lastCall, ...calls.slice(-1).map((c) => c.id));
+    const found = records(entries.map((e) => e.event), { calls }), used = new Set(found.map((r) => r.call));
+    rows = found.map((row, i) => ({ ...row, change: entries[i].change, score: entries[i].score, hash: entries[i].hash })).concat(
+      calls.filter((call) => !used.has(call)).map(reported)).sort((a, b) => b.time - a.time || b.seq - a.seq);
     problem = "";
   } catch (error) {
     problem = error.message;
@@ -86,27 +80,22 @@ async function check() {
       : holders.length ? "" : "No agent holds a receipt yet, so a complete rewrite would go unnoticed.")]);
 }
 
-const what = (row) => row.call ? `${state.names[row.call.agent_id] ?? row.call.agent_id} ${row.call.mode === "scripted" ? "followed a script, no AI" : "asked the AI"}`
-  : describe(row.event, state.names);
-const label = ({ call, event }) => call ? (call.mode === "scripted" ? "Script run" : "Model call")
-  : event.action === "agent_step" ? `${event.data.kind === "model" ? "Model step" : "Tool"}: ${event.data.name}`
-  : EVENTS[event.action] ?? sentence(words(event.action));
-const why = (row) => row.call ? row.call.error || (row.call.mode === "scripted" ? "" : `${row.call.model}, ${(row.call.latency_ms / 1000).toFixed(1)} seconds, ${row.call.tokens_in + row.call.tokens_out} tokens`)
-  : row.event.reason;
-const isBad = (row) => row.call ? Boolean(row.call.error) : BAD.has(row.event.action);
+// A model call that came without a step of its own, as from an agent somebody else wrote
+const reported = (call) => ({ id: `a${call.id}`, seq: 0, time: call.time, call, component: "agent.model", operation: call.mode === "scripted" ? "script.run" : "model.report",
+  agent: call.agent_id, target: "", job: call.job_id, question: "", status: call.error ? "failed" : "ok", level: call.error ? "ERROR" : "INFO", duration: null,
+  tokens: call.tokens_in + call.tokens_out, model: call.model, message: call.error || (call.mode === "scripted" ? "Followed a script, no AI used" : `Reported a call to ${call.model}`) });
 // AI calls are saved without a paper, but every job's ID starts with its paper's
-const paperOf = (row) => row.event ? row.event.paper_id : state.papers.find((p) => row.call.job_id.startsWith(`${p.paper_id}-`))?.paper_id;
+const paperOf = (row) => row.event ? row.event.paper_id : state.papers.find((p) => row.job.startsWith(`${p.paper_id}-`))?.paper_id ?? "";
 
 function matches(row) {
-  const { event, call } = row;
-  if (!filter.routine && event && (ROUTINE.has(event.action) || event.origin === "seed")) return false;
-  if (filter.agent && (event ?? call).agent_id !== filter.agent) return false;
+  if (!filter.sample && row.event?.origin === "seed") return false;
+  if (LEVELS.indexOf(row.level) < LEVELS.indexOf(filter.level)) return false;
+  if (filter.agent && row.agent !== filter.agent && row.target !== filter.agent) return false;
   if (filter.paper && paperOf(row) !== filter.paper) return false;
-  if (filter.kind && !(call ? filter.kind === "ai" : KINDS[filter.kind][1].includes(event.action))) return false;
-  if (filter.result === "bad" && !isBad(row)) return false;
+  if (filter.component && row.component !== filter.component) return false;
   if (filter.result === "points" && !row.change) return false;
   const text = filter.search.trim().toLowerCase();
-  return !text || `${what(row)} ${why(row)} ${JSON.stringify(event ?? call)}`.toLowerCase().includes(text);
+  return !text || `${row.component} ${row.operation} ${row.status} ${row.message} ${nameOf(row.agent, state.names)} ${nameOf(row.target, state.names)} ${JSON.stringify(row.event ?? row.call)}`.toLowerCase().includes(text);
 }
 
 function set(change) {
@@ -127,9 +116,10 @@ function draw() {
     el("label", { class: "wide" }, el("span", {}, "Search"), el("input", { id: "log-search", type: "search", value: filter.search, oninput: (e) => set({ search: e.target.value }) })),
     choice("agent", "Agent", "All agents", state.agents.map((a) => [a.agent_id, a.claim.name])),
     choice("paper", "Paper", "All papers", state.papers.map((p, i) => [p.paper_id, `Paper ${state.papers.length - i}, ${clock(p.created)}`])),
-    choice("kind", "Type", "All types", Object.entries(KINDS).map(([key, [text]]) => [key, text])),
-    choice("result", "Result", "Any result", [["bad", "Problems only"], ["points", "Changed a score"]]),
-    el("label", { class: "check" }, el("input", { id: "log-routine", type: "checkbox", checked: filter.routine, onchange: (e) => set({ routine: e.target.checked }) }), "Routine entries and sample history")]);
+    choice("component", "Component", "All components", COMPONENTS.map((c) => [c, c])),
+    choice("level", "Level", "Debug and above", [["INFO", "Info and above"], ["WARN", "Warnings and errors"], ["ERROR", "Errors only"]]),
+    choice("result", "Score", "Any", [["points", "Changed a score"]]),
+    el("label", { class: "check" }, el("input", { id: "log-sample", type: "checkbox", checked: filter.sample, onchange: (e) => set({ sample: e.target.checked }) }), "Sample history")]);
   const found = rows.filter(matches);
   const at = target ? found.findIndex((r) => r.id === target) : -1;
   if (at >= limit) limit = at + PAGE;
@@ -147,14 +137,17 @@ function draw() {
   }
 }
 
+const points = ({ change }) => change ? el("span", { class: `points ${change < 0 ? "loss" : ""}` }, change > 0 ? `+${change}` : String(change)) : "";
 const line = (row) => ({
   id: row.id,
-  tone: isBad(row) ? "bad" : row.call ? "ai" : "",
-  cells: [label(row), state.names[(row.event ?? row.call).agent_id] ?? "Coordinator", why(row), row.change ? el("span", { class: `points ${row.change < 0 ? "loss" : ""}` }, row.change > 0 ? `+${row.change}` : String(row.change)) : "",
-    el("time", { datetime: new Date(row.time).toISOString() }, clock(row.time))],
+  tone: row.level.toLowerCase(),
+  cells: [row.seq ? String(row.seq) : "", el("time", { datetime: new Date(row.time).toISOString() }, `${day(row.time)}${stamp(row.time)}`), row.level, row.component, row.operation,
+    nameOf(row.agent, state.names), nameOf(row.target, state.names), shortJob(row.job, ""), row.status, row.duration === null ? "" : span(row.duration),
+    row.tokens === null ? "" : row.tokens.toLocaleString("en-IN"), points(row), row.hash?.slice(0, 8) ?? "", row.message],
   detail: () => detail(row),
 });
 
+const day = (ms) => new Date(ms).toDateString() === new Date().toDateString() ? "" : `${new Date(ms).toLocaleDateString("en-CA").slice(5)} `; // today needs no date, and the detail has it
 const exact = (ms) => `${new Date(ms).toLocaleString("en-IN", { hour12: false })}.${String(ms % 1000).padStart(3, "0")}`;
 
 function detail(row) {
@@ -167,13 +160,13 @@ function detail(row) {
     ["Reason", event?.reason], ["Paper", paperOf(row)], ["Job", job], ["Question", question],
     ["Score", row.change ? `${row.score - row.change} to ${row.score}` : ""],
     ["Source", event?.origin === "seed" ? "Made-up sample history" : ""]]);
-  const more = event ? Object.entries(event.data).map(([key, value]) => [sentence(words(key)), value_(value)])
-    : [["Mode", { live: "Live", record: "Recorded", replay: "Saved reply, original figures" }[call.mode] ?? sentence(call.mode)], ["Model", call.model], ["Prompt", call.prompt_version],
-      ["Time taken", `${call.latency_ms} ms`], ["Tokens in", String(call.tokens_in)], ["Tokens out", String(call.tokens_out)], ["Error", call.error]];
+  const used = call ? [["Mode", { live: "Live", record: "Recorded", replay: "Saved reply, original figures" }[call.mode] ?? sentence(call.mode)], ["Model", call.model], ["Prompt", call.prompt_version],
+      ["Time taken", `${call.latency_ms} ms`], ["Tokens in", String(call.tokens_in)], ["Tokens out", String(call.tokens_out)], ["Error", call.error]] : [];
+  const more = event ? Object.entries(event.data).map(([key, value]) => [sentence(words(key)), value_(value)]) : [];
   const link = event ? facts([["This entry's link", row.hash], ["Built on", previous?.hash ?? "Nothing, this is the first entry"]]) : null;
-  const only = (id, text) => id ? el("button", { type: "button", class: "plain", onclick: () => set({ search: id, agent: "", paper: "", kind: "", result: "", routine: true }) }, text) : null;
+  const only = (id, text) => id ? el("button", { type: "button", class: "plain", onclick: () => set({ search: id, agent: "", paper: "", component: "", level: "", result: "", sample: true }) }, text) : null;
   return el("div", { class: "result" },
-    el("div", { class: "two" }, about, more.length ? el("div", {}, el("h3", {}, event ? "Payload" : "As reported by the agent"), facts(more)) : null),
+    el("div", { class: "two" }, about, el("div", {}, more.length ? [el("h3", {}, "Payload"), facts(more)] : null, call ? [el("h3", {}, "Model call, as reported by the agent"), facts(used)] : null)),
     link ? el("details", { class: "links" }, el("summary", {}, "Hash chain"), el("p", { class: "hint" }, "Each link is made from this entry and the link before it, so changing any entry breaks every later link."), link) : null,
     el("div", { class: "actions" }, only(job, "Show this whole job"), only(question, "Show this question")));
 }
@@ -191,7 +184,8 @@ function value_(value) {
 
 // One JSON object per line. Not CSV: agents choose some of this text, and a spreadsheet would run a formula hidden in it.
 function download() {
-  const text = rows.filter(matches).map((r) => JSON.stringify(r.call ? { type: "ai_call", ...r.call } : { type: "event", ...r.event, change: r.change, score: r.score, hash: r.hash })).join("\n");
+  const text = rows.filter(matches).map((r) => JSON.stringify(r.event ? { type: "event", ...r.event, level: r.level, component: r.component, operation: r.operation, status: r.status, duration_ms: r.duration,
+    ...(r.call ? { ai_call: r.call } : {}), change: r.change, score: r.score, hash: r.hash } : { type: "ai_call", ...r.call })).join("\n");
   const url = URL.createObjectURL(new Blob([`${text}\n`], { type: "application/x-ndjson" }));
   el("a", { href: url, download: "invigilator-log.jsonl" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);

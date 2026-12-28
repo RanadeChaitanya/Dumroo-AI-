@@ -1,0 +1,68 @@
+import { badge, clock, el, facts, listed, plural, role, table } from "./dom.js";
+import { partOf } from "./records.js";
+
+// Why each agent was chosen: everyone the network looked at, what it measured, and what decided it.
+const right = (c) => Object.values(c.skills).reduce((sum, s) => sum + s.right, 0);
+const asked = (c) => Object.values(c.skills).reduce((sum, s) => sum + s.asked, 0);
+const MEASURES = {
+  score: ["score", (c) => c.proven.score], jobs_passed: ["jobs passed", (c) => c.proven.jobs_passed],
+  jobs_failed: ["jobs failed", (c) => c.proven.jobs_failed, true], planted_passed: ["planted questions correct", (c) => c.proven.planted_passed],
+  test_questions_right: ["test questions correct", right], seconds: ["seconds per question", (c) => c.seconds, true],
+};
+const PURPOSE = { spot: "Independent verifier", confirm: "Second independent verifier" };
+const shown = (value) => value === null || value === undefined ? "not measured" : String(value);
+
+// Every difference between the agent that lost and the one that won, from the same recorded figures.
+function against(loser, winner) {
+  const ahead = [], behind = [];
+  for (const [name, read, lower] of Object.values(MEASURES)) {
+    const its = read(loser), best = read(winner);
+    if (its === null || best === null || its === best) continue;
+    ((its > best) !== Boolean(lower) ? ahead : behind).push(`${name} (${its} against ${best})`);
+  }
+  return [behind.length ? `Behind on ${listed(behind)}.` : "Behind on nothing measured.", ahead.length ? `Ahead on ${listed(ahead)}.` : ""].join(" ").trim();
+}
+
+function leads(winner, all) {
+  const best = Object.values(MEASURES).filter(([, read, lower]) => read(winner) !== null && all.every((c) => c === winner
+    || (read(c) !== null && read(c) !== read(winner) && (read(winner) > read(c)) !== Boolean(lower))));
+  return best.length ? `Best of all on ${listed(best.map(([name, read]) => `${name} (${read(winner)})`))}.` : "Not the best of all on any one measure.";
+}
+// An AI sometimes quotes the field names it was given
+const readable = (reason) => reason.replace(/\b(jobs_passed|jobs_failed|planted_passed|test_questions_right)\b/g, (code) => MEASURES[code][0]);
+
+export const title = ({ data }) => (PURPOSE[data.purpose] ?? role(data.role)) + partOf(data);
+
+function decision(event, names, paper) {
+  const { by, candidates, ruled_out: out = [], grounds = [], purpose, same_model: same = [] } = event.data;
+  const own = by === "human"; // the network chose, not a setter
+  const winner = candidates.find((c) => c.agent_id === event.agent_id);
+  const list = [winner, ...candidates.filter((c) => c !== winner).sort((a, b) => b.proven.score - a.proven.score)];
+  const failed = grounds.filter((g) => !g.holds);
+  const row = (c, state, why) => [c.name, state, ...(c.proven ? [String(c.proven.score), String(c.proven.jobs_passed), String(c.proven.jobs_failed),
+    c.proven.planted_total ? `${c.proven.planted_passed} of ${c.proven.planted_total}` : "none yet", `${right(c)} of ${asked(c)}`, shown(c.seconds)] : ["", "", "", "", "", ""]), why];
+  return el("article", { class: "selection" },
+    el("header", {}, el("h3", {}, title(event)), el("p", {}, "Selected ", el("strong", {}, winner.name)), el("time", {}, clock(event.time))),
+    el("p", { class: "reason" }, readable(event.reason)),
+    facts([
+      ["Decided by", own ? "The network, by fixed rule" : `${names[by] ?? "The setter"}, ${candidates.length === 1 ? "with one eligible agent"
+        : grounds.length ? "using its AI model on measured figures only" : "without a checkable claim"}`],
+      ["Pool", `${plural(candidates.length + out.length, "agent")} considered, ${candidates.length} eligible, 1 selected`],
+      ["Rule", !own ? "" : purpose ? "Owner uninvolved in this paper, then a different AI model if possible, then highest score" : "Highest score, then the faster agent"],
+      ["Entry checks", `Online and free, a different owner, covers Class ${paper.school_class}, skills proven by audition`],
+      ["Stated claims", own || !grounds.length ? "" : el("ul", { class: "claims" }, grounds.map((g) => el("li", {},
+        badge(g.holds ? "ok" : "part", g.holds ? "Confirmed" : "Not supported"),
+        ` ${g.versus === "better" ? "Best" : "Equal best"} on ${MEASURES[g.measure][0]}: ${shown(g.its)}, others' best ${shown(g.next_best)}`)))]]),
+    failed.length && !own ? el("p", { class: "hint" }, "The setter may choose anyone on the shortlist. The network records when its reasoning does not match the figures.") : null,
+    table(["Agent", "Outcome", "Score", "Jobs passed", "Jobs failed", "Planted", "Skill tests", "Sec / question", "Reason"], [
+      ...list.map((c) => c === winner ? row(c, badge("ok", "Selected"), candidates.length === 1 ? "The only eligible agent." : leads(winner, candidates))
+        : row(c, badge("off", "Not selected"), `${same.includes(c.agent_id) ? "Claims the same AI model as the solver. " : ""}${against(c, winner)}`)),
+      ...out.map((c) => row(c, badge("off", "Not eligible"), `${c.why}.`))]));
+}
+
+export const decisions = (events) => events.filter((e) => e.action === "hired" && e.data.candidates?.some((c) => c.agent_id === e.agent_id));
+
+export const show = (events, { names, paper }) => {
+  const found = decisions(events);
+  return found.length ? found.map((e) => decision(e, names, paper)) : el("p", { class: "empty" }, "No agent has been selected yet.");
+};

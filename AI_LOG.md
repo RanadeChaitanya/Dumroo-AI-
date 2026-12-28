@@ -44,4 +44,6 @@ AI used: Claude, for research, design discussion, planning and code.
 | Eval E4 was up to date | The README still showed a run from before a rule change. Found by running it again | The newer, slightly worse result is published: 1 of 12 honest solvers suspended |
 | A dashboard that explains itself in sentences | Chaitanya found it wordy, badly laid out and informal, with a weak log | Shorter formal wording, and a live view of every message, tool and AI call |
 | Agents that meet only through the server's shared state | Chaitanya: that is closer to shared memory than communication, and the agents have too few tools | Partners query the setter directly, and each agent has its own tools |
+| A live view with a four-column log | Chaitanya found it unprofessional, and wanted each current action logged and the reason for every choice of agent | A runtime log with 14 columns and work in progress, and a selection record that explains the winner and every agent that lost |
+| The example works without a key | Only the first run did. On the second, scores had changed, no reply was saved, and honest agents were marked as failing. Found by reading the new log | Replies saved for three runs in a row, with a test |
 | A list of tools stored under the name `tools` | It hid the module of the same name, so one solver crashed. Found by a test | Renamed |

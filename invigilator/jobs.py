@@ -601,10 +601,10 @@ class Network:
                    "school_class": paper["school_class"], "count": paper["count"],
                    "rewrite": self._to_rewrite(paper_id, best["agent_id"]), **brief(paper)}
         job_id = self.new_job(paper, Role.SETTER, HUMAN, best["agent_id"], payload, {})
+        compared = self.explain(paper, free, ruled_out, best)
         self.store.log(Action.HIRED, agent_id=best["agent_id"], paper_id=paper_id, job_id=job_id,
-                       reason="Best score among the setters who are free",
-                       data={"by": HUMAN, "role": Role.SETTER,
-                             **self.explain(paper, free, ruled_out, best)})
+                       reason=matcher.why_best(compared["candidates"], best["agent_id"]),
+                       data={"by": HUMAN, "role": Role.SETTER, **compared})
         return True
 
     @staticmethod

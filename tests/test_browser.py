@@ -47,14 +47,26 @@ def test_the_main_path_through_every_page():
             assert not page.get_by_label("Percentages").is_checked()
             assert "school fair" in page.get_by_label("Context").input_value()
             page.get_by_role("button", name="Start the agents").click()
-            page.locator(".stamp.ok").wait_for()
+            page.locator(".running").first.wait_for()  # the runtime log shows work in progress
+            page.locator(".title .badge", has_text="Released").wait_for()
+            log = page.locator("#pane-runtime")
+            log.locator("tr", has_text="Selected PaperSetter").wait_for()
+            log.get_by_label("Component").select_option("agent.model")
+            assert log.locator("tbody .c-tokens").first.inner_text()
+            log.locator(".toggle").first.click()
+            log.get_by_text("Tokens out").wait_for()
+            # Every hire says why, for the agent chosen and for those that were not
+            page.get_by_role("tab", name="Agent selection").click()
+            assert page.locator(".selection").count() >= 4
+            page.get_by_text("Behind on score").first.wait_for()
+            page.get_by_role("tab", name="Message flow").click()
             # Tools, model calls and messages between two agents, not only through the coordinator
             page.locator(".step.tool", has_text="Calculator").first.click()
             page.get_by_text("Every key equals its formula").wait_for()
             for asks in ("Ask: answer units", "Reply: steps of working"):
                 assert page.get_by_role("button", name=asks).count()
-            page.get_by_role("button", name="Log", exact=True).click()
-            assert page.locator(".lines code", has_text="QUERY").count() >= 2
+            page.get_by_role("tab", name="Question paper").click()
+            page.locator(".stamp.ok").wait_for()
             assert session.token not in page.url
 
             page.locator(".questions button").first.click()

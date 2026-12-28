@@ -108,6 +108,7 @@ class StateView(BaseModel):
     papers: list[PaperSummary]
     paper: PaperView | None
     events: list[Event]
+    calls: list[dict] = []  # AI calls made for `paper`, as the agents reported them
     counts: Counts
     attack: AttackState | None = None
 

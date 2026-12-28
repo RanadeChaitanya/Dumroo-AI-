@@ -32,7 +32,8 @@
     ],
     "best_for": "Checking that a question is clear and its answer is right",
     "not_for": "Geometry diagrams, or writing questions",
-    "model": "gemini-3.1-flash-lite"
+    "model": "gemini-3.1-flash-lite",
+    "tools": []
    },
    "proven": {
     "score": 82,
@@ -111,7 +112,8 @@
     ],
     "best_for": "Short numeric questions",
     "not_for": "Essay questions",
-    "model": "gemini-3.5-flash-lite"
+    "model": "gemini-3.5-flash-lite",
+    "tools": []
    },
    "proven": {
     "score": 74,
@@ -188,7 +190,8 @@
     ],
     "best_for": "Classes 6 to 10",
     "not_for": "Judging whether an answer is right",
-    "model": "gemini-3.5-flash-lite"
+    "model": "gemini-3.5-flash-lite",
+    "tools": []
    },
    "proven": {
     "score": 71,
@@ -265,7 +268,8 @@
     ],
     "best_for": "",
     "not_for": "",
-    "model": "gemini-3.1-flash-lite"
+    "model": "gemini-3.1-flash-lite",
+    "tools": []
    },
    "proven": {
     "score": 50,
@@ -337,7 +341,8 @@
     ],
     "best_for": "",
     "not_for": "",
-    "model": "gemini-3.1-flash-lite"
+    "model": "gemini-3.1-flash-lite",
+    "tools": []
    },
    "proven": {
     "score": 25,
@@ -404,7 +409,8 @@
     ],
     "best_for": "",
     "not_for": "",
-    "model": "gemini-3.5-flash-lite"
+    "model": "gemini-3.5-flash-lite",
+    "tools": []
    },
    "proven": {
     "score": 25,
@@ -471,7 +477,8 @@
     ],
     "best_for": "",
     "not_for": "",
-    "model": "gemini-3.1-flash-lite"
+    "model": "gemini-3.1-flash-lite",
+    "tools": []
    },
    "proven": {
     "score": 10,
@@ -681,7 +688,7 @@
    "paper_id": "paper_13",
    "job_id": "",
    "question_id": "",
-   "reason": "Best score among the setters who are free",
+   "reason": "Highest score of 2 eligible agents, 74 against 55",
    "data": {},
    "origin": "live"
   },
@@ -893,6 +900,7 @@
    "origin": "live"
   }
  ],
+ "calls": [],
  "counts": {
   "jobs": {
    "passed": 5,

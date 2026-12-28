@@ -127,7 +127,7 @@ def story(paper_id, stage, start):
         log.append(event(len(log) + 1, action, agent_id, reason, start + minutes, **here | more))
 
     add("paper_requested", reason="Class 8 percentages, 8 questions")
-    add("hired", "ag_crook", "Best score among the setters who are free")
+    add("hired", "ag_crook", "Highest score of 2 eligible agents, 74 against 55")
     add("job_accepted", "ag_crook")
     add("result_received", "ag_crook", job_id="setter-1")
     add("message_blocked", reason="The signature is not the sender's.", paper_id="",
@@ -164,7 +164,7 @@ def story(paper_id, stage, start):
         if i not in BAD_KEYS:
             add("question_reinstated", question_id=f"q{i + 1}v1", minutes=3,
                 reason="An independent solver confirmed it")
-    add("hired", "ag_set", "Best score among the setters who are free", 3)
+    add("hired", "ag_set", "Highest score of 2 eligible agents, 74 against 55", 3)
     for i in BAD_KEYS:
         add("question_replaced", minutes=4, question_id=f"q{i + 1}v1")
     if stage == "recalled":

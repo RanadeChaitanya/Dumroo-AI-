@@ -13,13 +13,14 @@ Open the whole link it prints.
 
 | Page | Do this | What you see |
 |---|---|---|
-| **Workspace** | **Use the example**, **Draft the brief**, **Start the agents** | Agent activity fills in live. Arrows are messages between agents, light boxes are tools, dark boxes are AI calls |
-| **Workspace** | Click any arrow or box, or switch from **Flow** to **Log** | What was sent, what the tool found, and a link to its audit entry |
-| **Workspace** | Click a question on the paper | Everything that happened to that question |
-| **Workspace** | Open a row under **Hiring decisions** | The candidates compared, the setter's reason, and whether each stated fact is true |
+| **Workspace** | **Use the example**, **Draft the brief**, **Start the agents** | Each agent's current action, and a runtime log with level, component, operation, agent, target, status, duration and tokens. Work in progress is blue and counts up |
+| **Runtime log** tab | Set **Level** to **Debug and above**, then open a row | Every signed message too, and the raw record behind the row |
+| **Agent selection** tab | Read any selection | Who was considered, their measured figures, why one was chosen, why each other was not, and whether the setter's stated facts are true |
+| **Message flow** tab | Click any arrow or box | Messages between agents, with their tools (light) and AI calls (dark) |
+| **Question paper** tab | Click a question | Everything that happened to that question |
 | **Agents** | Click an agent | Owner, permissions and tools. Claims are kept apart from proven skills |
 | **Attacks** | **Run the main three**, then open each row | What was attempted, how the network responded, and the score before and after |
-| **Audit log** | Filter by agent or type | Every entry, with a check that nobody rewrote it |
+| **Audit log** | Filter by agent, component or level | Every entry, with a check that nobody rewrote it |
 | **Any page** | **Stop network**, then **Resume network** | No message is delivered while it is stopped |
 
 ## 2. The same from the command line
@@ -39,12 +40,12 @@ Open the whole link it prints.
 | The brief asks for | See it | Code |
 |---|---|---|
 | Profiles: skills, owner, permissions | Agents | `invigilator/registry.py` |
-| Finding each other without a person choosing | Hiring decisions, `FIND_PARTNER` in the flow | `invigilator/board.py`, `matcher.py` |
+| Finding each other without a person choosing | Agent selection, `FIND_PARTNER` in the flow | `invigilator/board.py`, `matcher.py` |
 | Three agents on one task | Workspace | `invigilator/jobs.py`, `agents/` |
 | Agents talking to each other | `QUERY`, `ANSWER` and `DISCUSS` in the flow | `invigilator/peers.py`, `discussion.py` |
 | Proving identity | Impersonation attack | `invigilator/crypto.py`, `postoffice.py` |
 | Trust that is hard to cheat | Fake reviews and bad work attacks | `invigilator/reputation.py` |
-| Seeing what agents did and why | Agent activity, Audit log | `invigilator/dashboard.py`, `web/activity.js` |
+| Seeing what agents did and why | Runtime log, Agent selection, Audit log | `web/records.js`, `runtime.js`, `selection.js` |
 | Stopping them at any time | Stop network, Stop agent | `invigilator/registry.py` |
 | Our own feature | Recall: bad work that got out is withdrawn and repaired. Run `attack late-cheat` | `invigilator/recall.py` |
 

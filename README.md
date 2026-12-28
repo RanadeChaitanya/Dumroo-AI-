@@ -105,7 +105,7 @@ publish the miss: [results](docs/DETAILS.md#does-it-work).
 | `Filename too long` while cloning | Clone into a short path, such as `C:\invigilator` |
 | The port is already in use | Add `--port 8010` to the `serve` command |
 | The dashboard asks for a link or stays empty | Open the whole link from the terminal, including the part after `#` |
-| A message says there is no saved AI reply | Saved replies cover the example request, the default paper and every attack. For your own request, use live AI (below) |
+| A message says there is no saved AI reply | Saved replies cover the first three runs of the example after a start, the default paper and every attack. Restart the server to begin again. For your own request, use live AI (below) |
 
 **To use live AI:** copy `.env.example` to `.env`, put your Gemini key in it, and add `--mode live` to
 any command. Never commit that file; Git already ignores it.

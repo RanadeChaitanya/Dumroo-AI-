@@ -28,7 +28,8 @@
    ],
    "best_for": "",
    "not_for": "",
-   "model": "gemini-3.1-flash-lite"
+   "model": "gemini-3.1-flash-lite",
+   "tools": []
   },
   "proven": {
    "score": 10,

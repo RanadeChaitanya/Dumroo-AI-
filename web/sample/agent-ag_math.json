@@ -28,7 +28,8 @@
    ],
    "best_for": "Checking that a question is clear and its answer is right",
    "not_for": "Geometry diagrams, or writing questions",
-   "model": "gemini-3.1-flash-lite"
+   "model": "gemini-3.1-flash-lite",
+   "tools": []
   },
   "proven": {
    "score": 82,

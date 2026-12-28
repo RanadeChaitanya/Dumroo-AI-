@@ -22,11 +22,12 @@ export function svg(tag, attributes, ...children) {
 // Swap contents only when the data changed, and keep keyboard focus where it was.
 export function render(box, data, build) {
   const now = JSON.stringify(data);
-  if (box.dataset.shown === now) return;
+  if (box.dataset.shown === now) return false;
   box.dataset.shown = now;
   const focused = box.contains(document.activeElement) ? document.activeElement.id : "";
   box.replaceChildren(...[build()].flat());
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  return true;
 }
 
 export const clock = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour12: false });
@@ -155,7 +156,7 @@ export function dot(agent) {
 
 // A table whose rows open to show more. Rows are { id, cells, detail(), tone }.
 export function ledger(label, headings, rows, open, toggle) {
-  const cell = (tag, heading, props, ...content) => el(tag, { class: heading.minor ? "minor" : undefined, ...props }, ...content);
+  const cell = (tag, heading, props, ...content) => el(tag, { class: heading.minor ? "minor" : heading.class, ...props }, ...content);
   return el("div", { class: "scroll panel", tabindex: "0", role: "region", "aria-label": label },
     el("table", { class: "ledger" },
       el("thead", {}, el("tr", {}, headings.map((h) => cell("th", h, { scope: "col" }, h.text)))),
@@ -164,7 +165,7 @@ export function ledger(label, headings, rows, open, toggle) {
         const [first, ...rest] = row.cells;
         const line = el("tr", { class: `line ${row.tone ?? ""}${isOpen ? " open" : ""}`,
           onclick: (e) => e.target.closest("a, button, input") || getSelection().toString() || toggle(row.id) },
-        el("td", {}, el("button", { id: `row-${row.id}`, class: "toggle", type: "button", "aria-expanded": String(isOpen),
+        cell("td", headings[0], {}, el("button", { id: `row-${row.id}`, class: "toggle", type: "button", "aria-expanded": String(isOpen),
           onclick: () => toggle(row.id) },
         svg("svg", { viewBox: "0 0 10 10", "aria-hidden": "true" }, svg("path", { d: "M3 1 L7 5 L3 9" })), el("span", {}, first))),
         rest.map((content, i) => cell("td", headings[i + 1], {}, content)));

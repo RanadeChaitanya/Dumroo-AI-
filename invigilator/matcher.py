@@ -144,6 +144,21 @@ def check_grounds(candidates: list[dict], chosen: str, grounds: list[Ground]) ->
     return checked
 
 
+def why_best(candidates: list[dict], chosen: str) -> str:
+    """The network's own rule in words, with the numbers behind it."""
+    pick = next(c for c in candidates if c["agent_id"] == chosen)
+    others = [c for c in candidates if c is not pick]
+    if not others:
+        return "The only eligible agent"
+    score, rest = pick["proven"]["score"], max(c["proven"]["score"] for c in others)
+    if score > rest:
+        return f"Highest score of {len(candidates)} eligible agents, {score} against {rest}"
+    rivals = [c["seconds"] for c in others if c["proven"]["score"] == score]
+    faster = pick["seconds"] is not None and all(s is None or s > pick["seconds"] for s in rivals)
+    return (f"Equal highest score of {len(candidates)} eligible agents, {score}"
+            + (", and the fastest of those" if faster else ""))
+
+
 def true_grounds(candidates: list[dict], chosen: str) -> list[dict]:
     """Every measure on which the pick really is ahead of all the others."""
     found = check_grounds(candidates, chosen, [Ground(measure=m, versus="better")
