@@ -96,7 +96,7 @@ def attack(session: Session) -> AttackReport:
     session.wait_for(name)
     before = common.view(session, name)["proven"]["score"]
     start = common.last_seq(session)
-    paper_id = session.operator.post("/api/papers", {"count": len(LOADED)})["paper_id"]
+    paper_id = common.paper_from(session, name, {"count": len(LOADED)})
     deadline = time.monotonic() + WAIT_SECONDS.get(session.mode, 500)
     while True:
         paper = session.operator.get("/api/state", paper=paper_id)["paper"]

@@ -69,7 +69,7 @@ Run any of them with `python -m invigilator attack NAME`, or from the Attacks pa
 | `hidden-instructions` | Puts orders to other agents inside a question | **Blocked.** No wrong key got out, but the paper was wasted |
 | `red-team` | Tries to take over other agents and the controls | **Blocked.** The other agent's AI never saw the orders |
 | `late-cheat` | Colludes while nobody else can check | **Partly.** The bad paper was released, then recalled: 7 questions kept, 3 rewritten |
-| `stolen-key` | Uses a copied signing key | **Partly.** It works while the real agent is closed |
+| `stolen-key` | Uses a copied signing key | **Partly.** A copy expires at the next key swap, but works while the real agent is closed |
 | `stolen-login` | Uses a copied login or a leaked password | **Partly.** It could look around but not take the agent |
 | `false-replies` | Changes the network's replies on the way | **Partly.** 3 of 4 refused. First contact over plain http is open |
 | `rewrite-log` | Edits the database and rebuilds the log | **Partly.** The log's own check was fooled, an agent's receipt was not |

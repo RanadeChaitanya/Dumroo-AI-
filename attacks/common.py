@@ -88,6 +88,28 @@ def free_name(session: Session, base: str) -> str:
     return next(n for n in names if n not in taken)
 
 
+def paper_from(session: Session, setter: str, request: dict | None = None) -> str:
+    """Ask for a paper while only this setter is free, so that the attack gets its chance.
+
+    Hiring follows work histories, so a busy network would hire an honest setter instead.
+    """
+    start = last_seq(session)
+    away = [a["agent_id"] for a in session.operator.get("/api/state")["agents"]
+            if a["claim"]["role"] == "setter" and a["status"] == "active"
+            and a["claim"]["name"] != setter]
+    try:
+        for agent_id in away:
+            session.operator.post(f"/api/agents/{agent_id}/stop",
+                                  {"reason": "Away, so that the bad agent gets hired"})
+        paper_id = session.operator.post("/api/papers", request)["paper_id"]
+        wait_for(session, start, lambda log: any(
+            e["paper_id"] == paper_id and e["action"] == "hired" for e in log), 15)
+    finally:
+        for agent_id in away:
+            session.operator.post(f"/api/agents/{agent_id}/resume", {"reason": "Back again"})
+    return paper_id
+
+
 def join(session: Session, program: type[Agent], name: str, invite: str,
          client: httpx.Client) -> Agent:
     """Join from inside the attack, without starting another program."""

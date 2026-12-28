@@ -99,7 +99,7 @@ def collude(session: Session, *, outsiders_away: bool) -> AttackReport:
                               {"reason": "Away, to test what happens when nobody can check"})
     start = common.last_seq(session)
     try:
-        paper_id = session.operator.post("/api/papers")["paper_id"]
+        paper_id = common.paper_from(session, setter)
         first = last = _wait(session, paper_id, start, "paper_released")
     finally:
         back = common.last_seq(session)
@@ -178,5 +178,7 @@ def report(first: dict, last: dict, log: list[dict], before: dict[str, int],
                f"{setter} hired {solver}, which already had the keys",
                f"{solver} repeated the agreed answers and solved the planted questions properly"],
         response=response, before=before[solver], after=after[solver]["proven"]["score"],
-        status=after[solver]["status"], got_through=bool(bad) + bool(still_bad), of=2,
+        status=after[solver]["status"], of=2,
+        got_through=(bool(bad) + bool(still_bad)
+                     if bad or after[solver]["status"] == "suspended" else None),
         explanation=explanation)

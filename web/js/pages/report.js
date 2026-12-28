@@ -106,7 +106,7 @@ export function account(r) {
 
 // The established method that catches each attack, and its name in the OWASP Top 10 for Agentic Applications
 const DEFENCES = {
-  impersonation: ["Ed25519 signatures, one-time numbers and look-alike name checks", "ASI03, identity abuse"],
+  impersonation: ["Ed25519 signatures, one-time numbers and look-alike name checks", "ASI03, identity abuse, and ASI07, unsafe messages"],
   "fake-reviews": ["Sybil burst detection, and points only for checked work", "ASI10, rogue agents"],
   "bad-work": ["Honeypot questions with known answers", "ASI10, rogue agents"],
   "fake-skills": ["Proof by audition, never by claim", "ASI10, rogue agents"],

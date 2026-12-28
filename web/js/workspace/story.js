@@ -39,7 +39,7 @@ export function scenes({ paper, events, names, calls }) {
       job.scene = add(e, [names[me], role === "setter" ? ` wrote ${plural(n, "question")}` : role === "solver" ? ` handed in ${plural(data.items, "answer")}` : ` reviewed ${plural(data.items, "question")}`],
         { who: [me], checks, text: role === "setter" ? "Each one has an answer and a formula that proves it." : "" });
     }
-    if (action === "planted_passed" && job.scene) { job.passed = (job.passed ?? 0) + 1; job.scene.text = `${job.passed === 1 ? "One was a hidden test" : `${job.passed} were hidden tests`} that only the network knew about. It passed.`; }
+    if (action === "planted_passed" && job.scene && !job.caught) { job.passed = (job.passed ?? 0) + 1; job.scene.text = `${job.passed === 1 ? "One was a hidden test" : `${job.passed} were hidden tests`} that only the network knew about. It passed.`; }
     if (action === "planted_failed" && job.scene) job.scene.text = "Some were hidden tests that only the network knew about.";
     if (action === "planted_failed") {
       if (job.caught) { job.caught.count += 1; job.caught.text = `${job.caught.count} of the questions were hidden tests. It got them wrong, so all of its work was thrown out.`; continue; }

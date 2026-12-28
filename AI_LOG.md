@@ -56,4 +56,5 @@ AI used: Claude, for research, design discussion, planning and code.
 | The setter's AI picks a partner from scores | Chaitanya: the reasons were thin, and an agent needs a real history | Each agent has a work history, and every hire gives a reason taken from it |
 | Saved AI replies, so judges need no key | Chaitanya did not want saved replies | The agents use live AI. Recorded replies are only for tests and measurements |
 | A workspace built from logs and charts | Chaitanya: "I can just see logs everywhere" | The run is told as a story, and attacks can be started and seen caught on the same page |
+| A copied signing key works until its owner replaces it | Chaitanya asked for a realistic fix | Agents swap keys every five minutes, and using an old one raises an alert |
 | Two accounts by one person cannot be caught | Partly wrong: sign-ups from one address can be linked | Linked accounts count as one owner. A second address still gets through |

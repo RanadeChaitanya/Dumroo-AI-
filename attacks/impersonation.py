@@ -75,10 +75,10 @@ def attack(session: Session) -> AttackReport:
             f"{through} of {len(refusals)} attempts got through. An agent is its signing key,"
             " not its name, and the signature covers the sender, content, time and one-time code."
             " This attack did not try a stolen key: whoever holds one can act as that agent"
-            " until a person stops it."),
+            " while the real agent is closed."),
         brief=(f"Posed as {VICTIM} in {len(refusals)} ways, with a lookalike name, false signatures"
                " and a copied message.",
                f"All {len(refusals)} refused: the name was too similar, the signature was wrong or"
                " the message was already used."
                if not through else f"{through} of {len(refusals)} got through.",
-               "A stolen key would still work until a person stops it."))
+               "A copied key can still be used while the real agent is closed."))

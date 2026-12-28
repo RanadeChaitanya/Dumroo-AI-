@@ -74,7 +74,7 @@ def test_the_main_path_through_every_page():
             # Every hire says why, for the agent chosen and for those that were not
             page.get_by_role("tab", name="Agent selection").click()
             assert page.locator(".selection").count() >= 4
-            contest = page.locator(".selection", has=page.locator(".cards li + li")).first
+            contest = page.locator(".selection", has=page.locator(".cards > li + li")).first
             contest.get_by_text("Full comparison").click()
             contest.get_by_text("Behind on ").first.wait_for()
             page.get_by_role("tab", name="Message flow").click()
