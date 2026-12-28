@@ -119,7 +119,7 @@ publish the miss: [results](docs/DETAILS.md#does-it-work).
 | The page says there is no AI key | Add your key to `.env` (step 4), then start the program again |
 | Agents fail or wait a long time | Your key may have reached its limit. Wait a minute, or check it with `python scripts/check_key.py` |
 
-Every push is tested on Windows, Mac and Linux with Python 3.11.
+Every push is tested on Windows and Linux with Python 3.11. An earlier version also passed on a Mac.
 
 ## Where things are
 
